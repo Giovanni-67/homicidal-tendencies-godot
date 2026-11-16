@@ -1,0 +1,56 @@
+extends Node3D
+var animation: AnimationPlayer
+var moving := false
+var root_model: Node3D
+func setup(path: String, height: float = 1.78) -> void:
+	root_model = load(path).instantiate()
+	add_child(root_model)
+	var bounds := AABB()
+	var first := true
+	for node in root_model.find_children("*", "MeshInstance3D", true, false):
+		var relative: Transform3D = global_transform.affine_inverse() * node.global_transform
+		var box: AABB = skin_bounds(node) if node.skin != null else relative * node.get_aabb()
+		if first: bounds = box; first = false
+		else: bounds = bounds.merge(box)
+	if not first and bounds.size.y > 0.001:
+		var factor := height / bounds.size.y
+		root_model.scale *= factor
+		root_model.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * factor
+	var players := root_model.find_children("*", "AnimationPlayer", true, false)
+	if not players.is_empty(): animation = players[0]
+	set_motion(false)
+func set_motion(walking: bool) -> void:
+	if animation == null: return
+	var wanted := "walk" if walking else "idle"
+	for name in animation.get_animation_list():
+		if wanted in name.to_lower():
+			animation.get_animation(name).loop_mode = Animation.LOOP_LINEAR
+			if animation.current_animation != name: animation.play(name, 0.2)
+			return
+
+func skin_bounds(mesh: MeshInstance3D) -> AABB:
+	# Skinned rendering uses skeleton-space transforms; multiplying the visual
+	# AABB by the mesh's 0.01 armature scale again produces a 100x size error.
+	var skeleton: Skeleton3D = mesh.get_node(mesh.skeleton)
+	var first := true
+	var result := AABB()
+	var relative: Transform3D = global_transform.affine_inverse() * skeleton.global_transform
+	for surface in range(mesh.mesh.get_surface_count()):
+		var arrays := mesh.mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var influences := bones.size()/vertices.size()
+		for index in range(vertices.size()):
+			var vertex := Vector3.ZERO
+			for joint in range(influences):
+				var offset := index*influences+joint
+				if weights[offset] <= 0: continue
+				var bind: int = bones[offset]
+				var bone: int = mesh.skin.get_bind_bone(bind)
+				if bone < 0: bone = skeleton.find_bone(mesh.skin.get_bind_name(bind))
+				vertex += (skeleton.get_bone_global_pose(bone) * mesh.skin.get_bind_pose(bind) * vertices[index]) * weights[offset]
+			vertex = relative * vertex
+			if first: result = AABB(vertex,Vector3.ZERO); first = false
+			else: result = result.expand(vertex)
+	return result

@@ -1,0 +1,79 @@
+{
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "source": "https://polyhaven.com/a/metal_office_desk",
+      "files": [
+        {
+          "sha256": "f07032a5ee89aacceebf10fd9fa192c22775ae81861cfb0bdb1594497179373c",
+          "bytes": 13510,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_office_desk/metal_office_desk_1k.gltf",
+          "path": "metal_office_desk_1k.gltf"
+        },
+        {
+          "sha256": "f57eb004937e46392151b803e0cb1d88983958d01ad11d93df78a82cfcc6c407",
+          "bytes": 170875,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_office_desk/metal_office_desk_nor_gl_1k.jpg",
+          "path": "textures/metal_office_desk_nor_gl_1k.jpg"
+        },
+        {
+          "sha256": "1f02e3e77e8f82a3600664c991bd45c1c187452d61e9ede4336c6f90f7fa3139",
+          "bytes": 470831,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_office_desk/metal_office_desk_diff_1k.jpg",
+          "path": "textures/metal_office_desk_diff_1k.jpg"
+        },
+        {
+          "sha256": "752916dd9bf8a163dc7e0d3673900791ee6d558bbe23894263ac92b42387f51b",
+          "bytes": 721614,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_office_desk/metal_office_desk_arm_1k.jpg",
+          "path": "textures/metal_office_desk_arm_1k.jpg"
+        },
+        {
+          "sha256": "65b558f41a75ad4822e31cc2a97eb34ed359199279a6bfbd650deb27cef78767",
+          "bytes": 229700,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/metal_office_desk/metal_office_desk.bin",
+          "path": "metal_office_desk.bin"
+        }
+      ],
+      "license": "CC0-1.0",
+      "id": "metal_office_desk"
+    },
+    {
+      "source": "https://polyhaven.com/a/chemistry_set",
+      "files": [
+        {
+          "sha256": "e02dd6433880fd3dfab82b254a6fe909c38d5a8be184b5b21004d231c11991b6",
+          "bytes": 79977,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/chemistry_set/chemistry_set_1k.gltf",
+          "path": "chemistry_set_1k.gltf"
+        },
+        {
+          "sha256": "8bccb3f526b30a60e46981ed8ea8cf40b6af40b0fde1f3c9b3f5a7e36579e0e8",
+          "bytes": 440776,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chemistry_set/chemistry_set_nor_gl_1k.jpg",
+          "path": "textures/chemistry_set_nor_gl_1k.jpg"
+        },
+        {
+          "sha256": "cf013f7898f70e1479b1b0fe774668b24cc7718983a9c7bb5eaa1670b0088b4b",
+          "bytes": 553332,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chemistry_set/chemistry_set_diff_1k.jpg",
+          "path": "textures/chemistry_set_diff_1k.jpg"
+        },
+        {
+          "sha256": "cca7d3b4c30e8d0563934b59e0600e9659ce6c546b77705ca87c7ae5ffd3fd7a",
+          "bytes": 950518,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/chemistry_set/chemistry_set_arm_1k.jpg",
+          "path": "textures/chemistry_set_arm_1k.jpg"
+        },
+        {
+          "sha256": "59c3a8adb8b77f7ecb1ce001f7d7663e5fd0f567d9fcec9006a68a56fce4cf2a",
+          "bytes": 1181556,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/chemistry_set/chemistry_set.bin",
+          "path": "chemistry_set.bin"
+        }
+      ],
+      "license": "CC0-1.0",
+      "id": "chemistry_set"
+    }
+  ]
+}

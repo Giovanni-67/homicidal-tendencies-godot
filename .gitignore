@@ -2,3 +2,4 @@
 exports/
 *.tmp
 *.log
+.playtest/

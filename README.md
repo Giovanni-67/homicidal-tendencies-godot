@@ -1,5 +1,31 @@
-# Homicidal Tendencies — Miami Metro
+# Homicidal Tendencies â€” Miami Metro
 
-Godot 4.7.2 / GDScript / Compatibility browser remake. The first milestone is a playable investigation foundation; final cast likeness and a verified television-set reconstruction are pending.
+A Godot browser remake about Dexter Morgan's work at Miami Metro. Start with a case file, speak with coworkers, compare transfer records, make a deduction, and report the finding.
 
-Both earlier implementations remain separate and preserved. See docs/DESIGN.md for scope and docs/PLAN.md for verification gates.
+**Status:** playable investigation foundation. Generic cast, approximate office reconstruction, and basic dialogue are temporary; the scene has not reached the user's character or environment quality reference. Debra, Doakes, NPC schedules, Harry's visible apparition, stealth encounters, apartment and swamp travel are pending.
+
+## Available now
+
+- First- and third-person movement, crouch view, collision-limited corner peeking and camera obstruction checks.
+- Reach- and occlusion-checked contextual interactions and a readable two-page case file.
+- Batista and Masuka dialogue, evidence comparison, notebook deductions, wrong-accusation consequences and a report-back ending.
+- Separate case/settings persistence, conflict-checked remapping, text-size controls and sensitivity.
+- Optional tiered Harry text hints after stalled investigation with searching or unsuccessful interactions; standing still alone does not trigger them.
+- Selected existing CC0-source models/props, preserving their provenance; no Unreal runtime required.
+
+## Development
+
+Godot **4.7.2**, GDScript, Compatibility renderer. Single-threaded WebGL 2 web export. Use the official standard editor and only web export templates; full engine compilation, C# tooling and all-platform templates are unnecessary.
+
+```powershell
+.\Build-Web.ps1 -Godot 'C:\path\to\Godot_console.exe' -ExportWeb
+python -m http.server 8910 --bind 127.0.0.1 --directory exports/web
+```
+
+Open http://127.0.0.1:8910/. Click Begin case to capture the mouse; Escape releases it and opens pause. WASD move, E inspect, C crouch view, Z/X peek, V camera, J notebook, H optional hints. Files stay on the current device/browser; clearing site data can erase them. A failed storage write is reported as session-only progress.
+
+Build-Web.ps1 imports resources, runs rule/save/remapping and skinned-geometry tests, and verifies selected source hashes. Browser automation is in tools/browser-playtest.cjs; it uses an existing Playwright installation or PLAYWRIGHT_MODULE_PATH, avoiding another dependency tree. Set TEST_OUTPUT outside the source tree if desired.
+
+The two original game repositories remain separate. Godot mission code translates existing design concepts; it does not import Unreal binaries. See [asset credits](assets/CREDITS.md), [design](docs/DESIGN.md), and [verification](docs/VERIFICATION.md).
+
+Unofficial fan project, with original investigation text. No affiliation or finished actor likeness is claimed.

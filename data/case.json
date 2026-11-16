@@ -1,0 +1,52 @@
+{
+  "title": "The Missing Sample",
+  "stages": [
+    {
+      "event": "file",
+      "note": "Batista requested the chain-of-custody report for sample B-17."
+    },
+    {
+      "event": "batista",
+      "note": "Batista: Masuka has the receipt. Compare it with the original dispatch record."
+    },
+    {
+      "event": "sample",
+      "note": "Dispatch: sample B-17 to Evidence, 21:10. Lab receipt: sample B-71 to cold storage, 21:10. The digits were transposed."
+    },
+    {
+      "event": "deduce_transfer",
+      "note": "A transfer error explains the missing sample. The records do not establish deliberate theft."
+    },
+    {
+      "event": "report",
+      "note": "Batista corrected the transfer request. The sample can be recovered. Investigation complete."
+    }
+  ],
+  "hints": [
+    [
+      "Start with the request on your desk.",
+      "Someone asked for a chain-of-custody review.",
+      "Read the file in the blood-spatter laboratory."
+    ],
+    [
+      "Who asked for this report?",
+      "The request names Angel Batista.",
+      "Look for Batista in the bullpen, beyond the lab doorway."
+    ],
+    [
+      "People make mistakes. Documents remember them.",
+      "Compare the dispatch entry and the receipt.",
+      "Ask Masuka, then examine the sample record in the lab."
+    ],
+    [
+      "Separate what you know from what you suspect.",
+      "The time agrees. The sample number does not.",
+      "B-17 became B-71. Consider a transfer error."
+    ],
+    [
+      "A conclusion is only useful if someone hears it.",
+      "Batista needs the corrected finding.",
+      "Return to Batista and report the transfer error."
+    ]
+  ]
+}

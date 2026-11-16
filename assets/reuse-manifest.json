@@ -1,0 +1,17 @@
+[
+  {
+    "path": "assets/characters/Player.glb",
+    "sha256": "10aceb448b0aa12255a63d40c083256e1bab8625de5a8cf2bbb1cd1ef9cc66c0",
+    "source": "Preserved Unreal SourceArt/Characters; see provenance"
+  },
+  {
+    "path": "assets/characters/Voss.glb",
+    "sha256": "5ea1a95d0ecc2e64f4da372eb6996462e97f54bf68eb0b43eb3eba2359d749b0",
+    "source": "Preserved Unreal SourceArt/Characters; see provenance"
+  },
+  {
+    "path": "assets/characters/Lookout.glb",
+    "sha256": "cb7dfa689566b1f8477e3d825b6f8fcf54919104182f0112e6159f7057c44915",
+    "source": "Preserved Unreal SourceArt/Characters; see provenance"
+  }
+]
