@@ -1,0 +1,200 @@
+extends Node3D
+var cream := material(Color("c6c9bb"))
+var teal := material(Color("788d8b"))
+var dark := material(Color("303b3b"))
+var wood := material(Color("795b3f"))
+var paper := material(Color("e2decb"))
+var screen := material(Color("244d53"), true)
+var actors: Array = []
+func wall_finish() -> StandardMaterial3D:
+	var m := material(Color("bdc2b8"))
+	m.albedo_texture = load("res://assets/materials/PaintedPlaster017_1K-JPG_Color.jpg")
+	m.uv1_scale = Vector3(3,2,1)
+	return m
+func material(color: Color, emission: bool = false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.85
+	if emission:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = 1.5
+	return m
+func box(pos: Vector3, size: Vector3, mat: Material, solid: bool = false) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	var cube := BoxMesh.new()
+	cube.size = size
+	mesh.mesh = cube
+	mesh.material_override = mat
+	mesh.position = pos
+	add_child(mesh)
+	if solid:
+		var body := StaticBody3D.new()
+		body.position = pos
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collision.shape = shape
+		body.add_child(collision)
+		add_child(body)
+	return mesh
+func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.position = pos
+	label.font_size = size
+	label.pixel_size = 0.006
+	label.modulate = Color("eceddc")
+	label.outline_size = 0
+	label.shaded = true
+	label.rotation.y = yaw
+	add_child(label)
+func interact(id: String, label: String, pos: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.collision_layer = 3 if id in ["batista", "masuka"] else 2
+	body.set_meta("interaction", id)
+	body.set_meta("label", label)
+	var shape := CollisionShape3D.new()
+	var cube := BoxShape3D.new()
+	cube.size = size
+	shape.shape = cube
+	body.add_child(shape)
+	add_child(body)
+func imported(path: String, pos: Vector3, desired_width: float) -> Node3D:
+	var model: Node3D = load(path).instantiate()
+	add_child(model)
+	var bounds := AABB()
+	var first := true
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		var a: AABB = (model.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
+		if first: bounds = a; first = false
+		else: bounds = bounds.merge(a)
+	if bounds.size.x > 0.001:
+		var factor := desired_width / bounds.size.x
+		model.scale *= factor
+		model.position = pos - Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * factor
+	return model
+func desk(pos: Vector3, owner: String) -> void:
+	imported("res://assets/props/metal_office_desk/metal_office_desk_1k.gltf", pos, 1.8)
+	var collision_proxy := box(pos + Vector3(0,0.47,0), Vector3(1.75,0.9,0.85), dark, true)
+	collision_proxy.visible = false
+	box(pos + Vector3(0,0.95,0), Vector3(1.9,0.06,1.0), material(Color("afb7af")))
+	box(pos + Vector3(0,1.13,-0.22), Vector3(0.1,0.35,0.1), dark)
+	box(pos + Vector3(0,1.39,-0.26), Vector3(0.68,0.43,0.07), dark)
+	box(pos + Vector3(0,1.39,-0.217), Vector3(0.59,0.34,0.01), screen)
+	box(pos + Vector3(0,1.01,0.08), Vector3(0.6,0.03,0.18), dark)
+	for i in range(4):
+		var file := box(pos + Vector3(-0.63 + i*0.025,1.01+i*0.012,0.0), Vector3(0.35,0.015,0.3), paper)
+		file.rotation.y = i * 0.12
+	box(pos + Vector3(0.55,1.06,0.22), Vector3(0.23,0.12,0.13), dark)
+	sign_text(owner, pos+Vector3(0.55,1.09,0.35), 10)
+	chair(pos+Vector3(0,0,1.0), true)
+func actor(id: String, title: String, pos: Vector3, asset: String) -> void:
+	var model = load("res://scripts/cast.gd").new()
+	add_child(model)
+	model.position = pos
+	model.setup("res://assets/characters/"+asset+".glb")
+	interact(id, "Talk to "+title, pos+Vector3(0,0.95,0), Vector3(0.75,1.9,0.65))
+
+func cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 12
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = pos
+	add_child(node)
+	return node
+func chair(pos: Vector3, swivel: bool = false) -> void:
+	var chrome := material(Color("8c9693"))
+	box(pos+Vector3(0,.48,0),Vector3(.5,.09,.46),dark)
+	box(pos+Vector3(0,.79,.22),Vector3(.49,.53,.065),dark)
+	for x in [-.25,.25]:
+		box(pos+Vector3(x,.64,0),Vector3(.035,.28,.035),chrome)
+		box(pos+Vector3(x,.76,0),Vector3(.065,.045,.35),dark)
+	if swivel:
+		cylinder(pos+Vector3(0,.25,0),.035,.4,chrome)
+		for i in range(5):
+			var leg := box(pos+Vector3(0,.08,0),Vector3(.035,.035,.63),chrome)
+			leg.rotation.y = i*TAU/5
+	else:
+		for x in [-.2,.2]:
+			for z in [-.18,.18]:box(pos+Vector3(x,.24,z),Vector3(.025,.44,.025),chrome)
+func fan(pos: Vector3) -> void:
+	cylinder(pos,.035,.4,cream)
+	cylinder(pos-Vector3(0,.22,0),.13,.14,dark)
+	var rotor := Node3D.new()
+	rotor.position = pos-Vector3(0,.3,0)
+	add_child(rotor)
+	for i in range(4):
+		var blade := MeshInstance3D.new()
+		var m := BoxMesh.new()
+		m.size = Vector3(.18,.035,.9)
+		blade.mesh = m
+		blade.material_override = dark
+		blade.position = Vector3(sin(i*PI/2)*.48,0,cos(i*PI/2)*.48)
+		blade.rotation.y = i*PI/2
+		rotor.add_child(blade)
+	var tween := create_tween().set_loops()
+	tween.tween_property(rotor,"rotation:y",TAU,3.0).from(0.0)
+func glass_partition(pos: Vector3, length: float, along_z: bool = false, blinds: bool = true) -> Node3D:
+	var glass := material(Color(.68,.79,.78,.12))
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var size := Vector3(.045,2.55,length) if along_z else Vector3(length,2.55,.045)
+	var pane := box(pos+Vector3(0,1.65,0),size,glass,true)
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for y in [.35,2.95]:box(pos+Vector3(0,y,0),Vector3(.09,.08,length) if along_z else Vector3(length,.08,.09),dark)
+	var count := int(ceil(length/1.5))
+	for i in range(count+1):
+		var offset := -length/2+length*i/count
+		box(pos+Vector3(0,1.65,offset) if along_z else pos+Vector3(offset,1.65,0),Vector3(.07,2.7,.07),dark)
+	if blinds:
+		for y in range(14):
+			box(pos+Vector3(0,1.05+y*.105,0),Vector3(.075,.025,length-.12) if along_z else Vector3(length-.12,.025,.075),cream)
+	return pane
+func lighting(warm: bool = false) -> void:
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color("b8cbd2")
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color("eee6d2") if warm else Color("e5ece9")
+	e.ambient_light_energy = .4
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-34,175,0)
+	sun.light_color = Color("ffe1aa") if warm else Color("eeeadd")
+	sun.light_energy = .85
+	sun.shadow_enabled = true
+	add_child(sun)
+	for x in [-8,5]:
+		for z in [-4,4]:
+			var light := OmniLight3D.new()
+			light.position = Vector3(x,2.65,z)
+			light.light_color = Color("fff0d5") if warm else Color("edf5ec")
+			light.light_energy = .45
+			light.omni_range = 10
+			light.shadow_enabled = z == -4
+			add_child(light)
+func ceiling(extent: Vector2, center: Vector3 = Vector3.ZERO) -> void:
+	var beam := material(Color("829b9e"))
+	box(center+Vector3(0,3.3,0),Vector3(extent.x,.12,extent.y),cream)
+	for x in range(int(-extent.x/2),int(extent.x/2),2):
+		box(center+Vector3(x,3.2,0),Vector3(.025,.03,extent.y),material(Color("aeb6b1")))
+	for z in range(int(-extent.y/2),int(extent.y/2),2):
+		box(center+Vector3(0,3.2,z),Vector3(extent.x,.03,.025),material(Color("aeb6b1")))
+	for x in [-8,0,8]:
+		var mesh := box(center+Vector3(x,3.05,0),Vector3(.28,.42,extent.y),beam)
+		mesh.name = "BullpenBeam_"+str(x+8)
+	for z in [-7,0,7]:
+		box(center+Vector3(0,3.05,z),Vector3(extent.x,.42,.25),beam)
+		for x in [-9,-1,7]:
+			box(center+Vector3(x,3.17,z-2),Vector3(1.9,.045,.8),material(Color("eff7ea"),true))
+			for a in range(12):box(center+Vector3(x-.88+a*.16,3.13,z-2),Vector3(.015,.035,.78),material(Color("abb6b1")))
