@@ -1,5 +1,7 @@
 # Homicidal Tendencies — Miami Metro
 
+**[Play the browser foundation](https://giovanni-67.github.io/homicidal-tendencies-godot/)**
+
 A Godot browser remake about Dexter Morgan's work at Miami Metro. Start with a case file, speak with coworkers, compare transfer records, make a deduction, and report the finding.
 
 **Status:** playable investigation foundation. Generic cast, approximate office reconstruction, and basic dialogue are temporary; the scene has not reached the user's character or environment quality reference. Debra, Doakes, NPC schedules, Harry's visible apparition, stealth encounters, apartment and swamp travel are pending.

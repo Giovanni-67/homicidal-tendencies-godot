@@ -9,3 +9,9 @@ The browser test reads harmless canvas metadata for assertions and navigation fe
 Not yet established: final art quality/likeness, exact set floor plan, native playthrough, mobile/touch support, Edge full playthrough, cross-device sync, broad accessibility, blocked-storage browser recovery, or a measured performance floor. User reference fidelity is an art gate still outstanding. Third-person, peek and text scaling have implementation; further focused visual checks remain appropriate.
 
 The previous Unreal browser remapping bug remains in that separate implementation. Godot uses its own ConfigFile settings and versioned case JSON.
+
+Hosted GitHub Pages release v0.1.0-metro-foundation: complete Chrome physical-input playthrough passed independently of localhost. Saved stage 5 and F mapping survived reload; E did not interact and F opened the file. Escape from the document ended in the pause menu with pointer lock false. JavaScript and console error arrays were empty.
+
+Performance sample: headless desktop Chrome, 1440x900, RTX 5080 / ANGLE D3D11, static office view after Begin. Fifteen one-second samples were 9,176,179,178,178,176,176,176,176,177,177,176,177,176,177 FPS. The first sample includes startup; this is not a benchmark for low-end devices or the whole mission.
+
+Windows and Linux GitHub Actions imports, rule tests, fresh-process remapping and skinned-geometry checks passed. Pages deployment succeeded. Current art remains below the requested visual reference.
