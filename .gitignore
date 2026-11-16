@@ -3,3 +3,4 @@ exports/
 *.tmp
 *.log
 .playtest/
+__pycache__/

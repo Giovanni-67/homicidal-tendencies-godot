@@ -61,9 +61,13 @@ func interact(id: String, label: String, pos: Vector3, size: Vector3) -> void:
 	shape.shape = cube
 	body.add_child(shape)
 	add_child(body)
-func imported(path: String, pos: Vector3, desired_width: float) -> Node3D:
+func imported(path: String, pos: Vector3, desired_width: float, desired_height: float = 0.0) -> Node3D:
+	# A placement root gives every static prop a bottom-centered pivot, so turning
+	# a chair or lamp cannot rotate it around an arbitrary source-file origin.
+	var placement := Node3D.new()
+	add_child(placement)
 	var model: Node3D = load(path).instantiate()
-	add_child(model)
+	placement.add_child(model)
 	var bounds := AABB()
 	var first := true
 	for mesh in model.find_children("*", "MeshInstance3D", true, false):
@@ -71,23 +75,25 @@ func imported(path: String, pos: Vector3, desired_width: float) -> Node3D:
 		if first: bounds = a; first = false
 		else: bounds = bounds.merge(a)
 	if bounds.size.x > 0.001:
-		var factor := desired_width / bounds.size.x
+		var factor := desired_height / bounds.size.y if desired_height > 0.0 else desired_width / bounds.size.x
 		model.scale *= factor
-		model.position = pos - Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * factor
-	return model
+		model.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * factor
+	placement.position = pos
+	placement.set_meta("prop_source",path)
+	return placement
 func desk(pos: Vector3, owner: String) -> void:
 	imported("res://assets/props/metal_office_desk/metal_office_desk_1k.gltf", pos, 1.8)
 	var collision_proxy := box(pos + Vector3(0,0.47,0), Vector3(1.75,0.9,0.85), dark, true)
 	collision_proxy.visible = false
 	box(pos + Vector3(0,0.95,0), Vector3(1.9,0.06,1.0), material(Color("afb7af")))
-	box(pos + Vector3(0,1.13,-0.22), Vector3(0.1,0.35,0.1), dark)
-	box(pos + Vector3(0,1.39,-0.26), Vector3(0.68,0.43,0.07), dark)
-	box(pos + Vector3(0,1.39,-0.217), Vector3(0.59,0.34,0.01), screen)
-	box(pos + Vector3(0,1.01,0.08), Vector3(0.6,0.03,0.18), dark)
+	var monitor := desktop_prop("monitor",pos+Vector3(0,.99,-.22),.64)
+	monitor.add_to_group("office_monitor")
+	desktop_prop("keyboard-detailed",pos+Vector3(0,.99,.24),.44)
+	desktop_prop("mouse",pos+Vector3(.36,.99,.24),.075)
 	for i in range(4):
 		var file := box(pos + Vector3(-0.63 + i*0.025,1.01+i*0.012,0.0), Vector3(0.35,0.015,0.3), paper)
 		file.rotation.y = i * 0.12
-	box(pos + Vector3(0.55,1.06,0.22), Vector3(0.23,0.12,0.13), dark)
+	desktop_prop("office-phone",pos+Vector3(.64,.99,-.15),.26)
 	sign_text(owner, pos+Vector3(0.55,1.09,0.35), 10)
 	chair(pos+Vector3(0,0,1.0), true)
 func actor(id: String, title: String, pos: Vector3, asset: String) -> void:
@@ -109,21 +115,47 @@ func cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> Mesh
 	node.position = pos
 	add_child(node)
 	return node
-func chair(pos: Vector3, swivel: bool = false) -> void:
-	var chrome := material(Color("8c9693"))
-	box(pos+Vector3(0,.48,0),Vector3(.5,.09,.46),dark)
-	box(pos+Vector3(0,.79,.22),Vector3(.49,.53,.065),dark)
-	for x in [-.25,.25]:
-		box(pos+Vector3(x,.64,0),Vector3(.035,.28,.035),chrome)
-		box(pos+Vector3(x,.76,0),Vector3(.065,.045,.35),dark)
-	if swivel:
-		cylinder(pos+Vector3(0,.25,0),.035,.4,chrome)
-		for i in range(5):
-			var leg := box(pos+Vector3(0,.08,0),Vector3(.035,.035,.63),chrome)
-			leg.rotation.y = i*TAU/5
-	else:
-		for x in [-.2,.2]:
-			for z in [-.18,.18]:box(pos+Vector3(x,.24,z),Vector3(.025,.44,.025),chrome)
+func chair(pos: Vector3, blue: bool = false, yaw: float = PI) -> void:
+	var seat := imported("res://assets/props/reviewed/office-chair.glb",pos,.65)
+	seat.rotation.y = yaw
+	if not blue:
+		for mesh in seat.find_children("*","MeshInstance3D",true,false):
+			for surface in range(mesh.mesh.get_surface_count()):
+				var original: Material = mesh.get_active_material(surface)
+				if original.resource_name == "Chair":
+					var upholstery := original.duplicate()
+					upholstery.albedo_color = Color("384543")
+					mesh.set_surface_override_material(surface,upholstery)
+
+func desktop_prop(id: String, pos: Vector3, width: float) -> Node3D:
+	var prop := imported("res://assets/props/reviewed/"+id+".glb",pos,width)
+	prop.name = id.replace("-","_")
+	prop.add_to_group("desktop_prop")
+	return prop
+
+func notice_board(pos: Vector3, texture_name: String, identity: String, size: Vector2, yaw: float = 0) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = identity.to_pascal_case()
+	holder.set_meta("identity",identity)
+	add_child(holder)
+	holder.position = pos
+	holder.rotation.y = yaw
+	var frame := MeshInstance3D.new()
+	var backing := BoxMesh.new()
+	backing.size = Vector3(size.x,size.y,.045)
+	frame.mesh = backing
+	frame.material_override = wood
+	holder.add_child(frame)
+	var face := MeshInstance3D.new()
+	var paper_face := QuadMesh.new()
+	paper_face.size = size-Vector2(.055,.055)
+	face.mesh = paper_face
+	face.position.z = .024
+	var print_material := material(Color.WHITE)
+	print_material.albedo_texture = load("res://assets/props/notices/"+texture_name+".png")
+	face.material_override = print_material
+	holder.add_child(face)
+	return holder
 func fan(pos: Vector3) -> void:
 	cylinder(pos,.035,.4,cream)
 	cylinder(pos-Vector3(0,.22,0),.13,.14,dark)

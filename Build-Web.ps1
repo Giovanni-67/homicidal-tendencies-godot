@@ -7,9 +7,11 @@ function Run-Godot([string[]]$Arguments) {
     if ($code -ne 0 -or ($output -match '^(SCRIPT ERROR|ERROR):')) { throw 'Godot check failed; inspect output above.' }
 }
 Run-Godot @('--editor','--import')
-foreach ($test in @('test_rules','test_persistence','test_cast','test_environment')) { Run-Godot @('--script',"res://tests/$test.gd") }
+foreach ($test in @('test_rules','test_persistence','test_cast','test_environment','test_props')) { Run-Godot @('--script',"res://tests/$test.gd") }
 python (Join-Path $PSScriptRoot 'tools/verify_assets.py')
 if($LASTEXITCODE -ne 0){throw 'Asset verification failed'}
+python (Join-Path $PSScriptRoot 'tools/verify_prop_assets.py')
+if($LASTEXITCODE -ne 0){throw 'Reviewed prop verification failed'}
 if($ExportWeb){
     New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot 'exports/web') | Out-Null
     Run-Godot @('--export-release','Web')

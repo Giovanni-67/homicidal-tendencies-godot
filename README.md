@@ -14,7 +14,7 @@ A Godot browser remake about Dexter Morgan's work at Miami Metro. Start with a c
 - Separate case/settings persistence, conflict-checked remapping, text-size controls and sensitivity.
 - Optional tiered Harry text hints after stalled investigation with searching or unsuccessful interactions; standing still alone does not trigger them.
 - Reference-led bullpen/lab architecture, an opening interview door, precinct exit travel, apartment shelving/shutters, telephone and notebook interactions.
-- Selected existing CC0-source models/props, preserving their provenance; no Unreal runtime required.
+- Reviewed lightweight office/lab props with complete source records: monitors with integrated stands, chairs, phones, keyboards, microscopes and stools. CC BY credits are available under About; no Unreal runtime required.
 
 ## Development
 

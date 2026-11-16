@@ -1,0 +1,263 @@
+[
+  {
+    "id": "monitor",
+    "creator": "CreativeTrio",
+    "source_url": "https://poly.pizza/m/PvSjEbz11k",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download_url": "https://static.poly.pizza/9f6ea5f4-d71c-4217-a8d4-6768ad0f4f47.glb.br",
+    "model": "assets/props/reviewed/monitor.glb",
+    "triangles": 84,
+    "files": [
+      {
+        "path": "assets/props/reviewed/monitor.glb",
+        "url": "https://static.poly.pizza/9f6ea5f4-d71c-4217-a8d4-6768ad0f4f47.glb.br",
+        "bytes": 15288,
+        "sha256": "52e01381d65cbcab7d8c8551f594d6fe1a46f6737a6174c7714bda7700c7c729"
+      },
+      {
+        "path": "assets/props/reviewed/monitor_House_Props_Diffuse.png",
+        "url": "https://static.poly.pizza/9f6ea5f4-d71c-4217-a8d4-6768ad0f4f47.glb.br",
+        "bytes": 6727,
+        "sha256": "ef89e695b8f33c051f023772aa1b150ed8be26f141cb1818b35ed2df2bd59a67",
+        "derivation": "Godot extracted this embedded source PNG during import; no external dependency was fetched."
+      }
+    ],
+    "reviewed_on": "2026-11-15",
+    "modifications": "Source GLB unchanged; Brotli transport decoded using Node standard library. Placement/scale/orientation normalized in Godot."
+  },
+  {
+    "id": "office-chair",
+    "creator": "Quaternius",
+    "source_url": "https://poly.pizza/m/UfKvrZBK6C",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download_url": "https://static.poly.pizza/ac2301f3-af86-435a-885a-d8f1a32f9f76.glb.br",
+    "model": "assets/props/reviewed/office-chair.glb",
+    "triangles": 2116,
+    "files": [
+      {
+        "path": "assets/props/reviewed/office-chair.glb",
+        "url": "https://static.poly.pizza/ac2301f3-af86-435a-885a-d8f1a32f9f76.glb.br",
+        "bytes": 115760,
+        "sha256": "0f1a9180dbe0dc4116fa17b9b03e6002f75110e2a0f4ed0ff20a40b384240a76"
+      }
+    ],
+    "reviewed_on": "2026-11-15",
+    "modifications": "Source GLB unchanged; Brotli transport decoded using Node standard library. Placement/scale/orientation normalized in Godot. Visitor/interview upholstery uses an in-game charcoal material override; source geometry/material files unchanged."
+  },
+  {
+    "id": "office-phone",
+    "creator": "dook",
+    "source_url": "https://poly.pizza/m/YxfMuchpUF",
+    "license": "CC-BY-3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "download_url": "https://static.poly.pizza/3ef2f771-ded7-47ee-9fb1-4586890c72c7.glb.br",
+    "model": "assets/props/reviewed/office-phone.glb",
+    "triangles": 5216,
+    "files": [
+      {
+        "path": "assets/props/reviewed/office-phone.glb",
+        "url": "https://static.poly.pizza/3ef2f771-ded7-47ee-9fb1-4586890c72c7.glb.br",
+        "bytes": 362728,
+        "sha256": "3f6991e0b463de5391ef44963e6d0a504dbe5092af0ba8a39028344b7cf76107"
+      }
+    ],
+    "reviewed_on": "2026-11-15",
+    "modifications": "Source GLB unchanged; Brotli transport decoded using Node standard library. Placement/scale/orientation normalized in Godot."
+  },
+  {
+    "id": "keyboard-detailed",
+    "creator": "Alex Safayan",
+    "source_url": "https://poly.pizza/m/fOy2zvPJAj-",
+    "license": "CC-BY-3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "download_url": "https://static.poly.pizza/1f6cf483-4859-4fda-a706-5bbeb005dd45.glb.br",
+    "model": "assets/props/reviewed/keyboard-detailed.glb",
+    "triangles": 808,
+    "files": [
+      {
+        "path": "assets/props/reviewed/keyboard-detailed.glb",
+        "url": "https://static.poly.pizza/1f6cf483-4859-4fda-a706-5bbeb005dd45.glb.br",
+        "bytes": 119824,
+        "sha256": "65991f56c29c577ef0555666704ab4d96f1d28495b344a8d63181e7227ddf1a0"
+      }
+    ],
+    "reviewed_on": "2026-11-15",
+    "modifications": "Source GLB unchanged; Brotli transport decoded using Node standard library. Placement/scale/orientation normalized in Godot."
+  },
+  {
+    "id": "mouse",
+    "creator": "CreativeTrio",
+    "source_url": "https://poly.pizza/m/V2Ebx3pvo4",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download_url": "https://static.poly.pizza/c0123ed1-38d1-4532-a711-3fccdc42fe25.glb.br",
+    "model": "assets/props/reviewed/mouse.glb",
+    "triangles": 100,
+    "files": [
+      {
+        "path": "assets/props/reviewed/mouse.glb",
+        "url": "https://static.poly.pizza/c0123ed1-38d1-4532-a711-3fccdc42fe25.glb.br",
+        "bytes": 16280,
+        "sha256": "75ed200f645b00c86ab4580aecf9d8c72af924e306c4c987bb8426e6d043b8ed"
+      },
+      {
+        "path": "assets/props/reviewed/mouse_House_Props_Diffuse.png",
+        "url": "https://static.poly.pizza/c0123ed1-38d1-4532-a711-3fccdc42fe25.glb.br",
+        "bytes": 6727,
+        "sha256": "ef89e695b8f33c051f023772aa1b150ed8be26f141cb1818b35ed2df2bd59a67",
+        "derivation": "Godot extracted this embedded source PNG during import; no external dependency was fetched."
+      }
+    ],
+    "reviewed_on": "2026-11-15",
+    "modifications": "Source GLB unchanged; Brotli transport decoded using Node standard library. Placement/scale/orientation normalized in Godot."
+  },
+  {
+    "id": "industrial_microscope",
+    "creator": "Lukas Walzer",
+    "source_url": "https://polyhaven.com/a/industrial_microscope",
+    "license": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_microscope/industrial_microscope_1k.gltf",
+    "model": "assets/props/reviewed/industrial_microscope/industrial_microscope_1k.gltf",
+    "triangles": 16598,
+    "files": [
+      {
+        "path": "assets/props/reviewed/industrial_microscope/industrial_microscope_1k.gltf",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_microscope/industrial_microscope_1k.gltf",
+        "upstream_md5": "472c893cc84e3f7e9f76454aba612e42",
+        "bytes": 4270,
+        "sha256": "91151cd484cf8f991c822f53a48487b8fa0a228cd7ccf63fbba625e1d70abb2a"
+      },
+      {
+        "path": "assets/props/reviewed/industrial_microscope/textures/industrial_microscope_nor_gl_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_microscope/industrial_microscope_nor_gl_1k.jpg",
+        "upstream_md5": "2e3d69f1bf720fa98bd3c76708a0b471",
+        "bytes": 566472,
+        "sha256": "ae31cce984a953bef60919c56bbc0b159cafeab96145f264937b6188e5b987ec"
+      },
+      {
+        "path": "assets/props/reviewed/industrial_microscope/textures/industrial_microscope_diff_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_microscope/industrial_microscope_diff_1k.jpg",
+        "upstream_md5": "d98e729ea074d94a3a3e34050bc68a94",
+        "bytes": 508322,
+        "sha256": "a870e4533ae2f24c217c0744097436e7914946ffbda88ee054d0ee5c03054973"
+      },
+      {
+        "path": "assets/props/reviewed/industrial_microscope/textures/industrial_microscope_arm_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_microscope/industrial_microscope_arm_1k.jpg",
+        "upstream_md5": "16d17224f4750da5f0c99c6ac8e1771b",
+        "bytes": 775071,
+        "sha256": "01f0df732a82c90f552be5ba08ab7a58fdb62d63b2989fa7333f23e75322949e"
+      },
+      {
+        "path": "assets/props/reviewed/industrial_microscope/industrial_microscope.bin",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/industrial_microscope/industrial_microscope.bin",
+        "upstream_md5": "be2a9782f02eabcc9a02f67dd7c6fd33",
+        "bytes": 602404,
+        "sha256": "a99e95a04673b96f7d6eb8cd68e204a76abde77c7dad3bcaea79e55219aeea40"
+      }
+    ],
+    "reviewed_on": "2026-11-15",
+    "modifications": "Original 1K glTF, binary and textures unchanged. Placement/scale/orientation normalized in Godot."
+  },
+  {
+    "id": "vintage_microscope",
+    "creator": "Luis Jos\u00e9 Fern\u00e1ndez Rodr\u00edguez",
+    "source_url": "https://polyhaven.com/a/vintage_microscope",
+    "license": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_microscope/vintage_microscope_1k.gltf",
+    "model": "assets/props/reviewed/vintage_microscope/vintage_microscope_1k.gltf",
+    "triangles": 20631,
+    "files": [
+      {
+        "path": "assets/props/reviewed/vintage_microscope/vintage_microscope_1k.gltf",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_microscope/vintage_microscope_1k.gltf",
+        "upstream_md5": "8caf57500671c4d5fb1df878df5c3498",
+        "bytes": 15000,
+        "sha256": "f7b748cb95f0b1c8eaf88b827a568347cfbd25f750e27efd52c59029d92e3345"
+      },
+      {
+        "path": "assets/props/reviewed/vintage_microscope/textures/vintage_microscope_nor_gl_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microscope/vintage_microscope_nor_gl_1k.jpg",
+        "upstream_md5": "d584938da3350e1c46a11efe1fb4c844",
+        "bytes": 320605,
+        "sha256": "8b383c862185a45031d4b68bf3ba62ee2658063cf8495c7b6421afadea1f57d4"
+      },
+      {
+        "path": "assets/props/reviewed/vintage_microscope/textures/vintage_microscope_diff_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microscope/vintage_microscope_diff_1k.jpg",
+        "upstream_md5": "a3a431383641b3e3b295f4cfc521f9a6",
+        "bytes": 561049,
+        "sha256": "54b6f1b0b5e9df4656d7963a8c764552ae02d697c4b36de4000e5d849b1eb167"
+      },
+      {
+        "path": "assets/props/reviewed/vintage_microscope/textures/vintage_microscope_arm_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microscope/vintage_microscope_arm_1k.jpg",
+        "upstream_md5": "cf75e4595fcdac9a263777956afd57fd",
+        "bytes": 714056,
+        "sha256": "dd636dbb76345d2c44ed699c997859ed1ca908c2b3fe3516449566710ec86068"
+      },
+      {
+        "path": "assets/props/reviewed/vintage_microscope/vintage_microscope.bin",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/vintage_microscope/vintage_microscope.bin",
+        "upstream_md5": "f391522a073472a4ff4f3ba5f8d9b8dc",
+        "bytes": 702092,
+        "sha256": "b4f906ab5fe5ba71f12dc174064ab54a7417ea89740a1c1d2247d220e7c265db"
+      }
+    ],
+    "reviewed_on": "2026-11-15",
+    "modifications": "Original 1K glTF, binary and textures unchanged. Placement/scale/orientation normalized in Godot."
+  },
+  {
+    "id": "metal_stool_01",
+    "creator": "Ulan Cabanilla",
+    "source_url": "https://polyhaven.com/a/metal_stool_01",
+    "license": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_stool_01/metal_stool_01_1k.gltf",
+    "model": "assets/props/reviewed/metal_stool_01/metal_stool_01_1k.gltf",
+    "triangles": 8334,
+    "files": [
+      {
+        "path": "assets/props/reviewed/metal_stool_01/metal_stool_01_1k.gltf",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_stool_01/metal_stool_01_1k.gltf",
+        "upstream_md5": "b52fb99e40b3dc12f515e2591f281a0e",
+        "bytes": 2790,
+        "sha256": "e69a99778cacbbf0a2447971d8917a2463b411cdd2a50ff2c53c2230b4c43881"
+      },
+      {
+        "path": "assets/props/reviewed/metal_stool_01/textures/metal_stool_01_nor_gl_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_stool_01/metal_stool_01_nor_gl_1k.jpg",
+        "upstream_md5": "dc2e7a5284195b3ea4d2a793b03142c5",
+        "bytes": 667394,
+        "sha256": "55d71cb01dd9afba245d4513728ce0cde8b112d5a7e1695a68578445c7b02b82"
+      },
+      {
+        "path": "assets/props/reviewed/metal_stool_01/textures/metal_stool_01_diff_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_stool_01/metal_stool_01_diff_1k.jpg",
+        "upstream_md5": "aac1762c55431dc1352bd6f5cb0f0bee",
+        "bytes": 617390,
+        "sha256": "d11949df1f0c59b5a85145395703a2aa7617e76b80759a5ef80b09e1798acb3d"
+      },
+      {
+        "path": "assets/props/reviewed/metal_stool_01/textures/metal_stool_01_arm_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_stool_01/metal_stool_01_arm_1k.jpg",
+        "upstream_md5": "4b990b2caddcd4bb958fd3e91b2fc786",
+        "bytes": 783046,
+        "sha256": "eb13e80e9fe232d022b4136e817d4590a7279d8da327d35e525e1aa4cf30e334"
+      },
+      {
+        "path": "assets/props/reviewed/metal_stool_01/metal_stool_01.bin",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/metal_stool_01/metal_stool_01.bin",
+        "upstream_md5": "5e6178cf61b8f10a733a28d8f57bbb99",
+        "bytes": 216340,
+        "sha256": "a57dae498990e7b56cba33b64721d1d0b940ca6352248de149740cd4678d451d"
+      }
+    ],
+    "reviewed_on": "2026-11-15",
+    "modifications": "Original 1K glTF, binary and textures unchanged. Placement/scale/orientation normalized in Godot."
+  }
+]

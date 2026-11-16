@@ -1,0 +1,2 @@
+# Preserve upstream glTF bytes so asset provenance hashes survive Windows checkout.
+assets/props/reviewed/**/*.gltf -text
