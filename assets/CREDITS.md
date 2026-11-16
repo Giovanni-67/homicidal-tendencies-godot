@@ -1,9 +1,9 @@
-# Reused source assets
+# Asset credits and provenance
 
 Imported models and textures are copied selectively from the preserved projects. No Unreal engine assets are included.
 
-- Player and Lookout: VibeAssets https://vibeassets.io/a/zpepqtthci
-- Voss: VibeAssets https://vibeassets.io/a/grzp782xf7
+- Preserved former placeholder Player and Lookout (excluded from current export): VibeAssets https://vibeassets.io/a/zpepqtthci
+- Preserved former placeholder Voss (excluded from current export): VibeAssets https://vibeassets.io/a/grzp782xf7
 - Publishers declared CC0; upstream generated-image rights were not independently verified. These are temporary humans, not licensed actor likenesses.
 - Desk: https://polyhaven.com/a/metal_office_desk
 - Chemistry props: https://polyhaven.com/a/chemistry_set
@@ -32,3 +32,17 @@ Office Phone by dook and Keyboard by Alex Safayan are used under Creative Common
 The [machine-readable source log](props/source-log.json) records direct download URLs, creator, license, review date, file sizes, SHA-256 hashes and geometry counts. Poly Haven downloads also matched the MD5/length published by its API before import. Format/reference checks are structural review, not an antivirus guarantee.
 
 The framed department notices and two coastal prints are original raster artwork created for this fictional precinct/apartment. The notices are environmental fiction, not a real police department policy. Television photos are not redistributed.
+
+
+## Primary Miami Metro cast (2026-11-16)
+
+Dexter, Debra, Batista, Doakes and Masuka now use a shared **MakeHuman/MPFB core CC0 human mesh/rig family**, fitted core clothing/hair/eyes/brows, and original profile morphs, styling, facial hair/scalp texture edits, badges, glasses and Idle/Walk animation. These are stylized fan interpretations, not actor scans or extracted television/game models. Debra follows the user's requested light/blonde ponytail direction.
+
+- Original creators: MakeHuman Community / MPFB contributors, core system human assets.
+- Primary license: [MakeHuman asset license](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), [license explanation](https://www.makehumancommunity.org/about/license.html). Core asset data is CC0; this does not relicense MakeHuman program code.
+- Converted data distributor: [HumanForge by abdulrehman043](https://github.com/abdulrehman043/humanforge/tree/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human), pinned commit `2226df1f50a04c5a8e1c02ea33780d28337dfbb1`.
+- Mirror asset declaration: [LICENSE.ASSETS.md](https://github.com/abdulrehman043/humanforge/blob/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/LICENSE.ASSETS.md), CC0-1.0. Only selected core system assets are used; no community extra collection or mirror SDK/code is installed or executed.
+- The first-party model server was unavailable during review. The converted mirror and primary licensing records are distinguished here deliberately. No ownership of Dexter or its characters is claimed.
+- [Exact source/download/hash record](../art-source/cast/selected-inputs.json), [authored profiles](../art-source/cast/profiles.json), [generated runtime inventory](cast/manifest.json), [implementation and limitations](../docs/CAST-CORRECTION.md).
+
+Individual data files total about 4 MB compressed. Review covers pinned URLs, lengths/hashes, bounded decompression, data-only formats, local texture references, rig/animation structure and 1K texture limits. This is structural inspection and provenance tracking, not an antivirus guarantee. No executable/model downloader, engine, giant asset pack, paid API, or actor photographs were added. Source-only inputs and unused prepared textures stay outside the browser export.

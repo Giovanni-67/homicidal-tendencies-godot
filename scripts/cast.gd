@@ -2,6 +2,16 @@ extends Node3D
 var animation: AnimationPlayer
 var moving := false
 var root_model: Node3D
+static func profile(id: String) -> Dictionary:
+	var roster: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/cast.json"))
+	for item in roster:
+		if item.id == id: return item
+	assert(false,"Unknown Miami Metro cast identity: "+id)
+	return {}
+func setup_identity(id: String) -> void:
+	var record := profile(id)
+	set_meta("cast_id",id)
+	setup(record.model,record.height)
 func setup(path: String, height: float = 1.78) -> void:
 	root_model = load(path).instantiate()
 	add_child(root_model)

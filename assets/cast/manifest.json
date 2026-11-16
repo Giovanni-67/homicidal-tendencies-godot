@@ -1,0 +1,163 @@
+{
+  "license": "CC0-1.0",
+  "sourceRecord": "art-source/cast/selected-inputs.json",
+  "models": [
+    {
+      "id": "dexter",
+      "name": "Dexter Morgan",
+      "height": 1.78,
+      "role": "Blood-spatter analyst",
+      "path": "assets/cast/dexter.glb",
+      "bytes": 2311616,
+      "sha256": "b0693c79195b4e058e4f34fca8ac7298de5746cd3729c73ba448c5062b05405c",
+      "triangles": 40642,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "debra",
+      "name": "Debra Morgan",
+      "height": 1.76,
+      "role": "Homicide detective",
+      "path": "assets/cast/debra.glb",
+      "bytes": 1839044,
+      "sha256": "38230efc368fd5f0c10862c6532875ec7e3cf27d56973fefcfbe379ec6045b25",
+      "triangles": 32143,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "batista",
+      "name": "Angel Batista",
+      "height": 1.77,
+      "role": "Homicide detective",
+      "path": "assets/cast/batista.glb",
+      "bytes": 1507924,
+      "sha256": "2c47ef681c24753d1c50b2f3dc457a631f6629edf61f211d97bb5db2ee3e9ad2",
+      "triangles": 26839,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "doakes",
+      "name": "James Doakes",
+      "height": 1.86,
+      "role": "Sergeant / homicide detective",
+      "path": "assets/cast/doakes.glb",
+      "bytes": 2173252,
+      "sha256": "07d5dd2e14151630753589166307ab4594f563e1fe84e877bfc2e9b85e627f60",
+      "triangles": 37293,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "masuka",
+      "name": "Vince Masuka",
+      "height": 1.65,
+      "role": "Forensic investigator",
+      "path": "assets/cast/masuka.glb",
+      "bytes": 2223684,
+      "sha256": "a48c1ecaa83243c41bd836c4d5eb50d82a192f05200f2ecfbdbfa476e1e86368",
+      "triangles": 38346,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "path": "assets/cast/textures/batista_skin.png",
+      "bytes": 635701,
+      "sha256": "d7e756f55e753f337b646509017bdec75253ca43e0f2be50b87b1c9c77e4beb9"
+    },
+    {
+      "path": "assets/cast/textures/brown.png",
+      "bytes": 127430,
+      "sha256": "79b5982559defac9fd2777fbec9b4fa9918d0b2c6d9e3f95805cf0f55c006c13"
+    },
+    {
+      "path": "assets/cast/textures/clothes-fedora01.png",
+      "bytes": 1615012,
+      "sha256": "d729067157c9917f5c7f4ca7494ca44faf0d45199bae0208ad5ed0949497dcd3"
+    },
+    {
+      "path": "assets/cast/textures/clothes-male_casualsuit01.png",
+      "bytes": 339349,
+      "sha256": "409f409bbe321a210f12c48c1d5a518b3f9cbc36a8646f31329d5502920b902b"
+    },
+    {
+      "path": "assets/cast/textures/clothes-male_casualsuit01_white.png",
+      "bytes": 174135,
+      "sha256": "c6f6239cb18a5384c09a7a72d3daef990dd252006e39f0f316d42fd360a9e333"
+    },
+    {
+      "path": "assets/cast/textures/clothes-male_casualsuit03.png",
+      "bytes": 557544,
+      "sha256": "43fd01e5b2a8baf47379656a48343c62cc8c765dfae50e593674884a63105e37"
+    },
+    {
+      "path": "assets/cast/textures/clothes-male_casualsuit05.png",
+      "bytes": 573117,
+      "sha256": "15d42672af2b21d363f3c23236f52a3c0dd886757cda9030f2463b66494906f4"
+    },
+    {
+      "path": "assets/cast/textures/clothes-shoes02.png",
+      "bytes": 1080781,
+      "sha256": "568a1a28323e1f47923b74e5bf043d0ed02d7c8583833112170fb08273e5d6b3"
+    },
+    {
+      "path": "assets/cast/textures/doakes_skin.png",
+      "bytes": 457306,
+      "sha256": "dcd07bf0916d4068921707eb7419321b26139e79ea3e7727f8ceb6a173c901b9"
+    },
+    {
+      "path": "assets/cast/textures/eyebrows-eyebrow002.png",
+      "bytes": 40082,
+      "sha256": "ec181e8d5c9a0b13f6916297d93a2570df84abe94fc5ba53b721f91a3c1de5cc"
+    },
+    {
+      "path": "assets/cast/textures/eyebrows-eyebrow003.png",
+      "bytes": 39200,
+      "sha256": "713629dab6e4f1e9d84a957e9a50336c9f92219c65af20283d8ce3c0e922723c"
+    },
+    {
+      "path": "assets/cast/textures/hair-ponytail01.png",
+      "bytes": 1073026,
+      "sha256": "835aaea96debced1ca4f665cc7e88334b75770d245eb58503071f95571ea4d7b"
+    },
+    {
+      "path": "assets/cast/textures/hair-short02.png",
+      "bytes": 992476,
+      "sha256": "b9d677cfa2c1c1d8a919166ea1024bf6fa34e45168c9c8abcae1b3f38acd43ee"
+    },
+    {
+      "path": "assets/cast/textures/masuka_skin.png",
+      "bytes": 613209,
+      "sha256": "06c6e7eda96016b16003c24edca5ab86d46d0fc91ac2586df1f9c0204db90260"
+    },
+    {
+      "path": "assets/cast/textures/young_caucasian_female2_1k.png",
+      "bytes": 619112,
+      "sha256": "c3b3d34b68195b4d6ec7955b3e56d4be03ce1e5973e8dd87ef7a508d58ff6648"
+    },
+    {
+      "path": "assets/cast/textures/young_caucasian_male2_1k.png",
+      "bytes": 598980,
+      "sha256": "a0e3ed3be10ec4926de297d8d6c1fd630f43b8568922e216ea80009aa4fab38a"
+    }
+  ]
+}

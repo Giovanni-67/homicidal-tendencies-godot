@@ -4,3 +4,8 @@ exports/
 *.log
 .playtest/
 __pycache__/
+
+# Reproducible offline cast intermediates; retain pinned inputs and runtime art.
+art-source/cast/prepared-textures/
+art-source/cast/unused-prepared-textures/
+art-source/cast/skin-edits.json
