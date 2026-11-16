@@ -28,7 +28,7 @@ func _ready() -> void:
 	player.settings = settings
 	add_child(player)
 	player.position = Vector3(-8.5,0.1,5.5)
-	player.pitch = -0.22
+	player.pitch = -0.32
 	canvas = CanvasLayer.new()
 	add_child(canvas)
 	status = label_at(Vector2(28,24),Vector2(650,72),18)

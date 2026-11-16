@@ -78,23 +78,27 @@ func imported(path: String, pos: Vector3, desired_width: float, desired_height: 
 		var factor := desired_height / bounds.size.y if desired_height > 0.0 else desired_width / bounds.size.x
 		model.scale *= factor
 		model.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * factor
+		placement.set_meta("prop_size",bounds.size*factor)
 	placement.position = pos
 	placement.set_meta("prop_source",path)
 	return placement
 func desk(pos: Vector3, owner: String) -> void:
-	imported("res://assets/props/metal_office_desk/metal_office_desk_1k.gltf", pos, 1.8)
-	var collision_proxy := box(pos + Vector3(0,0.47,0), Vector3(1.75,0.9,0.85), dark, true)
+	var table := imported("res://assets/props/metal_office_desk/metal_office_desk_1k.gltf", pos, 1.8)
+	# Fit the real desk to the authored 80cm working height; no floating overlay.
+	var size: Vector3 = table.get_meta("prop_size")
+	table.scale.y = .8/size.y
+	var collision_proxy := box(pos + Vector3(0,.39,0), Vector3(1.75,.78,.85), dark, true)
 	collision_proxy.visible = false
-	box(pos + Vector3(0,0.95,0), Vector3(1.9,0.06,1.0), material(Color("afb7af")))
-	var monitor := desktop_prop("monitor",pos+Vector3(0,.99,-.22),.64)
+	var monitor := desktop_prop("monitor",pos+Vector3(0,.805,-.22),.64)
 	monitor.add_to_group("office_monitor")
-	desktop_prop("keyboard-detailed",pos+Vector3(0,.99,.24),.44)
-	desktop_prop("mouse",pos+Vector3(.36,.99,.24),.075)
+	desktop_prop("keyboard-detailed",pos+Vector3(0,.805,.24),.44)
+	desktop_prop("mouse",pos+Vector3(.36,.805,.24),.075)
 	for i in range(4):
-		var file := box(pos + Vector3(-0.63 + i*0.025,1.01+i*0.012,0.0), Vector3(0.35,0.015,0.3), paper)
+		var file := box(pos + Vector3(-0.63 + i*0.025,.802+i*.003,0.0), Vector3(.35,.003,.3), paper)
 		file.rotation.y = i * 0.12
-	desktop_prop("office-phone",pos+Vector3(.64,.99,-.15),.26)
-	sign_text(owner, pos+Vector3(0.55,1.09,0.35), 10)
+	desktop_prop("office-phone",pos+Vector3(.64,.805,-.15),.26)
+	box(pos+Vector3(.53,.845,.38),Vector3(.45,.09,.035),dark)
+	sign_text(owner,pos+Vector3(.53,.845,.401),9)
 	chair(pos+Vector3(0,0,1.0), true)
 func actor(id: String, title: String, pos: Vector3, asset: String) -> void:
 	var model = load("res://scripts/cast.gd").new()
