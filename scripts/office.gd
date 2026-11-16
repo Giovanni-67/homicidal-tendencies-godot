@@ -22,7 +22,7 @@ func _ready() -> void:
 	for x in [0,4.5,9]:
 		glass_partition(Vector3(x,0,-8.2),3.25,false,true)
 		notice_board(Vector3(x,1.8,-10.7),"case_review","Case review notice",Vector2(2.2,1.1))
-		sign_text("CASE REVIEW",Vector3(x,2.55,-8.14),16)
+		sign_text("MATTHEWS" if x==0 else "LUNDY / CASE REVIEW" if x==4.5 else "CASE REVIEW",Vector3(x,2.55,-8.14),16)
 	for x in [0,4.5,9]:
 		for z in [-4.3,3.0]:desk(Vector3(x,0,z),"BATISTA" if x==0 and z==-4.3 else "HOMICIDE")
 	# Low joining partitions and workstation returns reflect the open bullpen.
@@ -60,6 +60,9 @@ func _ready() -> void:
 	actor("masuka",Vector3(-6,0,-4))
 	actor("debra",Vector3(6.5,0,1.2),-.35)
 	actor("doakes",Vector3(9,0,-1),-PI/2)
+	actor("matthews",Vector3(0,0,-9.5))
+	actor("quinn",Vector3(4.5,0,-1.5))
+	actor("lundy",Vector3(4.5,0,-9.5))
 	imported("res://assets/props/chemistry_set/chemistry_set_1k.gltf",Vector3(-12,1.02,-2),.85)
 	var industrial := imported("res://assets/props/reviewed/industrial_microscope/industrial_microscope_1k.gltf",Vector3(-12,.99,1),0,.65)
 	industrial.rotation.y = PI/2

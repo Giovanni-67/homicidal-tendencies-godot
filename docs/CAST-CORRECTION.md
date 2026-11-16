@@ -1,5 +1,7 @@
 # Miami Metro cast correction
 
+Historical v0.4.0 checkpoint: the newer nine-photo direction in [REFERENCE-CAST.md](REFERENCE-CAST.md) supersedes this report's five-profile scope and blonde Debra.
+
 Scope: the five primary characters in the user's 2026-11-16 brief. No LaGuerta, secondary cast, engine change or environment rebuild. Aim for a coherent stylized-realistic late-2000s game cast, not actor scans.
 
 ## Audit

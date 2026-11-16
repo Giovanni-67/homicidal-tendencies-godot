@@ -49,10 +49,10 @@ func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> vo
 	label.shaded = true
 	label.rotation.y = yaw
 	add_child(label)
-func interact(id: String, label: String, pos: Vector3, size: Vector3) -> void:
+func interact(id: String, label: String, pos: Vector3, size: Vector3, solid: bool = false) -> void:
 	var body := StaticBody3D.new()
 	body.position = pos
-	body.collision_layer = 3 if id in ["batista", "masuka", "debra", "doakes"] else 2
+	body.collision_layer = 3 if solid else 2
 	body.set_meta("interaction", id)
 	body.set_meta("label", label)
 	var shape := CollisionShape3D.new()
@@ -107,7 +107,7 @@ func actor(id: String, pos: Vector3, yaw: float = 0.0) -> void:
 	model.rotation.y = yaw
 	model.setup_identity(id)
 	model.add_to_group("miami_metro_cast")
-	interact(id, "Talk to "+model.profile(id).name, pos+Vector3(0,0.95,0), Vector3(0.75,1.9,0.65))
+	interact(id, "Talk to "+model.profile(id).name, pos+Vector3(0,0.95,0), Vector3(0.75,1.9,0.65),true)
 
 func cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()

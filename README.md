@@ -4,13 +4,14 @@
 
 A Godot browser remake about Dexter Morgan's work at Miami Metro. Start with a case file, speak with coworkers, compare transfer records, make a deduction, and report the finding.
 
-**Status:** playable investigation foundation. The primary cast now uses five authored stylized interpretations; facial likenesses and basic dialogue need further refinement. The current reference-driven environment pass includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment; the scene has not reached the user's character or environment quality reference. NPC schedules, stealth encounters, swamp travel and apartment story missions are pending. Harry remains optional text hints.
+**Status:** playable investigation foundation. The nine-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The current reference-driven environment pass includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment; the scene has not reached the user's character or environment quality reference. NPC schedules, stealth encounters, swamp travel and apartment story missions are pending. Harry remains optional text hints.
 
 ## Available now
 
 - First- and third-person movement, crouch view, collision-limited corner peeking and camera obstruction checks.
 - Reach- and occlusion-checked contextual interactions and a readable two-page case file.
-- Dexter as the playable character; Batista, Masuka, Debra and Doakes in the precinct, plus a main-menu cast inspection view.
+- Dexter as the playable character; Debra, Masuka, Doakes, Batista, Matthews, Quinn and Lundy in the precinct, with Rita at home. Main-menu primary/supporting galleries show all nine profiles.
+- Lundy fills the planned investigative authority role; Matthews remains department command. Maria LaGuerta is excluded.
 - Batista and Masuka dialogue, evidence comparison, notebook deductions, wrong-accusation consequences and a report-back ending.
 - Separate case/settings persistence, conflict-checked remapping, text-size controls and sensitivity.
 - Optional tiered Harry text hints after stalled investigation with searching or unsuccessful interactions; standing still alone does not trigger them.
@@ -28,7 +29,7 @@ python -m http.server 8910 --bind 127.0.0.1 --directory exports/web
 
 Open http://127.0.0.1:8910/. Click Begin case to capture the mouse; Escape releases it and opens pause. WASD move, E inspect, C crouch view, Z/X peek, V camera, J notebook, H optional hints. Files stay on the current device/browser; clearing site data can erase them. A failed storage write is reported as session-only progress.
 
-Build-Web.ps1 imports resources, runs rule/save/remapping and skinned-geometry tests, and verifies selected source hashes. Browser automation is in tools/browser-playtest.cjs; it uses an existing Playwright installation or PLAYWRIGHT_MODULE_PATH, avoiding another dependency tree. Set TEST_OUTPUT outside the source tree if desired.
+Build-Web.ps1 imports resources, runs rule/save/remapping, cast placement/material/animation and skinned-geometry tests, and verifies selected source hashes. Browser automation is in tools/browser-playtest.cjs; it uses an existing Playwright installation or PLAYWRIGHT_MODULE_PATH, avoiding another dependency tree. Use --serve-local for a test-owned loopback preview that closes with the test. Set TEST_OUTPUT outside the source tree if desired.
 
 The two original game repositories remain separate. Godot mission code translates existing design concepts; it does not import Unreal binaries. See [asset credits](assets/CREDITS.md), [design](docs/DESIGN.md), and [verification](docs/VERIFICATION.md).
 

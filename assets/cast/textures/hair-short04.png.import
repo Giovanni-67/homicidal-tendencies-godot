@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b175swcq6gunx"
-path="res://.godot/imported/clothes-male_casualsuit05.png-572d173ecb21a14f34ebbf10a81c54c0.ctex"
+uid="uid://djhgg5y47wsb5"
+path="res://.godot/imported/hair-short04.png-5f1df2500f62b6db009622b4402b96e7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cast/textures/clothes-male_casualsuit05.png"
-dest_files=["res://.godot/imported/clothes-male_casualsuit05.png-572d173ecb21a14f34ebbf10a81c54c0.ctex"]
+source_file="res://assets/cast/textures/hair-short04.png"
+dest_files=["res://.godot/imported/hair-short04.png-5f1df2500f62b6db009622b4402b96e7.ctex"]
 
 [params]
 

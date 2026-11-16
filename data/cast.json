@@ -4,6 +4,9 @@
     "name": "Dexter Morgan",
     "height": 1.78,
     "role": "Blood-spatter analyst",
+    "story_role": "player",
+    "cast_group": "primary",
+    "location": "metro",
     "model": "res://assets/cast/dexter.glb"
   },
   {
@@ -11,27 +14,79 @@
     "name": "Debra Morgan",
     "height": 1.76,
     "role": "Homicide detective",
+    "story_role": "homicide_detective",
+    "cast_group": "primary",
+    "location": "metro",
     "model": "res://assets/cast/debra.glb"
-  },
-  {
-    "id": "batista",
-    "name": "Angel Batista",
-    "height": 1.77,
-    "role": "Homicide detective",
-    "model": "res://assets/cast/batista.glb"
-  },
-  {
-    "id": "doakes",
-    "name": "James Doakes",
-    "height": 1.86,
-    "role": "Sergeant / homicide detective",
-    "model": "res://assets/cast/doakes.glb"
   },
   {
     "id": "masuka",
     "name": "Vince Masuka",
     "height": 1.65,
     "role": "Forensic investigator",
+    "story_role": "forensics",
+    "cast_group": "primary",
+    "location": "metro",
     "model": "res://assets/cast/masuka.glb"
+  },
+  {
+    "id": "doakes",
+    "name": "James Doakes",
+    "height": 1.78,
+    "role": "Sergeant / homicide detective",
+    "story_role": "homicide_detective",
+    "cast_group": "primary",
+    "location": "metro",
+    "model": "res://assets/cast/doakes.glb"
+  },
+  {
+    "id": "batista",
+    "name": "Angel Batista",
+    "height": 1.77,
+    "role": "Homicide detective",
+    "story_role": "homicide_detective",
+    "cast_group": "primary",
+    "location": "metro",
+    "model": "res://assets/cast/batista.glb"
+  },
+  {
+    "id": "matthews",
+    "name": "Thomas Matthews",
+    "height": 1.85,
+    "role": "Captain / department command",
+    "story_role": "department_command",
+    "cast_group": "supporting",
+    "location": "metro",
+    "model": "res://assets/cast/matthews.glb"
+  },
+  {
+    "id": "quinn",
+    "name": "Joey Quinn",
+    "height": 1.82,
+    "role": "Homicide detective",
+    "story_role": "homicide_detective",
+    "cast_group": "supporting",
+    "location": "metro",
+    "model": "res://assets/cast/quinn.glb"
+  },
+  {
+    "id": "rita",
+    "name": "Rita",
+    "height": 1.65,
+    "role": "Home / personal life",
+    "story_role": "home_contact",
+    "cast_group": "supporting",
+    "location": "apartment",
+    "model": "res://assets/cast/rita.glb"
+  },
+  {
+    "id": "lundy",
+    "name": "Frank Lundy",
+    "height": 1.87,
+    "role": "Senior investigator / case oversight",
+    "story_role": "investigation_authority",
+    "cast_group": "supporting",
+    "location": "metro",
+    "model": "res://assets/cast/lundy.glb"
   }
 ]

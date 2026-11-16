@@ -65,3 +65,5 @@ func _ready() -> void:
 	for x in [5.4,6.6]:box(Vector3(x,.7,-6),Vector3(.85,.22,.6),cream)
 	box(Vector3(-7,1.35,6.9),Vector3(1.25,2.7,.09),wood)
 	interact("return_metro","Return to Miami Metro",Vector3(-7,1.4,6.8),Vector3(1.3,2.6,.1))
+
+	actor("rita",Vector3(-1.6,0,-3.2),.3)

@@ -21,6 +21,11 @@ func verify() -> void:
 		push_error("Lab-to-bullpen route was blocked")
 		quit(1)
 		return
+	var office_entry := PhysicsRayQueryParameters3D.create(Vector3(2.25,1.4,-7),Vector3(2.25,1.4,-9),1)
+	if not world.intersect_ray(office_entry).is_empty():
+		push_error("Command office entry must remain reachable around the glazing")
+		quit(1)
+		return
 	var window := PhysicsRayQueryParameters3D.create(Vector3(-5.3,1.4,5),Vector3(0,1.4,5),1)
 	if world.intersect_ray(window).is_empty():
 		push_error("Glass partition must have collision")

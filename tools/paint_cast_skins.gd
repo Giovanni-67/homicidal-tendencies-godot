@@ -51,12 +51,12 @@ func _initialize() -> void:
 						var scalp := forehead*(.98+noise*.04)
 						scalp.a = 1
 						result = result.lerp(scalp,coverage)
-					if edit.beard and p.z>eye.z-.025:
+					if (edit.beard or edit.get("stubble",false)) and p.z>eye.z-.025:
 						var dy := eye.y-p.y
 						var mustache := Vector2(p.x/.040,(dy-.061)/.011).length()
 						var goatee := Vector2(p.x/.025,(dy-.114)/.026).length()
 						var coverage := maxf(1-smoothstep(.73,1.0,mustache),1-smoothstep(.7,1.0,goatee))
-						coverage *= .75+noise*.18
+						coverage *= (.3+noise*.18) if edit.get("stubble",false) else (.75+noise*.18)
 						result = result.lerp(Color(.14,.105,.075),coverage)
 					result.a = 1
 					image.set_pixel(px,py,result)
