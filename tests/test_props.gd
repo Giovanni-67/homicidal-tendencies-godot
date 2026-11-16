@@ -21,8 +21,17 @@ func verify() -> void:
 		return
 	for monitor in monitors:
 		var a := bounds(monitor)
-		if absf(a.position.y - .99) > .015 or absf(a.size.x - .64) > .015 or a.size.y < .3 or a.size.y > .5:
+		if absf(a.size.x - .64) > .015 or a.size.y < .3 or a.size.y > .5:
 			fail("Monitor scale/pivot no longer rests correctly on the desk: "+str(a))
+			return
+		var supported := false
+		for table in office.get_children():
+			if not String(table.get_meta("prop_source","")).ends_with("metal_office_desk_1k.gltf"): continue
+			var top := bounds(table)
+			if a.get_center().x > top.position.x and a.get_center().x < top.end.x and a.get_center().z > top.position.z and a.get_center().z < top.end.z and absf(a.position.y-top.end.y) < .015:
+				supported = true
+		if not supported:
+			fail("Monitor floats above the real imported desk surface")
 			return
 		for other in get_nodes_in_group("desktop_prop"):
 			if other == monitor: continue
@@ -41,7 +50,7 @@ func verify() -> void:
 			fail("Tabletop microscopes must fit a standing operator: "+str(a))
 			return
 	# The active receipt sits on Masuka's desk at this fixed world location.
-	var receipt := AABB(Vector3(-7.55,1.02,-5.975),Vector3(.4,.04,.35))
+	var receipt := AABB(Vector3(-7.55,.80,-5.975),Vector3(.4,.3,.35))
 	for prop in get_nodes_in_group("desktop_prop"):
 		if String(prop.get_meta("prop_source")).ends_with("office-phone.glb") and receipt.intersects(bounds(prop)):
 			fail("Desk telephone overlaps the case receipt")
