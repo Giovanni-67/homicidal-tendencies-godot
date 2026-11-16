@@ -4,7 +4,7 @@
 
 A Godot browser remake about Dexter Morgan's work at Miami Metro. Start with a case file, speak with coworkers, compare transfer records, make a deduction, and report the finding.
 
-**Status:** playable investigation foundation. Generic cast, approximate office reconstruction, and basic dialogue are temporary; the scene has not reached the user's character or environment quality reference. Debra, Doakes, NPC schedules, Harry's visible apparition, stealth encounters, apartment and swamp travel are pending.
+**Status:** playable investigation foundation. Generic cast and basic dialogue are temporary. The current reference-driven environment pass includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment; the scene has not reached the user's character or environment quality reference. Debra, Doakes, NPC schedules, Harry's visible apparition, stealth encounters, swamp travel and apartment story missions are pending.
 
 ## Available now
 
@@ -13,6 +13,7 @@ A Godot browser remake about Dexter Morgan's work at Miami Metro. Start with a c
 - Batista and Masuka dialogue, evidence comparison, notebook deductions, wrong-accusation consequences and a report-back ending.
 - Separate case/settings persistence, conflict-checked remapping, text-size controls and sensitivity.
 - Optional tiered Harry text hints after stalled investigation with searching or unsuccessful interactions; standing still alone does not trigger them.
+- Reference-led bullpen/lab architecture, an opening interview door, precinct exit travel, apartment shelving/shutters, telephone and notebook interactions.
 - Selected existing CC0-source models/props, preserving their provenance; no Unreal runtime required.
 
 ## Development

@@ -1,0 +1,52 @@
+extends SceneTree
+func _initialize() -> void:
+	call_deferred("verify")
+func verify() -> void:
+	var office = load("res://scripts/office.gd").new()
+	root.add_child(office)
+	if not office.has_meta("reference_layout"):
+		push_error("Office is missing reference-driven architecture")
+		quit(1)
+		return
+	for name in ["MainLabDivider", "LabBenchWest", "BullpenBeam_0", "InterviewRoom", "Reception"]:
+		if office.get_node_or_null(name) == null:
+			push_error("Missing environment landmark: "+name)
+			quit(1)
+			return
+	await physics_frame
+	await physics_frame
+	var world = office.get_world_3d().direct_space_state
+	var route := PhysicsRayQueryParameters3D.create(Vector3(-5.3,1.4,-0.4),Vector3(1.3,1.4,-0.4),1)
+	if not world.intersect_ray(route).is_empty():
+		push_error("Lab-to-bullpen route was blocked")
+		quit(1)
+		return
+	var window := PhysicsRayQueryParameters3D.create(Vector3(-5.3,1.4,5),Vector3(0,1.4,5),1)
+	if world.intersect_ray(window).is_empty():
+		push_error("Glass partition must have collision")
+		quit(1)
+		return
+	var doorway := PhysicsRayQueryParameters3D.create(Vector3(11.5,1.4,5.2),Vector3(11.5,1.4,8),1)
+	if world.intersect_ray(doorway).is_empty():
+		push_error("Closed interview door must block passage")
+		quit(1)
+		return
+	office.toggle_interview()
+	await physics_frame
+	await physics_frame
+	if not world.intersect_ray(doorway).is_empty():
+		push_error("Open interview door must leave passage clear")
+		quit(1)
+		return
+	if not ResourceLoader.exists("res://scripts/apartment.gd"):
+		push_error("Apartment reconstruction missing")
+		quit(1)
+		return
+	var apartment = load("res://scripts/apartment.gd").new()
+	root.add_child(apartment)
+	if apartment.get_node_or_null("WhiteShelfDivider") == null:
+		push_error("Apartment shelving landmark missing")
+		quit(1)
+		return
+	print("ENVIRONMENT ROUTES AND LANDMARKS: PASS")
+	quit(0)

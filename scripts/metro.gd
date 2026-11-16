@@ -1,4 +1,6 @@
 extends Node3D
+var office: Node3D
+var location := "metro"
 var state = preload("res://scripts/case_state.gd").new()
 var settings = preload("res://scripts/game_settings.gd").new()
 var player: CharacterBody3D
@@ -20,7 +22,7 @@ var active_dialog := ""
 var toast_seconds := 0.0
 var save_warning := ""
 func _ready() -> void:
-	var office := preload("res://scripts/office.gd").new()
+	office = preload("res://scripts/office.gd").new()
 	add_child(office)
 	player = preload("res://scripts/player.gd").new()
 	player.settings = settings
@@ -186,6 +188,11 @@ func finish_document() -> void:
 	close_panel()
 func interact(id: String) -> void:
 	match id:
+		"interview_door": office.toggle_interview()
+		"go_home": show_panel("LEAVE MIAMI METRO", "Return to Dexter's apartment? Case progress and controls stay on this device.",[action("Go home",change_location.bind("apartment")),action("Stay at Metro",close_panel)])
+		"return_metro": change_location("metro")
+		"home_notes": show_notebook()
+		"home_phone": show_panel("TELEPHONE", "No new messages. The missing-sample investigation is recorded in your notebook.",[action("Put down receiver",close_panel)])
 		"file": page=0;show_document()
 		"batista":
 			var text := "Morning, Dex. Did you get the request I left on your desk?"
@@ -252,7 +259,7 @@ func _process(delta: float) -> void:
 	var hit: Dictionary = player.focus_hit() if player.active else {}
 	prompt.text = "[%s] %s" % [settings.key_label("interact"),hit.label] if not hit.is_empty() else ""
 	crosshair.visible = player.active
-	status.text = "MIAMI METRO / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
+	status.text = ("DEXTER'S APARTMENT" if location == "apartment" else "MIAMI METRO") + " / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
 	browser_elapsed += delta
 	if browser_elapsed >= 0.1:
 		browser_elapsed = 0.0
@@ -265,8 +272,21 @@ func sync_browser(dialog: String) -> void:
 	if not OS.has_feature("web"): return
 	# Read-only browser metadata makes canvas state identifiable to assistive
 	# tooling and integration tests without exposing state-changing commands.
-	var snapshot := JSON.stringify({"stage":state.stage,"dialog":dialog,"interact":settings.key_label("interact"),"position":[player.position.x,player.position.y,player.position.z],"fps":Performance.get_monitor(Performance.TIME_FPS)})
+	var snapshot := JSON.stringify({"stage":state.stage,"dialog":dialog,"interact":settings.key_label("interact"),"position":[player.position.x,player.position.y,player.position.z],"yaw":player.yaw,"pitch":player.pitch,"location":location,"fps":Performance.get_monitor(Performance.TIME_FPS)})
 	JavaScriptBridge.eval("document.getElementById('canvas').setAttribute('data-game-state', " + JSON.stringify(snapshot) + "); document.getElementById('canvas').setAttribute('aria-label', " + JSON.stringify("Homicidal Tendencies: "+dialog) + ");",true)
 
 func hint_available() -> bool:
 	return stalled >= 60 and (search_distance > 8 or failed_interactions >= 2)
+
+func change_location(destination: String) -> void:
+	if destination not in ["metro","apartment"]: return
+	remove_child(office)
+	office.queue_free()
+	location = destination
+	office = load("res://scripts/apartment.gd" if destination == "apartment" else "res://scripts/office.gd").new()
+	add_child(office)
+	player.position = Vector3(-5.5,.1,5.4) if destination == "apartment" else Vector3(3.6,.1,9.5)
+	player.velocity = Vector3.ZERO
+	player.yaw = 0
+	player.pitch = -.15
+	close_panel()
