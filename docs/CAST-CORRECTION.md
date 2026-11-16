@@ -24,7 +24,7 @@ All five share a skeleton, skin/material treatment and authored idle/locomotion 
 - [x] Inspect/pin selected CC0 model data, decode morph/proxy bindings and generate five standard skinned GLBs with distinct idle poses and a reusable walk clip.
 - [x] Replace player/Batista/Masuka, add Debra/Doakes with modest role dialogue, and expose a cast inspection view using the actual runtime models.
 - [x] Inspect full-body/portrait/scene views and third-person movement; verify feet, scale, hands, outfit coverage and furniture clearance. Run current case/controls/props checks.
-- [ ] Publish a tested checkpoint, record remaining likeness gaps and storage impact, close owned tests and verify the Windows pointer last.
+- [x] Publish a tested checkpoint, record remaining likeness gaps and storage impact, close owned tests and verify the Windows pointer last.
 
 Visual recognition is an art gate: successful imports or identity metadata alone do not establish it. The secondary cast and advanced NPC AI are deferred. Harry remains the existing text-hint system.
 
@@ -59,3 +59,15 @@ The final focused review found gallery Escape being consumed by the parent and g
 Before release packaging, the working project measured 233.349 MB (includes Git, source intermediates, export and cache), up 77.487 MB from the comparable start measurement. Web export: 72.774 MB; Godot import cache: 46.991 MB. Existing editor/templates: 201.536 MB unchanged; free SSD space: 836.416 GB at that measurement. Whole-drive change also includes unrelated running applications, so it is not a precise project-only allocation measure. Old browser archives and both original projects remain preserved; Unreal's four pre-existing modifications remain untouched.
 
 The reviewed browser ZIP is **42,844,024 bytes** (42.844 MB), versus 41,320,839 bytes previously: **+1,523,185 bytes**. SHA-256: `cfe7e9b7e36c518a68d06063f594c1edb54565b8ff812de2b4cf62859c903208`. No new engine, authoring application, SDK or multi-GB asset installation was needed.
+
+
+## Published verification
+
+- Merged [PR #5](https://github.com/Giovanni-67/homicidal-tendencies-godot/pull/5), code `bff990017b6b48c00b354550e1fad819c2702596`. Push, PR and merged-main GitHub source/rule checks passed.
+- [Release v0.4.0-miami-metro-cast](https://github.com/Giovanni-67/homicidal-tendencies-godot/releases/tag/v0.4.0-miami-metro-cast) contains the checksum-verified archive recorded above. [Successful deployment](https://github.com/Giovanni-67/homicidal-tendencies-godot/actions/runs/43955986809).
+- Fresh desktop Chrome contexts verified the public site separately: five portraits/full lineup, Escape from initial and started-case entry, blocked gallery gameplay shortcuts/background mouse capture, Debra/Doakes conversations, third-person Dexter, complete investigation to stage 5, F remapping, persistence across reload and pause releasing pointer lock. Both browser runs had no page/engine console errors. Local full room/prop tour also passed as recorded above; that longer tour was not repeated on the host.
+- Test results/screenshots are retained outside source under `work/cast-live-gallery`, `work/cast-live-case` and `work/cast-local-playthrough`. Test contexts closed in finally blocks; the owned local preview server was stopped.
+- Deployment exception: the first dispatch (43954757131) remained listed as queued with no jobs. Both cancel endpoints returned HTTP 409, saying it had not been queued yet. One retry of the **same immutable archive** deployed successfully. No repository protections, environment approval rules or permissions were changed. The server-side ghost request cannot currently be cancelled through those endpoints.
+- Final package milestone: working project **250,179,540 bytes** (~250.180 MB), up **94,317,489 bytes** from the comparable start, including added Git history and offline intermediates. Export **72,773,920 bytes**, import cache **46,990,933 bytes**, separately installed tools/templates **201,535,676 bytes** unchanged. The new ZIP outside the project is **42,844,024 bytes**; earlier ZIPs are retained. Available disk space at that milestone: **836,354,621,440 bytes** (~779 GiB). The source-only intermediate folders are excluded from Git and exports; no multi-GB install occurred.
+
+This completes the bounded cast-direction checkpoint, not finished actor likenesses, facial performances or a full campaign. The remaining art limits above are deliberately retained in the report.

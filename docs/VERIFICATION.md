@@ -25,3 +25,8 @@ Reviewed prop release v0.3: native and Linux CI checks passed, including source-
 
 
 v0.3.1 desk correction: the inherited overlay failed the new actual-desk support check. After removing it, all eight monitor bases are checked against the imported desktop bounds. Native/CI checks and complete local + hosted Chrome case/remapping/reload passed at the revised evidence height; hosted front-view screenshot confirms direct placement on the real desk. Earlier v0.3 full room/close-up coverage remains applicable to unchanged room geometry. Windows GetCursorInfo remains blocked by the screen-saver desktop; test browsers and helper captures are closed, but global pointer visibility is not claimed.
+
+
+## 2026-11-16 primary cast checkpoint
+
+See [CAST-CORRECTION.md](CAST-CORRECTION.md) for the five-profile audit, source and license chain, native/browser results, gallery input regression, published release checksum and storage measurements. Public deployment and desktop Chrome cast/case/control persistence checks passed separately from local testing. The first deployment dispatch remains a GitHub API queue anomaly; the identical archive retry deployed successfully. Facial likeness/expressions and NPC schedules remain unfinished.
