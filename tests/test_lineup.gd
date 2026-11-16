@@ -25,7 +25,7 @@ func verify() -> void:
    first = false
    for surface in mesh.mesh.get_surface_count():
     var mat: StandardMaterial3D = mesh.mesh.surface_get_material(surface)
-    if mat.resource_name in ["skin","eyes","shirt","trousers","hair"]:
+    if mat.resource_name in ["skin","eyes","shirt","trousers","hair","dress","formal-suit"]:
      if not require(mat.albedo_texture != null, record.id+" missing imported texture: "+mat.resource_name): return
   if not require(absf(full.position.y)<.06 and absf(full.size.y-record.height)<.07 and full.size.x<1.1 and full.size.z<.7,record.id+" must be human-sized, grounded and in a relaxed idle pose: "+str(full)): return
   var skeleton: Skeleton3D = actor.root_model.find_children("*","Skeleton3D",true,false)[0]
@@ -41,7 +41,7 @@ func verify() -> void:
   if not require("walk" in actor.animation.current_animation.to_lower(),record.id+" needs reusable locomotion"): return
   actor.free()
  identities.sort()
- if not require(identities==["batista","debra","dexter","doakes","masuka"],"Exactly the intended five primary cast profiles"): return
+ if not require(identities==["batista","debra","dexter","doakes","lundy","masuka","matthews","quinn","rita"],"Exactly the intended nine reference cast profiles"): return
  var office = load("res://scripts/office.gd").new()
  root.add_child(office)
  var placed: Array[String] = []
@@ -58,7 +58,23 @@ func verify() -> void:
      first = false
     if not first and not require(not space.intersects(bounds),actor.get_meta("cast_id")+" body intersects furniture "+prop.name): return
  placed.sort()
- if not require(placed==["batista","debra","doakes","masuka"],"Four intended NPC identities in precinct"): return
- print("CAST LINEUP, TEXTURES, POSED GROUNDING, ANIMATION AND FURNITURE CLEARANCE: PASS")
+ if not require(placed==["batista","debra","doakes","lundy","masuka","matthews","quinn"],"Seven intended precinct NPCs, with Rita kept at home"): return
  office.free()
+ var apartment=load("res://scripts/apartment.gd").new()
+ root.add_child(apartment)
+ var home_cast=get_nodes_in_group("miami_metro_cast")
+ if not require(home_cast.size()==1 and home_cast[0].get_meta("cast_id")=="rita","Rita belongs in the apartment rather than the precinct"): return
+ var records: Dictionary = {}
+ for record in roster: records[record.id]=record
+ if not require(records.lundy.story_role=="investigation_authority" and records.matthews.story_role=="department_command","Lundy owns the planned investigative authority role, distinct from Matthews command"): return
+ apartment.free()
+ var game=load("res://scripts/metro.gd").new()
+ root.add_child(game)
+ for stage in range(6):
+  game.state.stage=stage
+  for id in ["debra","doakes","matthews","quinn","lundy","rita"]:
+   game.interact(id)
+   if not require(game.state.stage==stage and is_instance_valid(game.modal),id+" conversation must remain available without bypassing the case"): return
+ game.free()
+ print("CAST LINEUP, TEXTURES, POSED GROUNDING, ANIMATION AND FURNITURE CLEARANCE: PASS")
  quit(0)

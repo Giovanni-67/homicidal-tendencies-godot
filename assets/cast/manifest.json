@@ -7,10 +7,13 @@
       "name": "Dexter Morgan",
       "height": 1.78,
       "role": "Blood-spatter analyst",
+      "story_role": "player",
+      "cast_group": "primary",
+      "location": "metro",
       "path": "assets/cast/dexter.glb",
-      "bytes": 2311616,
-      "sha256": "b0693c79195b4e058e4f34fca8ac7298de5746cd3729c73ba448c5062b05405c",
-      "triangles": 40642,
+      "bytes": 1523160,
+      "sha256": "5015c1cd6b7d2976626f53d9c687a2c14052aac2fb289c5411cd680cb22e1c77",
+      "triangles": 28997,
       "joints": 52,
       "clips": [
         "Idle",
@@ -22,40 +25,13 @@
       "name": "Debra Morgan",
       "height": 1.76,
       "role": "Homicide detective",
+      "story_role": "homicide_detective",
+      "cast_group": "primary",
+      "location": "metro",
       "path": "assets/cast/debra.glb",
-      "bytes": 1839044,
-      "sha256": "38230efc368fd5f0c10862c6532875ec7e3cf27d56973fefcfbe379ec6045b25",
-      "triangles": 32143,
-      "joints": 52,
-      "clips": [
-        "Idle",
-        "Walk"
-      ]
-    },
-    {
-      "id": "batista",
-      "name": "Angel Batista",
-      "height": 1.77,
-      "role": "Homicide detective",
-      "path": "assets/cast/batista.glb",
-      "bytes": 1507924,
-      "sha256": "2c47ef681c24753d1c50b2f3dc457a631f6629edf61f211d97bb5db2ee3e9ad2",
-      "triangles": 26839,
-      "joints": 52,
-      "clips": [
-        "Idle",
-        "Walk"
-      ]
-    },
-    {
-      "id": "doakes",
-      "name": "James Doakes",
-      "height": 1.86,
-      "role": "Sergeant / homicide detective",
-      "path": "assets/cast/doakes.glb",
-      "bytes": 2173252,
-      "sha256": "07d5dd2e14151630753589166307ab4594f563e1fe84e877bfc2e9b85e627f60",
-      "triangles": 37293,
+      "bytes": 1583816,
+      "sha256": "3c8b4c3a91a70672a736b00fb3ae1866a3ba30a16cc90365bbd4ad2600d74dcd",
+      "triangles": 30790,
       "joints": 52,
       "clips": [
         "Idle",
@@ -67,10 +43,121 @@
       "name": "Vince Masuka",
       "height": 1.65,
       "role": "Forensic investigator",
+      "story_role": "forensics",
+      "cast_group": "primary",
+      "location": "metro",
       "path": "assets/cast/masuka.glb",
-      "bytes": 2223684,
-      "sha256": "a48c1ecaa83243c41bd836c4d5eb50d82a192f05200f2ecfbdbfa476e1e86368",
-      "triangles": 38346,
+      "bytes": 1782228,
+      "sha256": "623d234656b30ffd7e41d244463aab06f42570c23cadb8aad5a07674dbb0ddb0",
+      "triangles": 38300,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "doakes",
+      "name": "James Doakes",
+      "height": 1.78,
+      "role": "Sergeant / homicide detective",
+      "story_role": "homicide_detective",
+      "cast_group": "primary",
+      "location": "metro",
+      "path": "assets/cast/doakes.glb",
+      "bytes": 1754760,
+      "sha256": "84842f1d1516994c71a49d897074a3341a769eac95ff9ea82c7a2ccd4595dd4e",
+      "triangles": 37145,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "batista",
+      "name": "Angel Batista",
+      "height": 1.77,
+      "role": "Homicide detective",
+      "story_role": "homicide_detective",
+      "cast_group": "primary",
+      "location": "metro",
+      "path": "assets/cast/batista.glb",
+      "bytes": 1385808,
+      "sha256": "5895129b4419e7a8a5ad2191d2ad1fb1783883ed232b1ca1f956a986abf2e60c",
+      "triangles": 27034,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "matthews",
+      "name": "Thomas Matthews",
+      "height": 1.85,
+      "role": "Captain / department command",
+      "story_role": "department_command",
+      "cast_group": "supporting",
+      "location": "metro",
+      "path": "assets/cast/matthews.glb",
+      "bytes": 1790804,
+      "sha256": "64f03fe2e31327e000df467208e74cf72a7ebad8653046e2f207e3e2f2e11d64",
+      "triangles": 37005,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "quinn",
+      "name": "Joey Quinn",
+      "height": 1.82,
+      "role": "Homicide detective",
+      "story_role": "homicide_detective",
+      "cast_group": "supporting",
+      "location": "metro",
+      "path": "assets/cast/quinn.glb",
+      "bytes": 1568856,
+      "sha256": "3d541409d6fa22f5a4d998f3eb9a867425960cb336fbdc4e98221ea47d108da4",
+      "triangles": 29763,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "rita",
+      "name": "Rita",
+      "height": 1.65,
+      "role": "Home / personal life",
+      "story_role": "home_contact",
+      "cast_group": "supporting",
+      "location": "apartment",
+      "path": "assets/cast/rita.glb",
+      "bytes": 1939748,
+      "sha256": "b9d111aacea16db87ce19a0af19dee236a782165336e8dc758ed6e1d39d32468",
+      "triangles": 43026,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "id": "lundy",
+      "name": "Frank Lundy",
+      "height": 1.87,
+      "role": "Senior investigator / case oversight",
+      "story_role": "investigation_authority",
+      "cast_group": "supporting",
+      "location": "metro",
+      "path": "assets/cast/lundy.glb",
+      "bytes": 1777912,
+      "sha256": "b623cf7a1d78569502f5d0ba0b217dd28d9d9f4a48d0d24958489411fd3e72ed",
+      "triangles": 36798,
       "joints": 52,
       "clips": [
         "Idle",
@@ -81,8 +168,18 @@
   "textures": [
     {
       "path": "assets/cast/textures/batista_skin.png",
-      "bytes": 635701,
-      "sha256": "d7e756f55e753f337b646509017bdec75253ca43e0f2be50b87b1c9c77e4beb9"
+      "bytes": 635355,
+      "sha256": "93e40509b158bc4df73e7aa2d3c440ef216c78d907583137ae4cc3f02aa83b7a"
+    },
+    {
+      "path": "assets/cast/textures/blue.png",
+      "bytes": 146815,
+      "sha256": "16f83f34e27e0574bb7d88181a6f886896bf83279b087d037dc847bcf36d71f5"
+    },
+    {
+      "path": "assets/cast/textures/bluegreen.png",
+      "bytes": 154662,
+      "sha256": "022b9ac454abeb8386238e55bbaef46bf40ae5de83671a348808cfcef2c15d4b"
     },
     {
       "path": "assets/cast/textures/brown.png",
@@ -91,8 +188,8 @@
     },
     {
       "path": "assets/cast/textures/clothes-fedora01.png",
-      "bytes": 1615012,
-      "sha256": "d729067157c9917f5c7f4ca7494ca44faf0d45199bae0208ad5ed0949497dcd3"
+      "bytes": 641652,
+      "sha256": "c4fa0f036b069e06370abf7cdcbd9c50cf60e24ec743af39223dca6848f6fc29"
     },
     {
       "path": "assets/cast/textures/clothes-male_casualsuit01.png",
@@ -100,19 +197,24 @@
       "sha256": "409f409bbe321a210f12c48c1d5a518b3f9cbc36a8646f31329d5502920b902b"
     },
     {
-      "path": "assets/cast/textures/clothes-male_casualsuit01_white.png",
-      "bytes": 174135,
-      "sha256": "c6f6239cb18a5384c09a7a72d3daef990dd252006e39f0f316d42fd360a9e333"
-    },
-    {
       "path": "assets/cast/textures/clothes-male_casualsuit03.png",
       "bytes": 557544,
       "sha256": "43fd01e5b2a8baf47379656a48343c62cc8c765dfae50e593674884a63105e37"
     },
     {
-      "path": "assets/cast/textures/clothes-male_casualsuit05.png",
-      "bytes": 573117,
-      "sha256": "15d42672af2b21d363f3c23236f52a3c0dd886757cda9030f2463b66494906f4"
+      "path": "assets/cast/textures/clothes-male_casualsuit06.png",
+      "bytes": 273177,
+      "sha256": "4bee6f34ba33ede21b1d1743742b06160c279a046cd3c1abcc8d4bcde9153e25"
+    },
+    {
+      "path": "assets/cast/textures/clothes-male_elegantsuit01.png",
+      "bytes": 135827,
+      "sha256": "7ee3b05cd6e0671165ed037e1a0911ddf02499f2ee150aa0173ac7ae36feb26f"
+    },
+    {
+      "path": "assets/cast/textures/clothes-shoes01.png",
+      "bytes": 1154483,
+      "sha256": "3efb666d2cfe3d21b3ebd65e722306186e4445e678a996e41e841695eeba2cbf"
     },
     {
       "path": "assets/cast/textures/clothes-shoes02.png",
@@ -120,9 +222,14 @@
       "sha256": "568a1a28323e1f47923b74e5bf043d0ed02d7c8583833112170fb08273e5d6b3"
     },
     {
+      "path": "assets/cast/textures/clothes-shoes03.png",
+      "bytes": 300290,
+      "sha256": "5317d5d69ef8918e398c3abb71e8605b979c0231c129187d6f3b4cda33c43ed7"
+    },
+    {
       "path": "assets/cast/textures/doakes_skin.png",
-      "bytes": 457306,
-      "sha256": "dcd07bf0916d4068921707eb7419321b26139e79ea3e7727f8ceb6a173c901b9"
+      "bytes": 463579,
+      "sha256": "a2fdbfb0f568f2416270a75b91e7c7d06bcb3173b429f6b67985150060587501"
     },
     {
       "path": "assets/cast/textures/eyebrows-eyebrow002.png",
@@ -135,29 +242,84 @@
       "sha256": "713629dab6e4f1e9d84a957e9a50336c9f92219c65af20283d8ce3c0e922723c"
     },
     {
-      "path": "assets/cast/textures/hair-ponytail01.png",
-      "bytes": 1073026,
-      "sha256": "835aaea96debced1ca4f665cc7e88334b75770d245eb58503071f95571ea4d7b"
+      "path": "assets/cast/textures/fabric_navy.png",
+      "bytes": 3720,
+      "sha256": "6821384a0f41cbc571e19864e809efc5e1e656ce297c82c0b428863d36a54766"
     },
     {
-      "path": "assets/cast/textures/hair-short02.png",
-      "bytes": 992476,
-      "sha256": "b9d677cfa2c1c1d8a919166ea1024bf6fa34e45168c9c8abcae1b3f38acd43ee"
+      "path": "assets/cast/textures/fabric_olive.png",
+      "bytes": 4665,
+      "sha256": "c9fedb100b1fade042961cf564044a1b747a5d1d2ba1e81e2f4a4467ef162372"
+    },
+    {
+      "path": "assets/cast/textures/fabric_stone.png",
+      "bytes": 3741,
+      "sha256": "ca3a38452f88e0c449c5d44cb0700b7283f40dc8df842a22402029da932bfcc2"
+    },
+    {
+      "path": "assets/cast/textures/floral_green.png",
+      "bytes": 6582,
+      "sha256": "249d0e6701e905129c2b12021da50730b23aebcdc439eea76658a25df96fa862"
+    },
+    {
+      "path": "assets/cast/textures/hair-long01.png",
+      "bytes": 502350,
+      "sha256": "f3b9f58a68bd89ec28926c1fb32ca2ab0935ce1323fd42b0f74ce4de6f1927c1"
+    },
+    {
+      "path": "assets/cast/textures/hair-short01.png",
+      "bytes": 1571047,
+      "sha256": "2b61474ac8d05792fb433ff87114860e5cbb6bc8f1e0510418772a2233f365b8"
+    },
+    {
+      "path": "assets/cast/textures/hair-short04.png",
+      "bytes": 1039545,
+      "sha256": "9be1ec86821697478afeceb7e70e98479d84757a79c056a145c1a7c58902c064"
+    },
+    {
+      "path": "assets/cast/textures/lundy_skin.png",
+      "bytes": 591515,
+      "sha256": "9dbbef08372c5665d97d56f074b9db9fe61ae7e90ba24508b7b116e4fc22efeb"
     },
     {
       "path": "assets/cast/textures/masuka_skin.png",
-      "bytes": 613209,
-      "sha256": "06c6e7eda96016b16003c24edca5ab86d46d0fc91ac2586df1f9c0204db90260"
+      "bytes": 613212,
+      "sha256": "05dc4ec5c365c6b36a23a0009338cf33b60846eb6db20fc2601f3e9b770f1212"
+    },
+    {
+      "path": "assets/cast/textures/middleage_caucasian_male_1k.png",
+      "bytes": 620954,
+      "sha256": "ab2993b1649dbb868d2b51315764da26a38428913e10720afbe441028bb90790"
+    },
+    {
+      "path": "assets/cast/textures/old_caucasian_male_1k.png",
+      "bytes": 1014877,
+      "sha256": "cdac0bfc6080f53baae59420b05d27d3e1ba49706dfd550a885ec965b3d0c425"
+    },
+    {
+      "path": "assets/cast/textures/pattern_brown.png",
+      "bytes": 4955,
+      "sha256": "7b7a5fd152044bb128da7622ef32d8d40c15636dbe45f0ccfdf073ef410b1bab"
+    },
+    {
+      "path": "assets/cast/textures/plaid_blue.png",
+      "bytes": 3006,
+      "sha256": "f94d44adc42aa506264de66485f81b5f0a3e462141a25bb8111846585ae74a14"
+    },
+    {
+      "path": "assets/cast/textures/plaid_ochre.png",
+      "bytes": 4188,
+      "sha256": "6401165ef762d4c23ff4184ec53dec40ae711e3ff6a91f9b2afae5e55d30e718"
+    },
+    {
+      "path": "assets/cast/textures/stripe_blue.png",
+      "bytes": 2253,
+      "sha256": "b0d5cacb4d83f2fe21e3e9ff22191807975fb4ecbd7be36e14c67fe1c6f18dff"
     },
     {
       "path": "assets/cast/textures/young_caucasian_female2_1k.png",
       "bytes": 619112,
       "sha256": "c3b3d34b68195b4d6ec7955b3e56d4be03ce1e5973e8dd87ef7a508d58ff6648"
-    },
-    {
-      "path": "assets/cast/textures/young_caucasian_male2_1k.png",
-      "bytes": 598980,
-      "sha256": "a0e3ed3be10ec4926de297d8d6c1fd630f43b8568922e216ea80009aa4fab38a"
     }
   ]
 }

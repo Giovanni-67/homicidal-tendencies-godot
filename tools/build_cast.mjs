@@ -82,6 +82,37 @@ function fitted(id,p){
   }
   return {...q,pos};
 }
+// Clip fitted garment triangles in bind space, interpolating UVs and skin weights.
+// This produces continuous sleeve cuffs and mix-and-match waist seams without
+// moving vertices into an unrelated body shape or leaving bare-body holes.
+function clipGarment(q, limits){
+  const out={...q,pos:[],uv:[],j:[],w:[],indices:[]},unique=new Map();
+  const vertex=i=>({p:Array.from(q.pos.subarray(i*3,i*3+3)),uv:Array.from(q.uv.subarray(i*2,i*2+2)),j:Array.from(q.j.subarray(i*4,i*4+4)),w:Array.from(q.w.subarray(i*4,i*4+4))});
+  const mix=(a,b,t)=>{
+    const influences=new Map();for(const [v,f] of [[a,1-t],[b,t]])for(let k=0;k<4;k++)influences.set(v.j[k],(influences.get(v.j[k])||0)+v.w[k]*f);
+    const weights=[...influences].sort((a,b)=>b[1]-a[1]).slice(0,4);while(weights.length<4)weights.push([0,0]);const sum=weights.reduce((a,b)=>a+b[1],0);
+    return {p:a.p.map((v,k)=>v+(b.p[k]-v)*t),uv:a.uv.map((v,k)=>v+(b.uv[k]-v)*t),j:weights.map(v=>v[0]),w:weights.map(v=>v[1]/sum)};
+  };
+  for(let i=0;i<q.indices.length;i+=3){
+    let polygon=[0,1,2].map(k=>vertex(q.indices[i+k]));
+    for(const [axis,edge,sign] of limits){
+      const next=[];
+      for(let k=0;k<polygon.length;k++){
+        const a=polygon[k],b=polygon[(k+1)%polygon.length],inside=(a.p[axis]-edge)*sign>=0,other=(b.p[axis]-edge)*sign>=0;
+        if(inside)next.push(a);
+        if(inside!==other)next.push(mix(a,b,(edge-a.p[axis])/(b.p[axis]-a.p[axis])));
+      }
+      polygon=next;
+    }
+    for(let k=1;k+1<polygon.length;k++)for(const v of [polygon[0],polygon[k],polygon[k+1]]){
+      const key=[...v.p,...v.uv,...v.j,...v.w].map(n=>Math.round(n*1000000)).join('/');
+      let id=unique.get(key);if(id===undefined){id=out.pos.length/3;unique.set(key,id);out.pos.push(...v.p);out.uv.push(...v.uv);out.j.push(...v.j);out.w.push(...v.w);}out.indices.push(id);
+    }
+  }
+  for(const key of ['pos','uv','j','w','indices'])out[key]=new Float32Array(out[key]);
+  return out;
+}
+function fabricUV(q){const uv=new Float32Array(q.pos.length/3*2);for(let i=0;i<uv.length/2;i++){uv[i*2]=q.pos[i*3]*2;uv[i*2+1]=q.pos[i*3+1]*2;}return uv;}
 function normals(pos,indices){
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(pos,3));geom.setIndex(Array.from(indices));geom.computeVertexNormals();return geom.getAttribute('normal').array;
 }
@@ -124,32 +155,44 @@ function poses(rig,profile,time,walk=false){
   });
 }
 function generate(profile){
-  const p=shaped(profile),rig=makeRig(p),parts=[],outfit=fitted(profile.outfit,p),eye=fitted('high-poly',p),shoes=fitted('shoes02',p);
+  const p=shaped(profile),rig=makeRig(p),parts=[],outfit=fitted(profile.outfit,p),eye=fitted('high-poly',p),shoes=fitted(profile.shoes||'shoes02',p),lower=fitted(profile.lowerOutfit||profile.outfit,p);
   const hidden=new Set();for(const [a,b] of outfit.record.deleteVerts||[])for(let i=a;i<=b;i++)hidden.add(i);
+  for(const [a,b] of lower.record.deleteVerts||[])for(let i=a;i<=b;i++)hidden.add(i);
   for(const [a,b] of shoes.record.deleteVerts||[])for(let i=a;i<=b;i++)hidden.add(i);
   const pos=new Float32Array(bodyMap.length*3);for(let i=0;i<bodyMap.length;i++)pos.set(p.subarray(bodyMap[i]*3,bodyMap[i]*3+3),i*3);
   let longest=0;for(let i=0;i<bodyI.length;i+=3)for(let k=0;k<3;k++){const a=bodyI[i+k]*3,b=bodyI[i+(k+1)%3]*3;longest=Math.max(longest,Math.hypot(pos[a]-pos[b],pos[a+1]-pos[b+1],pos[a+2]-pos[b+2]));}
   if(longest>.2)throw Error('Decoded body topology is discontinuous: '+longest);
-  const visible=[];for(let i=0;i<bodyI.length;i+=3)if(![0,1,2].some(k=>hidden.has(bodyMap[bodyI[i+k]])))visible.push(bodyI[i],bodyI[i+1],bodyI[i+2]);
-  const paintSkin=profile.beard||profile.id==='doakes'||profile.id==='masuka';
+  const sleeveEnd=profile.shortSleeve?profile.height*profile.shortSleeve:Infinity;
+  const covered=v=>hidden.has(bodyMap[v])&&!(profile.shortSleeve&&Math.abs(pos[v*3])>sleeveEnd-.012);
+  const visible=[];for(let i=0;i<bodyI.length;i+=3)if(![0,1,2].some(k=>covered(bodyI[i+k])))visible.push(bodyI[i],bodyI[i+1],bodyI[i+2]);
+  const paintSkin=profile.beard||profile.scalpClean||profile.id==='doakes'||profile.id==='masuka';
   parts.push(part(pos,bodyUV,bodyJ,bodyW,visible,material('skin',(paintSkin?profile.id+'_skin':profile.skin)+'.webp',profile.skinTint||'#ffffff')));
-  // Tint the upper and lower garment regions; preserve the fitted source geometry.
-  const sets=[[],[],[]];for(let i=0;i<outfit.indices.length;i+=3){const y=(outfit.pos[outfit.indices[i]*3+1]+outfit.pos[outfit.indices[i+1]*3+1]+outfit.pos[outfit.indices[i+2]*3+1])/3;const group=y>profile.height*.56?0:y<profile.height*.12?2:1;sets[group].push(...outfit.indices.subarray(i,i+3));}
-  const normal=normals(outfit.pos,outfit.indices);
-  for(let k=0;k<3;k++)if(sets[k].length)parts.push(part(outfit.pos,outfit.uv,outfit.j,outfit.w,sets[k],material(['shirt','trousers','shoes'][k],profile.id==='masuka'&&k===0?outfit.record.texture.replace('.webp','_white.webp'):outfit.record.texture,[profile.shirt,profile.pants,'#37302b'][k]),normal));
+  if(profile.suit||profile.dress){
+    parts.push(part(outfit.pos,profile.pattern?fabricUV(outfit):outfit.uv,outfit.j,outfit.w,outfit.indices,material(profile.suit?'formal-suit':'dress',profile.pattern?profile.pattern+'.webp':outfit.record.texture,'#ffffff')));
+  }else{
+    const waist=profile.height*.56;
+    const top=clipGarment(outfit,[[1,waist-.015,1],...(profile.shortSleeve?[[0,-sleeveEnd,1],[0,sleeveEnd,-1]]:[])]);
+    const pants=clipGarment(lower,[[1,waist,-1]]);
+    parts.push(part(top.pos,profile.pattern?fabricUV(top):top.uv,top.j,top.w,top.indices,material('shirt',profile.pattern?profile.pattern+'.webp':outfit.record.texture,profile.pattern?'#ffffff':profile.shirt)));
+    parts.push(part(pants.pos,profile.pantsLight?fabricUV(pants):pants.uv,pants.j,pants.w,pants.indices,material('trousers',profile.pantsLight?'fabric_stone.webp':lower.record.texture,profile.pants)));
+  }
   const attach=(id,mat)=>{const q=fitted(id,p);parts.push(part(q.pos,q.uv,q.j,q.w,q.indices,mat||material(id,q.record.texture,'#ffffff',q.record.transparent)));return q;};
-  const eyesMaterial=material('eyes','brown.webp','#ffffff',true);eyesMaterial.alphaMode='BLEND';
+  const eyesMaterial=material('eyes',(profile.eyes||'brown')+'.webp','#ffffff',true);eyesMaterial.alphaMode='BLEND';
   attach('high-poly',eyesMaterial);
   const brow=profile.id==='debra'?'eyebrow003':'eyebrow002';attach(brow,material('eyebrows',proxy(brow).record.texture,profile.browColor||profile.hairColor||'#514436',true));
-  attach('shoes02',material('shoes',shoes.record.texture,'#55504b'));
-  if(profile.hair)attach(profile.hair,material('hair',proxy(profile.hair).record.texture,profile.hairColor,true));
-  if(profile.hat)attach(profile.hat);
+  attach(profile.shoes||'shoes02',material('shoes',shoes.record.texture,'#55504b'));
+  if(profile.hair){
+    const hair=fitted(profile.hair,p);let index=hair.indices;
+    if(profile.recedingHair){const kept=[];for(let i=0;i<index.length;i+=3){const ids=[index[i],index[i+1],index[i+2]],x=ids.reduce((s,v)=>s+Math.abs(hair.pos[v*3]),0)/3,y=ids.reduce((s,v)=>s+hair.pos[v*3+1],0)/3,z=ids.reduce((s,v)=>s+hair.pos[v*3+2],0)/3;if(!(x<.045&&z>.10&&y<profile.height-.08))kept.push(...ids);}index=new Float32Array(kept);}
+    parts.push(part(hair.pos,hair.uv,hair.j,hair.w,index,material('hair',hair.record.texture,profile.hairColor,true)));
+  }
+  if(profile.hat)attach(profile.hat,material('hat',proxy(profile.hat).record.texture,profile.hatColor||'#ffffff'));
   const head=meta.bones.findIndex(b=>b.name.endsWith(':Head')),chest=meta.bones.findIndex(b=>b.name.endsWith(':Spine2'));
   const eyecenter=V();let en=0;for(let i=0;i<eye.pos.length;i+=3){eyecenter.add(V(eye.pos[i],eye.pos[i+1],eye.pos[i+2]));en++;}eyecenter.multiplyScalar(1/en);
   if(paintSkin){
     const triangles=[];
     for(let i=0;i<bodyI.length;i+=3){const tri=[bodyI[i],bodyI[i+1],bodyI[i+2]];if(tri.every(v=>pos[v*3+1]>eyecenter.y-.19))triangles.push(tri.flatMap(v=>[bodyUV[v*2],bodyUV[v*2+1],pos[v*3],pos[v*3+1],pos[v*3+2]]));}
-    skinEdits.push({id:profile.id,source:profile.skin+'.png',eye:eyecenter.toArray(),bald:!profile.hair&&!profile.hat,beard:!!profile.beard,triangles});
+    skinEdits.push({id:profile.id,source:profile.skin+'.png',eye:eyecenter.toArray(),bald:!!profile.scalpClean||(!profile.hair&&!profile.hat),beard:!!profile.beard,stubble:!!profile.stubble,triangles});
   }
   const face=[];for(let i=0;i<pos.length;i+=3)if(pos[i+1]>eyecenter.y-.19&&pos[i+1]<eyecenter.y+.10&&pos[i+2]>eyecenter.z-.02)face.push(V(pos[i],pos[i+1],pos[i+2]));
   function front(x,y){let best=Infinity,z=eyecenter.z;for(const v of face){const d=(v.x-x)**2+(v.y-y)**2;if(d<best){best=d;z=v.z;}}return z+.002;}
@@ -157,19 +200,41 @@ function generate(profile){
     const dark=material('glasses-frame',null,'#39332c');dark.pbrMetallicRoughness.metallicFactor=.55;
     const z=front(.035,eyecenter.y)+.012;
     for(const sign of [-1,1]){
-      parts.push(rigidGeometry(new T.TorusGeometry(1,.05,6,32),matrix(V(sign*.034,eyecenter.y,z),V(.031,.020,.016)),head,dark));
+      parts.push(rigidGeometry(new T.TorusGeometry(1,.05,6,32),matrix(V(sign*.034,eyecenter.y,z),V(.031,.020,.016).multiplyScalar(profile.glassesScale||1)),head,dark));
       const curve=new T.CatmullRomCurve3([V(sign*.064,eyecenter.y,z),V(sign*.075,eyecenter.y-.002,z-.035),V(sign*.074,eyecenter.y-.01,z-.075)]);
       parts.push(rigidGeometry(new T.TubeGeometry(curve,10,.0014,5,false),new T.Matrix4(),head,dark));
     }
     const bridge=new T.CatmullRomCurve3([V(-.005,eyecenter.y+.003,z),V(0,eyecenter.y+.008,z-.002),V(.005,eyecenter.y+.003,z)]);
     parts.push(rigidGeometry(new T.TubeGeometry(bridge,8,.0014,5,false),new T.Matrix4(),head,dark));
   }
-  // A small modeled card/shield is attached to the real shirt, not a floating label.
-  const badgeY=profile.height*(profile.badge==='forensic'?.76:.57),badgeX=profile.badge==='forensic'?-.105:-.10;
-  let garmentZ=-Infinity;for(let i=0;i<outfit.pos.length;i+=3)if(Math.abs(outfit.pos[i]-badgeX)<.06&&Math.abs(outfit.pos[i+1]-badgeY)<.06)garmentZ=Math.max(garmentZ,outfit.pos[i+2]);
-  const badgeZ=(Number.isFinite(garmentZ)?garmentZ:.12)+.007;
-  const badgeGeo=profile.badge==='forensic'?new T.BoxGeometry(.046,.068,.003):new T.CircleGeometry(.029,7);
-  parts.push(rigidGeometry(badgeGeo,matrix(V(badgeX,badgeY,badgeZ)),profile.badge==='forensic'?chest:0,material(profile.badge==='forensic'?'forensic-ID':'detective-shield',null,profile.badge==='forensic'?'#e4e6db':'#bda05a')));
+  function garmentFront(x,y){let best=Infinity,z=.1;for(let i=0;i<outfit.pos.length;i+=3){if(outfit.pos[i+2]<0)continue;const distance=(outfit.pos[i]-x)**2+(outfit.pos[i+1]-y)**2;if(distance<best){best=distance;z=outfit.pos[i+2];}}return z+.007;}
+  if(profile.henley||profile.polo){
+    const y=profile.height*.81,z=garmentFront(0,y);
+    parts.push(rigidGeometry(new T.BoxGeometry(.018,.11,.002),matrix(V(0,y,z)),chest,material('shirt-placket',null,profile.henley?'#5e5c3e':'#173959')));
+    for(let k=0;k<3;k++)parts.push(rigidGeometry(new T.CircleGeometry(.0035,8),matrix(V(0,y+.036-k*.032,z+.002)),chest,material('shirt-button',null,'#bcb99c')));
+  }
+  if(profile.tieColor){
+    const y=profile.height*.76,z=garmentFront(0,y),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,.105,0,-.023,.07,0,-.02,-.11,0,0,-.14,0,.02,-.11,0,.023,.07,0],3));g.setIndex([0,1,2,0,2,3,0,3,4,0,4,5]);g.computeVertexNormals();
+    parts.push(rigidGeometry(g,matrix(V(0,y,z)),chest,material('tie',null,profile.tieColor)));
+  }
+  if(profile.undershirt||profile.polo){
+    const uv=[],vertices=[],j=[],w=[],index=[];
+    for(let i=0;i<bodyI.length;i+=3){const tri=[bodyI[i],bodyI[i+1],bodyI[i+2]],c=tri.map(v=>V(pos[v*3],pos[v*3+1],pos[v*3+2])).reduce((s,v)=>s.add(v),V()).multiplyScalar(1/3);if(Math.abs(c.x)>.07||c.y<profile.height*.79||c.y>profile.height*(profile.polo?.855:.84)||c.z<.05)continue;for(const v of tri){index.push(vertices.length/3);vertices.push(pos[v*3],pos[v*3+1],pos[v*3+2]+.003);uv.push(0,0);j.push(...bodyJ.subarray(v*4,v*4+4));w.push(...bodyW.subarray(v*4,v*4+4));}}
+    if(index.length)parts.push(part(new Float32Array(vertices),new Float32Array(uv),j,w,index,material('undershirt',null,profile.polo?'#17476a':'#d9dcd1')));
+  }
+  if(profile.badge!=='none'){
+    const neck=profile.badge==='neck_shield',hanging=profile.badge==='lanyard'||neck,forensic=profile.badge==='forensic',card=!neck&&(hanging||forensic);
+    const badgeY=profile.height*(hanging?.70:forensic?.76:.57),badgeX=hanging?0:forensic?-.105:-.10,badgeZ=garmentFront(badgeX,badgeY)+.003;
+    if(card){
+      parts.push(rigidGeometry(new T.BoxGeometry(.068,.096,.004),matrix(V(badgeX,badgeY,badgeZ)),chest,material('ID-holder',null,'#25272a')));
+      parts.push(rigidGeometry(new T.BoxGeometry(.052,.077,.001),matrix(V(badgeX,badgeY,badgeZ+.003)),chest,material('ID-card',null,'#e9e5d6')));
+      parts.push(rigidGeometry(new T.BoxGeometry(.038,.007,.001),matrix(V(badgeX,badgeY+.023,badgeZ+.004)),chest,material('ID-header',null,'#31566a')));
+      parts.push(rigidGeometry(new T.BoxGeometry(.018,.024,.001),matrix(V(badgeX-.008,badgeY-.002,badgeZ+.004)),chest,material('ID-photo-field',null,'#8a9292')));
+    }else{
+      parts.push(rigidGeometry(new T.CircleGeometry(.029,7),matrix(V(badgeX,badgeY,badgeZ)),neck?chest:0,material('detective-shield',null,'#bda05a')));
+    }
+    if(hanging)for(const sign of [-1,1]){const y=profile.height*.85;const curve=new T.CatmullRomCurve3([V(sign*.055,y,garmentFront(sign*.055,y)),V(sign*.032,badgeY+.08,badgeZ+.004),V(0,badgeY+.04,badgeZ+.002)]);parts.push(rigidGeometry(new T.TubeGeometry(curve,10,neck?.0012:.0022,5,false),new T.Matrix4(),chest,material('ID-lanyard',null,neck?'#968059':'#202329')));}
+  }
   const result=write(profile,parts,rig);console.log(profile.id,result.bytes,'bytes',result.triangles,'triangles');return result;
 }
 function write(profile,parts,rig){
@@ -209,12 +274,12 @@ function write(profile,parts,rig){
   const bin=Buffer.concat(chunks),doc={asset:{version:'2.0',generator:'Homicidal Tendencies CC0 cast authoring',copyright:'MakeHuman/MPFB core assets CC0; authored cast styling and animation'},extras:{textureHashes:prepareOnly?{}:Object.fromEntries(images.map(i=>[i.uri,sha(fs.readFileSync(path.join(output,i.uri)))]))},scene:0,scenes:[{nodes:[nodes.length-1]}],nodes,meshes,skins,materials,images,textures,samplers:[{magFilter:9729,minFilter:9987,wrapS:10497,wrapT:10497}],animations,accessors,bufferViews:views,buffers:[{byteLength:bin.length}]};
   let json=Buffer.from(JSON.stringify(doc));json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);const data=Buffer.concat([bin,Buffer.alloc((4-bin.length%4)%4)]),header=Buffer.alloc(20),binHeader=Buffer.alloc(8);header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(28+json.length+data.length,8);header.writeUInt32LE(json.length,12);header.writeUInt32LE(0x4e4f534a,16);binHeader.writeUInt32LE(data.length);binHeader.writeUInt32LE(0x004e4942,4);
   const out=Buffer.concat([header,json,binHeader,data]);if(!prepareOnly)fs.writeFileSync(path.join(output,profile.id+'.glb'),out);
-  return {id:profile.id,name:profile.name,height:profile.height,role:profile.role,path:'assets/cast/'+profile.id+'.glb',bytes:out.length,sha256:sha(out),triangles:parts.reduce((s,p)=>s+p.index.length/3,0),joints:meta.bones.length,clips:['Idle','Walk']};
+  return {id:profile.id,name:profile.name,height:profile.height,role:profile.role,story_role:profile.story_role,cast_group:profile.cast_group,location:profile.location,path:'assets/cast/'+profile.id+'.glb',bytes:out.length,sha256:sha(out),triangles:parts.reduce((s,p)=>s+p.index.length/3,0),joints:meta.bones.length,clips:['Idle','Walk']};
 }
 const results=profiles.map(generate);
 fs.writeFileSync(path.join(source,'skin-edits.json'),JSON.stringify(skinEdits));
 if(prepareOnly)process.exit(0);
-fs.writeFileSync(path.join(root,'data/cast.json'),JSON.stringify(results.map(({id,name,height,role,path})=>({id,name,height,role,model:'res://'+path})),null,2)+'\n');
+fs.writeFileSync(path.join(root,'data/cast.json'),JSON.stringify(results.map(({id,name,height,role,story_role,cast_group,location,path})=>({id,name,height,role,story_role,cast_group,location,model:'res://'+path})),null,2)+'\n');
 const usedTextures=new Set();for(const model of results){const b=fs.readFileSync(path.join(root,model.path));const g=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)));for(const image of g.images)usedTextures.add(image.uri);}
 const textureFiles=[...usedTextures].sort().map(uri=>{const b=fs.readFileSync(path.join(output,uri));return {path:'assets/cast/'+uri,bytes:b.length,sha256:sha(b)};});
 fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify({license:'CC0-1.0',sourceRecord:'art-source/cast/selected-inputs.json',models:results,textures:textureFiles},null,2)+'\n');

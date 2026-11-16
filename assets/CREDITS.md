@@ -34,15 +34,28 @@ The [machine-readable source log](props/source-log.json) records direct download
 The framed department notices and two coastal prints are original raster artwork created for this fictional precinct/apartment. The notices are environmental fiction, not a real police department policy. Television photos are not redistributed.
 
 
-## Primary Miami Metro cast (2026-11-16)
+## Shared human asset family (current nine-profile cast)
 
-Dexter, Debra, Batista, Doakes and Masuka now use a shared **MakeHuman/MPFB core CC0 human mesh/rig family**, fitted core clothing/hair/eyes/brows, and original profile morphs, styling, facial hair/scalp texture edits, badges, glasses and Idle/Walk animation. These are stylized fan interpretations, not actor scans or extracted television/game models. Debra follows the user's requested light/blonde ponytail direction.
+Dexter, Debra, Masuka, Doakes, Batista, Matthews, Quinn, Rita and Lundy use a shared **MakeHuman/MPFB core CC0 human mesh/rig family**, fitted core clothing/hair/eyes/brows, and original profile morphs, styling, facial hair/scalp texture edits, badges, glasses and Idle/Walk animation. These are stylized fan interpretations, not actor scans or extracted television/game models. Debra follows the latest dark-brown loose-hair photo reference. The previous blonde direction is superseded.
 
 - Original creators: MakeHuman Community / MPFB contributors, core system human assets.
 - Primary license: [MakeHuman asset license](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), [license explanation](https://www.makehumancommunity.org/about/license.html). Core asset data is CC0; this does not relicense MakeHuman program code.
 - Converted data distributor: [HumanForge by abdulrehman043](https://github.com/abdulrehman043/humanforge/tree/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human), pinned commit `2226df1f50a04c5a8e1c02ea33780d28337dfbb1`.
-- Mirror asset declaration: [LICENSE.ASSETS.md](https://github.com/abdulrehman043/humanforge/blob/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/LICENSE.ASSETS.md), CC0-1.0. Only selected core system assets are used; no community extra collection or mirror SDK/code is installed or executed.
+- Mirror asset declaration: [LICENSE.ASSETS.md](https://github.com/abdulrehman043/humanforge/blob/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/LICENSE.ASSETS.md), CC0-1.0. Selected core assets supply the human family; Rita's individual community dress is recorded separately below. No complete community collection or mirror SDK/code is installed or executed.
 - The first-party model server was unavailable during review. The converted mirror and primary licensing records are distinguished here deliberately. No ownership of Dexter or its characters is claimed.
 - [Exact source/download/hash record](../art-source/cast/selected-inputs.json), [authored profiles](../art-source/cast/profiles.json), [generated runtime inventory](cast/manifest.json), [implementation and limitations](../docs/CAST-CORRECTION.md).
 
-Individual data files total about 4 MB compressed. Review covers pinned URLs, lengths/hashes, bounded decompression, data-only formats, local texture references, rig/animation structure and 1K texture limits. This is structural inspection and provenance tracking, not an antivirus guarantee. No executable/model downloader, engine, giant asset pack, paid API, or actor photographs were added. Source-only inputs and unused prepared textures stay outside the browser export.
+Selected source data files total about 7.1 MB compressed. Review covers pinned URLs, lengths/hashes, bounded decompression, data-only formats, local texture references, rig/animation structure and 1K texture limits. This is structural inspection and provenance tracking, not an antivirus guarantee. No executable/model downloader, engine, giant asset pack, paid API, or actor photographs were added. Source-only inputs and unused prepared textures stay outside the browser export.
+
+
+## Nine reference-led profiles (2026-11-16)
+
+The user supplied nine visual references, now mapped in order to Dexter, Debra, Masuka, Doakes, Batista, Matthews, Quinn, Rita and Lundy. They are not distributed, sampled into textures or treated as reusable source art. Debra's latest brown-haired reference supersedes the previous blonde direction. Lundy occupies the planned investigative authority role, with LaGuerta excluded.
+
+The existing pinned CC0 family above supplies the additional individual core garments (long-sleeve casual top/jeans and formal suit), short/long hairstyles, aged skin, eyes and shoes. New source files use the same commit and exact per-file records in [selected-inputs.json](../art-source/cast/selected-inputs.json). No downloaded code is executed.
+
+Rita's shift dress is **Shift dress by MargaretToigo**, declared **CC0-1.0** by the pinned distributor's [asset license table](https://github.com/abdulrehman043/humanforge/blob/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/LICENSE.ASSETS.md). [Original community source](https://www.makehumancommunity.org/node/1724), via the MakeHuman CC0 dress01 pack. The primary page was unavailable during this review; attribution and CC0 evidence were checked in the pinned distributor record, not independently retrieved from that page. Only its individual compressed geometry and 1K texture were selected; no whole pack was downloaded.
+
+Original small fabric patterns, garment cutting/fitting, neckline/ID/tie accessories and profile face/body adjustments were authored for this game. Existing garment vertices, UVs and skin weights are clipped/interpolated together, then deduplicated; source bytes stay preserved. Replaced runtime textures are moved to the source-only intermediate archive and remain in history. Shared 1K-or-smaller PNGs and one rig avoid a separate high-resolution human library for every person.
+
+The exact scope, current cast roles, known art limitations and verification are in [REFERENCE-CAST.md](../docs/REFERENCE-CAST.md). Structural verification and hashing are not an antivirus guarantee; these remain stylized interpretations rather than licensed actor scans.

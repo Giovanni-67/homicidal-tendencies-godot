@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpxki07ggotko"
-path="res://.godot/imported/hair-ponytail01.png-329c6586a1f30cb208b1c57a9090c3e0.ctex"
+uid="uid://nj7cngb6y3tk"
+path="res://.godot/imported/clothes-male_elegantsuit01.png-722a94bf47ac6341eb50be5491ed6f7b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cast/textures/hair-ponytail01.png"
-dest_files=["res://.godot/imported/hair-ponytail01.png-329c6586a1f30cb208b1c57a9090c3e0.ctex"]
+source_file="res://assets/cast/textures/clothes-male_elegantsuit01.png"
+dest_files=["res://.godot/imported/clothes-male_elegantsuit01.png-722a94bf47ac6341eb50be5491ed6f7b.ctex"]
 
 [params]
 

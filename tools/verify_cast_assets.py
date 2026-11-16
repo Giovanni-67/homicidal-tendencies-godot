@@ -2,6 +2,7 @@
 import gzip
 import hashlib
 import json
+import math
 import struct
 from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,6 +10,14 @@ def read_record(record, path):
  data=path.read_bytes()
  assert len(data)==record['bytes'] and hashlib.sha256(data).hexdigest()==record['sha256'],str(path)+' differs from reviewed bytes'
  return data
+def accessor(g, index, binary):
+ a=g['accessors'][index];view=g['bufferViews'][a['bufferView']]
+ width={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}[a['type']]
+ fmt={5126:'f',5123:'H',5125:'I'}[a['componentType']]
+ assert not view.get('byteStride'), 'Authored cast buffers are contiguous'
+ offset=view.get('byteOffset',0)+a.get('byteOffset',0)
+ return struct.unpack_from('<'+str(a['count']*width)+fmt,binary,offset)
+
 def safe_uri(uri):
  p=PurePosixPath(uri)
  assert not p.is_absolute() and '..' not in p.parts and ':' not in uri and '\\' not in uri
@@ -28,7 +37,9 @@ for record in sources['files']:
   assert p.suffix in {'.webp','.json'}
 inventory=json.loads((ROOT/'assets/cast/manifest.json').read_text())
 roster=json.loads((ROOT/'data/cast.json').read_text())
-assert {r['id'] for r in roster}=={'dexter','debra','batista','doakes','masuka'} and len(roster)==5
+assert [r['id'] for r in roster]==['dexter','debra','masuka','doakes','batista','matthews','quinn','rita','lundy'], 'Nine named cast profiles must follow the user reference order, with no LaGuerta'
+assert next(r for r in roster if r['id']=='lundy')['story_role']=='investigation_authority'
+assert next(r for r in roster if r['id']=='matthews')['story_role']=='department_command'
 used=set()
 for record in inventory['models']:
  data=read_record(record,ROOT/record['path'])
@@ -44,6 +55,17 @@ for record in inventory['models']:
   for p in mesh['primitives']:
    assert {'POSITION','NORMAL','TEXCOORD_0','JOINTS_0','WEIGHTS_0'}<=p['attributes'].keys()
    assert g['accessors'][p['attributes']['POSITION']]['count']<65536
+   attrs=p['attributes'];count=g['accessors'][attrs['POSITION']]['count']
+   positions=accessor(g,attrs['POSITION'],binary)
+   weights=accessor(g,attrs['WEIGHTS_0'],binary)
+   joints=accessor(g,attrs['JOINTS_0'],binary)
+   indices=accessor(g,p['indices'],binary)
+   assert all(math.isfinite(v) for v in positions)
+   assert len(weights)==len(joints)==count*4
+   assert all(math.isfinite(v) and v>=0 for v in weights)
+   assert all(abs(sum(weights[i:i+4])-1)<.001 for i in range(0,len(weights),4))
+   assert all(0<=v<52 for v in joints) and all(0<=v<count for v in indices)
+
  for animation in g['animations']:
   for sampler in animation['samplers']:
    a=g['accessors'][sampler['input']]
@@ -58,5 +80,5 @@ for record in inventory['textures']:
  w,h=struct.unpack_from('>II',data,16);assert 0<w<=1024 and 0<h<=1024
 assert used=={r['path'] for r in inventory['textures']}
 assert used=={p.relative_to(ROOT).as_posix() for p in (ROOT/'assets/cast/textures').glob('*.png')},'Unused textures should stay in source-only archive'
-assert sum(r['bytes'] for r in inventory['models']+inventory['textures'])<25_000_000
+assert sum(r['bytes'] for r in inventory['models']+inventory['textures'])<45_000_000
 print('CAST SOURCE HASHES, SAFE REFERENCES, RIG, ANIMATION, TEXTURES AND SIZE: PASS')

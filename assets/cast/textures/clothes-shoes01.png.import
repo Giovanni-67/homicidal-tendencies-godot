@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3iidqj5xoauj"
-path="res://.godot/imported/young_caucasian_male2_1k.png-6167969f5cb9a8d2a936d6512d18bb17.ctex"
+uid="uid://cnb7n8qmob7rp"
+path="res://.godot/imported/clothes-shoes01.png-c57491f9352fd46cdb463b77db890538.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cast/textures/young_caucasian_male2_1k.png"
-dest_files=["res://.godot/imported/young_caucasian_male2_1k.png-6167969f5cb9a8d2a936d6512d18bb17.ctex"]
+source_file="res://assets/cast/textures/clothes-shoes01.png"
+dest_files=["res://.godot/imported/clothes-shoes01.png-c57491f9352fd46cdb463b77db890538.ctex"]
 
 [params]
 

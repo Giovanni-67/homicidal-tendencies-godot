@@ -242,6 +242,198 @@
       "sha256": "4fa20c019600e426ae276480192965bb98bac1deb3d4e1a25e048a30ab29c1d6",
       "license": "CC0-1.0",
       "original_source": "MakeHuman core system assets, converted data only"
+    },
+    {
+      "path": "proxies/clothes-male_casualsuit02.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/clothes-male_casualsuit02.glb.gz",
+      "bytes": 108765,
+      "sha256": "9ae900ac4ac12cd508104e69df9af181ada0c2caab706385a10302ddbf68c480",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "textures/clothes-male_casualsuit02.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/clothes-male_casualsuit02.webp",
+      "bytes": 47828,
+      "sha256": "5f72628c2ea76a538a474458142584f202643b31ad0f853df797d8086bb0f2b6",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "proxies/clothes-male_casualsuit06.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/clothes-male_casualsuit06.glb.gz",
+      "bytes": 203058,
+      "sha256": "56f22bf2a8826c8aaa19285ab96c0080bff0b187debd09a6f8822bb160ecd83b",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "textures/clothes-male_casualsuit06.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/clothes-male_casualsuit06.webp",
+      "bytes": 38314,
+      "sha256": "c0eedc60fba0ea53665c3650b0877cf794af03880e222147f4378061c7f1b5e1",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "proxies/clothes-male_elegantsuit01.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/clothes-male_elegantsuit01.glb.gz",
+      "bytes": 410698,
+      "sha256": "7ffd7e7288c9d6e8f476aadc0a2d7fbdd0b7c43ab839fa9dbe5228de229811f2",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "textures/clothes-male_elegantsuit01.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/clothes-male_elegantsuit01.webp",
+      "bytes": 11892,
+      "sha256": "b606919490fcb58e66a76c9b4c4311bda22283a0a136a55ebcafb87ef7fd5c8f",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "proxies/hair-long01.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/hair-long01.glb.gz",
+      "bytes": 156550,
+      "sha256": "21d9cd779862660ea3f54a0d6479d88392f8a864d1d9ff01cddb67f708a3dfc1",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "textures/hair-long01.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/hair-long01.webp",
+      "bytes": 127766,
+      "sha256": "501832b239c650e80cb77ff9e566fe9b305c87b00957f83f7d4c627cc39dfbc9",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "proxies/hair-short01.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/hair-short01.glb.gz",
+      "bytes": 121409,
+      "sha256": "d86fb306c96f2ff6d6faf400b3f5b6cfe8aa91b5bbdc7d4a47f9547308c956e6",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "textures/hair-short01.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/hair-short01.webp",
+      "bytes": 508998,
+      "sha256": "f7ebfb5980c194bdd1222ecc6c3abad96286b36fea220de5efa83db26e1ae4d5",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "proxies/hair-short03.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/hair-short03.glb.gz",
+      "bytes": 48172,
+      "sha256": "0f5f9ef0d2f72cedaed48b92369e6739a4a85a388359cc280329ec244352fff9",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "textures/hair-short03.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/hair-short03.webp",
+      "bytes": 114546,
+      "sha256": "20b5f239c1ba4590bfae5a1cdb858c111098badeaa0b9a53760358ecd35e92b7",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "proxies/hair-short04.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/hair-short04.glb.gz",
+      "bytes": 40140,
+      "sha256": "7e21b136caff755a905c68e0afbbac2cb48d11c86d3686615ec235a487d360ee",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "textures/hair-short04.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/hair-short04.webp",
+      "bytes": 298006,
+      "sha256": "df83136fbf1e17aa162a20bb08929267c3353f08d0f551bd631ee1b7b1b0c25e",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "proxies/clothes-toigo_shift_dress.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/clothes-toigo_shift_dress.glb.gz",
+      "bytes": 377985,
+      "sha256": "b7cff8dd3260ed3cc6f25a6764dbf91c2d299a99a473737fc7265cd5341ea227",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman community shift dress, individual CC0 data via HumanForge dress01 mirror",
+      "creator": "MargaretToigo",
+      "source_page": "https://www.makehumancommunity.org/node/1724",
+      "license_evidence": "https://github.com/abdulrehman043/humanforge/blob/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/LICENSE.ASSETS.md",
+      "review_limitation": "Primary asset page unavailable during review; pinned distributor license explicitly records author, CC0 pack and source page"
+    },
+    {
+      "path": "textures/clothes-toigo_shift_dress.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/clothes-toigo_shift_dress.webp",
+      "bytes": 64094,
+      "sha256": "3690ae9b04091c4809db4b1a59200e1738a0fa3ba6518f95a9fa1cd72ca8b0ee",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman community shift dress, individual CC0 data via HumanForge dress01 mirror",
+      "creator": "MargaretToigo",
+      "source_page": "https://www.makehumancommunity.org/node/1724",
+      "license_evidence": "https://github.com/abdulrehman043/humanforge/blob/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/LICENSE.ASSETS.md",
+      "review_limitation": "Primary asset page unavailable during review; pinned distributor license explicitly records author, CC0 pack and source page"
+    },
+    {
+      "path": "proxies/clothes-shoes01.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/clothes-shoes01.glb.gz",
+      "bytes": 76458,
+      "sha256": "326ddd23913e4b80ce9cd6b1c0f6a8b43baca5328da889ff459b936ba0409bb7",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "textures/clothes-shoes01.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/clothes-shoes01.webp",
+      "bytes": 93280,
+      "sha256": "973ea5d15cd071b483188f898f59aed4b151badc0569c398b97e7163b55ff90a",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "skins/old_caucasian_male_1k.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/skins/old_caucasian_male_1k.webp",
+      "bytes": 84214,
+      "sha256": "99d28363690a9a36405d639c2b6c3b741e7422bcd76267e15bde7875edcbfb82",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman/MPFB core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "eyes/bluegreen.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/eyes/bluegreen.webp",
+      "bytes": 13058,
+      "sha256": "1337c37a0b89e745ef6d98b45b3c71afce48244e135d52dcf18705f2524aad21",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "eyes/blue.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/eyes/blue.webp",
+      "bytes": 11282,
+      "sha256": "e7c1291a4c4016b4600eaa73852c71fbe05de93b960af4c85debbe5aed3e4a39",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "proxies/clothes-shoes03.glb.gz",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/proxies/clothes-shoes03.glb.gz",
+      "bytes": 97019,
+      "sha256": "ede09af291dd43e73c37eef9bb4ec6ccd8eebf5621252d50cb6ce638320083fd",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman core system assets; converted data mirror, no mirror code executed"
+    },
+    {
+      "path": "textures/clothes-shoes03.webp",
+      "url": "https://raw.githubusercontent.com/abdulrehman043/humanforge/2226df1f50a04c5a8e1c02ea33780d28337dfbb1/assets/human/textures/clothes-shoes03.webp",
+      "bytes": 20542,
+      "sha256": "e4ced037e428f09d335f05da85173467de58c8ae88bdfe70cbbe4d9ca066b486",
+      "license": "CC0-1.0",
+      "original_source": "MakeHuman core system assets; converted data mirror, no mirror code executed"
     }
   ]
 }
