@@ -17,3 +17,16 @@ High confidence: light plank floor, neutral warm-gray walls, white open horizont
 
 ## Validation
 Capture in-game views across bullpen, through lab blinds, inside interview room and through apartment shelving toward shutters. Check routes and interactive reach after architecture changes. Compare with reference features explicitly; list remaining mismatches. Do not claim completion merely from import/build success. No additional engine or asset pack is needed.
+
+## In-game comparison, 2026-11-15
+
+The actual browser views were inspected at 1440x900 after walking the case and the new rooms. This is an architecture checkpoint, not final art.
+
+| View | Reference features now present | Remaining differences |
+| --- | --- | --- |
+| Bullpen | Black glass frames, horizontal blinds, blue-gray ceiling beams, tiled ceiling, fans, light desks and dark low partitions | Furniture and workstation clutter are sparse; floor lighting is brighter than the photos; office connectivity and proportions remain inferred |
+| Lab | Blue cabinets/light tops, silver stools, orange instrument, rear yellow cabinets, forensic boards | Equipment silhouettes and chair details are simplified; the photographed equipment density and exact bench layout are not matched |
+| Interview room | Enclosed room, plain table and two chairs, observation window and working hinged door | Wall treatment, chair models and lighting are approximate; no interview story sequence yet |
+| Apartment | Open white shelving with angled uprights, shutters, warm plank floor, fan, olive seating, wood cabinet and lamps | Shelf contents and furniture are basic; bedroom/kitchen connections are inferred, bathroom absent; no apartment mission yet |
+
+The supplied reference images remain outside the public game assets. New environment geometry is authored in the project, with existing credited props reused. No exact dimensions are asserted from the drawing marked NO SCALE.
