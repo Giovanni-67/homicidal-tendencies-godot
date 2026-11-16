@@ -21,8 +21,7 @@ func _ready() -> void:
 	# Office fronts: dark glazing and real door gaps, not opaque slabs.
 	for x in [0,4.5,9]:
 		glass_partition(Vector3(x,0,-8.2),3.25,false,true)
-		box(Vector3(x,1.4,-10.7),Vector3(2.2,1.2,.08),wood)
-		box(Vector3(x,1.41,-10.64),Vector3(1.9,.95,.02),paper)
+		notice_board(Vector3(x,1.8,-10.7),"case_review","Case review notice",Vector2(2.2,1.1))
 		sign_text("CASE REVIEW",Vector3(x,2.55,-8.14),16)
 	for x in [0,4.5,9]:
 		for z in [-4.3,3.0]:desk(Vector3(x,0,z),"BATISTA" if x==0 and z==-4.3 else "HOMICIDE")
@@ -44,13 +43,13 @@ func _ready() -> void:
 	for z in [-6,-3,0,3]:
 		box(Vector3(-11.45,.45,z),Vector3(.025,.8,2.7),blue)
 		box(Vector3(-11.41,.75,z),Vector3(.03,.025,.4),dark)
-		cylinder(Vector3(-10.8,.3,z),.025,.6,dark)
-		cylinder(Vector3(-10.8,.63,z),.29,.08,dark)
+		imported("res://assets/props/reviewed/metal_stool_01/metal_stool_01_1k.gltf",Vector3(-10.8,0,z),0,.68)
 	for x in [-11,-9,-7,-5]:
 		box(Vector3(x,.46,-10),Vector3(1.8,.92,1.2),yellow,true)
 		box(Vector3(x,.96,-10),Vector3(1.9,.08,1.3),paper)
-		box(Vector3(x,2,-10.75),Vector3(1.4,.7,.16),dark)
-		for i in range(5):box(Vector3(x-.5+i*.2,2,-10.65),Vector3(.025,.4,.02),material(Color("963e37")))
+		var notices := ["custody","lab_safety","instrument_log","storage"]
+		var notice := notice_board(Vector3(x,2,-10.75),notices[int((x+11)/2)],"Lab department notice",Vector2(1.4,.7))
+		notice.add_to_group("lab_notice")
 	desk(Vector3(-8,0,3),"DEXTER MORGAN")
 	desk(Vector3(-8,0,-6),"VINCE MASUKA")
 	box(Vector3(-8.5,1.04,3.2),Vector3(.47,.045,.35),material(Color("b79962")))
@@ -60,13 +59,12 @@ func _ready() -> void:
 	actor("batista","Angel Batista",Vector3(1.3,0,-1.5),"Voss")
 	actor("masuka","Vince Masuka",Vector3(-6,0,-4),"Lookout")
 	imported("res://assets/props/chemistry_set/chemistry_set_1k.gltf",Vector3(-12,1.02,-2),.85)
-	# Main orange instrument and microscope silhouettes, not costly high-poly props.
-	cylinder(Vector3(-12,1.4,1),.12,.75,material(Color("b9682d")))
-	box(Vector3(-12,1.03,1),Vector3(.5,.08,.5),dark)
-	box(Vector3(-11.8,1.36,-4.2),Vector3(.09,.55,.13),dark)
-	box(Vector3(-11.8,1.13,-4),Vector3(.35,.05,.32),dark)
-	var tube := cylinder(Vector3(-11.8,1.62,-4.05),.05,.26,cream)
-	tube.rotation.x = -.4
+	var industrial := imported("res://assets/props/reviewed/industrial_microscope/industrial_microscope_1k.gltf",Vector3(-12,.99,1),0,.65)
+	industrial.rotation.y = PI/2
+	industrial.add_to_group("lab_instrument")
+	var microscope := imported("res://assets/props/reviewed/vintage_microscope/vintage_microscope_1k.gltf",Vector3(-12,.99,-4.2),0,.48)
+	microscope.rotation.y = 0
+	microscope.add_to_group("lab_instrument")
 	# Small interview room built into the southeastern end of the precinct.
 	var room := box(Vector3(8.2,1.65,6.3),Vector3(5.4,3.3,.12),cream,true)
 	room.name = "InterviewRoom"
@@ -75,7 +73,7 @@ func _ready() -> void:
 	box(Vector3(9,.8,8.7),Vector3(2.2,.08,1.1),wood,true)
 	for x in [8.2,9.8]:
 		for z in [8.35,9.05]:box(Vector3(x,.4,z),Vector3(.06,.8,.06),dark)
-	chair(Vector3(9,0,7.7))
+	chair(Vector3(9,0,7.7),false,0)
 	chair(Vector3(9,0,9.8))
 	# Reception sits outside the interview room; move its counter to avoid overlap.
 	box(Vector3(12.35,1.65,6.3),Vector3(.3,3.3,.12),cream,true)

@@ -34,9 +34,8 @@ func _ready() -> void:
 	box(Vector3(-6,1.12,-3),Vector3(2.25,.06,.68),wood)
 	cylinder(Vector3(-6,1.35,-3),.06,.4,dark)
 	cylinder(Vector3(-6,1.68,-3),.28,.32,material(Color("f0dfaf"),true))
-	for x in [-7.2,-5.8]:
-		box(Vector3(x,2.1,-6.86),Vector3(.8,.95,.06),dark)
-		box(Vector3(x,2.1,-6.81),Vector3(.68,.82,.02),paper)
+	for i in range(2):
+		notice_board(Vector3(-7.2+i*1.4,2.1,-6.86),"coastal_print_"+str(i+1),"Framed coastal print",Vector2(.8,.95))
 	box(Vector3(-3.5,-.005,-2.2),Vector3(4.5,.025,3.3),material(Color("c9bba1")))
 	var olive := material(Color("6f7556"))
 	box(Vector3(-2.7,.4,-4.8),Vector3(1.05,.25,.9),olive,true)
@@ -53,7 +52,7 @@ func _ready() -> void:
 	chair(Vector3(-5.5,0,4))
 	box(Vector3(-5.5,.84,3.1),Vector3(.45,.04,.3),paper)
 	interact("home_notes","Review personal case notes",Vector3(-5.5,.92,3.1),Vector3(.5,.18,.4))
-	box(Vector3(-4.8,.88,3),Vector3(.27,.13,.2),dark)
+	desktop_prop("office-phone",Vector3(-4.8,.82,3),.27)
 	interact("home_phone","Check the telephone",Vector3(-4.8,.98,3),Vector3(.35,.25,.3))
 	# Separate compact kitchen and bedroom areas, with open walking connections.
 	for z in [2.5,4.5]:
