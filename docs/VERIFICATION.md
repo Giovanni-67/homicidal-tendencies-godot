@@ -30,3 +30,8 @@ v0.3.1 desk correction: the inherited overlay failed the new actual-desk support
 ## 2026-11-16 primary cast checkpoint
 
 See [CAST-CORRECTION.md](CAST-CORRECTION.md) for the five-profile audit, source and license chain, native/browser results, gallery input regression, published release checksum and storage measurements. Public deployment and desktop Chrome cast/case/control persistence checks passed separately from local testing. The first deployment dispatch remains a GitHub API queue anomaly; the identical archive retry deployed successfully. Facial likeness/expressions and NPC schedules remain unfinished.
+
+
+## 2026-11-16 nine-reference cast checkpoint
+
+[REFERENCE-CAST.md](REFERENCE-CAST.md) records the latest photo direction, nine-person roster, Lundy/Matthews role split, optional precinct/home conversations, provenance limits, native/browser checks, exact release checksum and storage measurements. Public primary/supporting galleries, nine portraits, case completion and remapped-control persistence passed separately from local full conversation/room-tour tests. Debra's brown loose hair supersedes the former blonde profile. Facial likenesses, expressions and fine costume/hair details remain approximate; no new campaign is claimed.
