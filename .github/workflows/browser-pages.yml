@@ -1,0 +1,52 @@
+name: Publish verified Godot browser release
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release containing browser-site.zip
+        required: true
+      sha256:
+        description: SHA-256 of the reviewed browser-site.zip
+        required: true
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Download and verify release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern browser-site.zip
+          python3 - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          archive = pathlib.Path('browser-site.zip')
+          expected = os.environ['EXPECTED_SHA256'].lower()
+          if len(expected) != 64 or hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
+              raise SystemExit('The release archive did not match the reviewed hash')
+          with zipfile.ZipFile(archive) as package:
+              for entry in package.infolist():
+                  path = pathlib.PurePosixPath(entry.filename)
+                  if path.is_absolute() or '..' in path.parts or '\\' in entry.filename:
+                      raise SystemExit('Unsafe archive member')
+              package.extractall('site')
+          if not pathlib.Path('site/index.html').is_file() or not pathlib.Path('site/index.wasm').is_file() or not pathlib.Path('site/index.pck').is_file():
+              raise SystemExit('The release is missing the Godot browser entry page or resources')
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy

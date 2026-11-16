@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "verified_utc": "2026-11-13T21:10:35.369257+00:00",
+  "characters": [
+    {
+      "id": "Player",
+      "original": "Original/player.glb",
+      "original_bytes": 3439020,
+      "original_sha256": "4d549e0e3774f174bcc17b66061d9ab2edb9cd5b1e358be3a455bce9c2b9ce81",
+      "prepared": "Player.glb",
+      "source_url": "https://vibeassets.io/a/zpepqtthci",
+      "license": "CC0-1.0",
+      "ai_status": "Publisher describes Meshy image-to-3D generation and automatic rigging. Upstream generation history not independently audited.",
+      "destination": "/Game/Characters/Player",
+      "prepared_sha256": "10aceb448b0aa12255a63d40c083256e1bab8625de5a8cf2bbb1cd1ef9cc66c0",
+      "prepared_bytes": 3456428,
+      "clips": [
+        "Walk",
+        "Run",
+        "Idle"
+      ],
+      "joints": 24,
+      "root_translation_channels_modified": 2
+    },
+    {
+      "id": "Lookout",
+      "original": "Original/lookout.glb",
+      "original_bytes": 3062188,
+      "original_sha256": "940444190abb1f3731675678277e9c3f27be1783966987f0a02ccd9fd1405193",
+      "prepared": "Lookout.glb",
+      "source_url": "https://vibeassets.io/a/zpepqtthci",
+      "license": "CC0-1.0",
+      "ai_status": "Publisher describes Meshy image-to-3D generation and automatic rigging. Upstream generation history not independently audited.",
+      "destination": "/Game/Characters/Lookout",
+      "prepared_sha256": "cb7dfa689566b1f8477e3d825b6f8fcf54919104182f0112e6159f7057c44915",
+      "prepared_bytes": 3079604,
+      "clips": [
+        "Walk",
+        "Run",
+        "Idle"
+      ],
+      "joints": 24,
+      "root_translation_channels_modified": 2
+    },
+    {
+      "id": "Voss",
+      "original": "Original/voss.glb",
+      "original_bytes": 2052428,
+      "original_sha256": "ac07596fa8dcb217d916f8639b67dee7987af5958f76c18a711bdc982e15577d",
+      "prepared": "Voss.glb",
+      "source_url": "https://vibeassets.io/a/grzp782xf7",
+      "license": "CC0-1.0",
+      "ai_status": "Publisher describes Meshy image-to-3D generation and automatic rigging. Upstream generation history not independently audited.",
+      "destination": "/Game/Characters/Voss",
+      "prepared_sha256": "5ea1a95d0ecc2e64f4da372eb6996462e97f54bf68eb0b43eb3eba2359d749b0",
+      "prepared_bytes": 2070940,
+      "clips": [
+        "Walk",
+        "Idle"
+      ],
+      "joints": 24,
+      "root_translation_channels_modified": 1
+    }
+  ],
+  "import_status": "imported",
+  "runtime_mapping": "runtime-assets.json",
+  "last_import_utc": "2026-11-15T04:54:14.671465+00:00"
+}

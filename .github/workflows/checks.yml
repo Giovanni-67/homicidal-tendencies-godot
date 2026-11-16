@@ -1,0 +1,33 @@
+name: Source and rule checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python tools/verify_assets.py
+      - name: Download checksum-verified official editor
+        run: |
+          mkdir -p /tmp/godot
+          cd /tmp/godot
+          base=https://github.com/godotengine/godot/releases/download/4.7.2-stable
+          file=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl -fL --retry 2 "$base/$file" -o "$file"
+          curl -fL --retry 2 "$base/SHA512-SUMS.txt" -o SHA512-SUMS.txt
+          grep "$file" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$file"
+          chmod +x Godot_v4.7.2-stable_linux.x86_64
+      - name: Import and exercise actual Godot rules
+        run: |
+          gd=/tmp/godot/Godot_v4.7.2-stable_linux.x86_64
+          "$gd" --headless --editor --path . --import 2>&1 | tee /tmp/import.log
+          if grep -Eq '^(SCRIPT ERROR|ERROR):' /tmp/import.log; then exit 1; fi
+          for test in test_rules test_persistence test_cast; do
+            "$gd" --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "/tmp/$test.log"
+            if grep -Eq '^(SCRIPT ERROR|ERROR):' "/tmp/$test.log"; then exit 1; fi
+          done
