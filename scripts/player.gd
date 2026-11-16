@@ -28,7 +28,7 @@ func _ready() -> void:
 	camera.current = true
 	cast = load("res://scripts/cast.gd").new()
 	add_child(cast)
-	cast.setup("res://assets/characters/Player.glb")
+	cast.setup_identity("dexter")
 	cast.rotation.y = PI
 	cast.visible = false
 func _unhandled_input(event: InputEvent) -> void:

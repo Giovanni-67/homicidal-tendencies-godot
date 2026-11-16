@@ -56,8 +56,10 @@ func _ready() -> void:
 	interact("file","Read chain-of-custody file",Vector3(-8.5,.85,3.2),Vector3(.5,.12,.4))
 	box(Vector3(-7.35,.802,-5.8),Vector3(.4,.004,.35),paper)
 	interact("sample","Examine dispatch and lab receipt",Vector3(-7.35,.87,-5.8),Vector3(.5,.28,.4))
-	actor("batista","Angel Batista",Vector3(1.3,0,-1.5),"Voss")
-	actor("masuka","Vince Masuka",Vector3(-6,0,-4),"Lookout")
+	actor("batista",Vector3(1.3,0,-1.5))
+	actor("masuka",Vector3(-6,0,-4))
+	actor("debra",Vector3(6.5,0,1.2),-.35)
+	actor("doakes",Vector3(9,0,-1),-PI/2)
 	imported("res://assets/props/chemistry_set/chemistry_set_1k.gltf",Vector3(-12,1.02,-2),.85)
 	var industrial := imported("res://assets/props/reviewed/industrial_microscope/industrial_microscope_1k.gltf",Vector3(-12,.99,1),0,.65)
 	industrial.rotation.y = PI/2

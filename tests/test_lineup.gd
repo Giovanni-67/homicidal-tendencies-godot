@@ -1,0 +1,64 @@
+extends SceneTree
+const Cast = preload("res://scripts/cast.gd")
+func _initialize() -> void:
+ call_deferred("verify")
+func require(condition: bool, message: String) -> bool:
+ if not condition:
+  push_error(message)
+  quit(1)
+ return condition
+func verify() -> void:
+ var roster: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/cast.json"))
+ var identities: Array[String] = []
+ for record in roster:
+  identities.append(record.id)
+  var actor := Cast.new()
+  root.add_child(actor)
+  actor.position = Vector3(15,0,20)
+  actor.setup_identity(record.id)
+  actor.animation.advance(0)
+  var full := AABB()
+  var first := true
+  for mesh in actor.root_model.find_children("*","MeshInstance3D",true,false):
+   var box: AABB = actor.skin_bounds(mesh)
+   full = box if first else full.merge(box)
+   first = false
+   for surface in mesh.mesh.get_surface_count():
+    var mat: StandardMaterial3D = mesh.mesh.surface_get_material(surface)
+    if mat.resource_name in ["skin","eyes","shirt","trousers","hair"]:
+     if not require(mat.albedo_texture != null, record.id+" missing imported texture: "+mat.resource_name): return
+  if not require(absf(full.position.y)<.06 and absf(full.size.y-record.height)<.07 and full.size.x<1.1 and full.size.z<.7,record.id+" must be human-sized, grounded and in a relaxed idle pose: "+str(full)): return
+  var skeleton: Skeleton3D = actor.root_model.find_children("*","Skeleton3D",true,false)[0]
+  var head := -1
+  for i in skeleton.get_bone_count():
+   if String(skeleton.get_bone_name(i)).ends_with("Head"): head = i
+  if not require(head>=0,"Shared rig requires a head bone"): return
+  var before := skeleton.get_bone_pose_rotation(head)
+  actor.animation.advance(1.0)
+  if not require(not before.is_equal_approx(skeleton.get_bone_pose_rotation(head)),record.id+" idle must animate rather than freeze a walk frame"): return
+  actor.set_motion(true)
+  actor.animation.advance(.3)
+  if not require("walk" in actor.animation.current_animation.to_lower(),record.id+" needs reusable locomotion"): return
+  actor.free()
+ identities.sort()
+ if not require(identities==["batista","debra","dexter","doakes","masuka"],"Exactly the intended five primary cast profiles"): return
+ var office = load("res://scripts/office.gd").new()
+ root.add_child(office)
+ var placed: Array[String] = []
+ for actor in get_nodes_in_group("miami_metro_cast"):
+  placed.append(actor.get_meta("cast_id"))
+  var space := AABB(actor.global_position+Vector3(-.26,.1,-.22),Vector3(.52,1.5,.44))
+  for prop in office.get_children():
+   if prop.get_meta("prop_source","") != "" and prop is Node3D:
+    var bounds := AABB()
+    var first := true
+    for mesh in prop.find_children("*","MeshInstance3D",true,false):
+     var box: AABB = mesh.global_transform*mesh.get_aabb()
+     bounds = box if first else bounds.merge(box)
+     first = false
+    if not first and not require(not space.intersects(bounds),actor.get_meta("cast_id")+" body intersects furniture "+prop.name): return
+ placed.sort()
+ if not require(placed==["batista","debra","doakes","masuka"],"Four intended NPC identities in precinct"): return
+ print("CAST LINEUP, TEXTURES, POSED GROUNDING, ANIMATION AND FURNITURE CLEARANCE: PASS")
+ office.free()
+ quit(0)

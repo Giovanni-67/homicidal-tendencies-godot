@@ -1,6 +1,7 @@
 extends Node3D
 var office: Node3D
 var location := "metro"
+var cast_review: Node3D
 var state = preload("res://scripts/case_state.gd").new()
 var settings = preload("res://scripts/game_settings.gd").new()
 var player: CharacterBody3D
@@ -108,27 +109,44 @@ func fit_panel(target: PanelContainer, column: VBoxContainer) -> void:
 	if not is_instance_valid(target) or target != modal: return
 	target.size.y = clampf(column.get_combined_minimum_size().y+52,180,700)
 	target.position.y = (900-target.size.y)*0.5
-func close_panel() -> void:
+func close_panel(resume_game: bool = true) -> void:
 	if is_instance_valid(modal):
 		canvas.remove_child(modal)
 		modal.queue_free()
 	modal = null
 	pending_binding = ""
 	sync_browser("")
-	if playing:
+	if playing and resume_game:
 		player.active = true
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func show_main_menu() -> void:
 	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nFoundation preview: environment reconstruction and cast likeness remain in development.",[
-		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about)])
+		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup)])
+func show_cast_lineup() -> void:
+	close_panel(false)
+	player.active = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	canvas.visible = false
+	cast_review = load("res://scripts/cast_lineup.gd").new()
+	cast_review.position = Vector3(0,0,40)
+	cast_review.view_changed.connect(sync_browser)
+	cast_review.closed.connect(close_cast_lineup)
+	add_child(cast_review)
+	sync_browser("CAST LINEUP / ALL")
+func close_cast_lineup() -> void:
+	cast_review.queue_free()
+	cast_review = null
+	player.camera.make_current()
+	canvas.visible = true
+	show_main_menu()
 func start_case() -> void:
 	playing = true
 	close_panel()
 	notify("Click the game if mouse capture is blocked. Esc releases the mouse. J opens your notebook.")
 func show_about() -> void:
-	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Placeholder humans and an approximate Metro layout are not finished likenesses or an exact set reconstruction.\n\nWASD move / mouse look / E interact / C crouch / Z,X peek / V camera / J notebook / H hints / Esc pause",[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
+	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Five authored stylized cast interpretations share a CC0 human asset family. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\nWASD move / mouse look / E interact / C crouch / Z,X peek / V camera / J notebook / H hints / Esc pause",[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
 func show_asset_credits() -> void:
-	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nEarlier assets, original notices, complete source links, licenses and hashes are recorded in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
+	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans. Complete source links, licenses and hashes are recorded in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
 func show_settings() -> void:
 	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Back",show_pause if playing else show_main_menu)])
 func save_settings() -> void:
@@ -190,6 +208,8 @@ func finish_document() -> void:
 	close_panel()
 func interact(id: String) -> void:
 	match id:
+		"debra": show_panel("DEBRA MORGAN","Batista needs the transfer checked, Dex. Read what the records actually say before you give him an answer.",[action("End conversation",close_panel)])
+		"doakes": show_panel("JAMES DOAKES","No guesses, Morgan. If you have a discrepancy, bring the paperwork.",[action("End conversation",close_panel)])
 		"interview_door": office.toggle_interview()
 		"go_home": show_panel("LEAVE MIAMI METRO", "Return to Dexter's apartment? Case progress and controls stay on this device.",[action("Go home",change_location.bind("apartment")),action("Stay at Metro",close_panel)])
 		"return_metro": change_location("metro")
@@ -231,6 +251,11 @@ func notify(message: String) -> void:
 	toast.text = message
 	toast_seconds = 6.0
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(cast_review):
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+			close_cast_lineup()
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if not pending_binding.is_empty():
 			var key: int = event.physical_keycode
@@ -245,7 +270,7 @@ func _input(event: InputEvent) -> void:
 			if playing: show_pause()
 			get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
-	if not playing or is_instance_valid(modal): return
+	if not playing or is_instance_valid(modal) or is_instance_valid(cast_review): return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event.is_action_pressed("interact"):
 		var hit: Dictionary = player.focus_hit()
@@ -255,7 +280,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("hint"): show_hint()
 func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
-	if playing and not is_instance_valid(modal):
+	if playing and not is_instance_valid(modal) and not is_instance_valid(cast_review):
 		stalled += delta
 		search_distance += player.velocity.length()*delta
 	var hit: Dictionary = player.focus_hit() if player.active else {}

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "dexter",
+    "name": "Dexter Morgan",
+    "height": 1.78,
+    "role": "Blood-spatter analyst",
+    "model": "res://assets/cast/dexter.glb"
+  },
+  {
+    "id": "debra",
+    "name": "Debra Morgan",
+    "height": 1.76,
+    "role": "Homicide detective",
+    "model": "res://assets/cast/debra.glb"
+  },
+  {
+    "id": "batista",
+    "name": "Angel Batista",
+    "height": 1.77,
+    "role": "Homicide detective",
+    "model": "res://assets/cast/batista.glb"
+  },
+  {
+    "id": "doakes",
+    "name": "James Doakes",
+    "height": 1.86,
+    "role": "Sergeant / homicide detective",
+    "model": "res://assets/cast/doakes.glb"
+  },
+  {
+    "id": "masuka",
+    "name": "Vince Masuka",
+    "height": 1.65,
+    "role": "Forensic investigator",
+    "model": "res://assets/cast/masuka.glb"
+  }
+]

@@ -52,7 +52,7 @@ func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> vo
 func interact(id: String, label: String, pos: Vector3, size: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.position = pos
-	body.collision_layer = 3 if id in ["batista", "masuka"] else 2
+	body.collision_layer = 3 if id in ["batista", "masuka", "debra", "doakes"] else 2
 	body.set_meta("interaction", id)
 	body.set_meta("label", label)
 	var shape := CollisionShape3D.new()
@@ -100,12 +100,14 @@ func desk(pos: Vector3, owner: String) -> void:
 	box(pos+Vector3(.53,.845,.38),Vector3(.45,.09,.035),dark)
 	sign_text(owner,pos+Vector3(.53,.845,.401),9)
 	chair(pos+Vector3(0,0,1.0), true)
-func actor(id: String, title: String, pos: Vector3, asset: String) -> void:
+func actor(id: String, pos: Vector3, yaw: float = 0.0) -> void:
 	var model = load("res://scripts/cast.gd").new()
 	add_child(model)
 	model.position = pos
-	model.setup("res://assets/characters/"+asset+".glb")
-	interact(id, "Talk to "+title, pos+Vector3(0,0.95,0), Vector3(0.75,1.9,0.65))
+	model.rotation.y = yaw
+	model.setup_identity(id)
+	model.add_to_group("miami_metro_cast")
+	interact(id, "Talk to "+model.profile(id).name, pos+Vector3(0,0.95,0), Vector3(0.75,1.9,0.65))
 
 func cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
