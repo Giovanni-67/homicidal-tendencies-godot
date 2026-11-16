@@ -233,9 +233,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.physical_keycode == KEY_ESCAPE:
-			if playing:
-				if is_instance_valid(modal): close_panel()
-				else: show_pause()
+			if playing: show_pause()
 			get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
 	if not playing or is_instance_valid(modal): return
@@ -267,7 +265,7 @@ func sync_browser(dialog: String) -> void:
 	if not OS.has_feature("web"): return
 	# Read-only browser metadata makes canvas state identifiable to assistive
 	# tooling and integration tests without exposing state-changing commands.
-	var snapshot := JSON.stringify({"stage":state.stage,"dialog":dialog,"interact":settings.key_label("interact"),"position":[player.position.x,player.position.y,player.position.z]})
+	var snapshot := JSON.stringify({"stage":state.stage,"dialog":dialog,"interact":settings.key_label("interact"),"position":[player.position.x,player.position.y,player.position.z],"fps":Performance.get_monitor(Performance.TIME_FPS)})
 	JavaScriptBridge.eval("document.getElementById('canvas').setAttribute('data-game-state', " + JSON.stringify(snapshot) + "); document.getElementById('canvas').setAttribute('aria-label', " + JSON.stringify("Homicidal Tendencies: "+dialog) + ");",true)
 
 func hint_available() -> bool:
