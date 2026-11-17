@@ -25,28 +25,30 @@ func _ready() -> void:
 		sign_text("MATTHEWS" if x==0 else "LUNDY / CASE REVIEW" if x==4.5 else "CASE REVIEW",Vector3(x,2.55,-8.14),16)
 	for x in [0,4.5,9]:
 		for z in [-4.3,3.0]:desk(Vector3(x,0,z),"BATISTA" if x==0 and z==-4.3 else "HOMICIDE")
-	# Low joining partitions and workstation returns reflect the open bullpen.
+	# Low acoustic workstation dividers. Unsupported floating returns were removed.
 	for x in [2.1,6.6]:
 		for z in [-4.3,3.0]:
-			box(Vector3(x,.6,z),Vector3(.1,1.2,2.1),dark,true)
-			box(Vector3(x-.5,.96,z+.62),Vector3(.95,.055,.55),material(Color("a9b3a9")))
+			var divider_panel := box(Vector3(x,.6,z),Vector3(.12,1.2,2.1),material(Color("51635e")),true)
+			divider_panel.name = "WorkstationDivider_"+str(x).replace(".","_")+"_"+str(int(z))
+			box(Vector3(x,1.205,z),Vector3(.13,.025,2.12),dark)
 	var reception := box(Vector3(-.2,.6,8.7),Vector3(5.4,1.2,.85),material(Color("b18b45")),true)
 	reception.name = "Reception"
-	box(Vector3(-.2,1.23,8.7),Vector3(5.6,.09,1),dark)
+	box(Vector3(-.2,1.23,8.7),Vector3(5.6,.09,1),dark,true)
 	sign_text("MIAMI METRO / HOMICIDE",Vector3(-.2,.82,9.14),21)
 	# Blue lab benches and yellow rear cabinetry, inferred from the photo set.
 	var blue := material(Color("27758f"))
 	var yellow := material(Color("b9a14a"))
 	var bench := box(Vector3(-12.15,.46,-1),Vector3(1.35,.92,13),blue,true)
 	bench.name = "LabBenchWest"
-	box(Vector3(-12.15,.96,-1),Vector3(1.45,.08,13.15),paper)
+	box(Vector3(-12.15,.96,-1),Vector3(1.45,.08,13.15),paper,true)
 	for z in [-6,-3,0,3]:
 		box(Vector3(-11.45,.45,z),Vector3(.025,.8,2.7),blue)
 		box(Vector3(-11.41,.75,z),Vector3(.03,.025,.4),dark)
-		imported("res://assets/props/reviewed/metal_stool_01/metal_stool_01_1k.gltf",Vector3(-10.8,0,z),0,.68)
+		var stool := imported("res://assets/props/reviewed/metal_stool_01/metal_stool_01_1k.gltf",Vector3(-10.8,0,z),0,.68)
+		prop_collision(stool)
 	for x in [-11,-9,-7,-5]:
 		box(Vector3(x,.46,-10),Vector3(1.8,.92,1.2),yellow,true)
-		box(Vector3(x,.96,-10),Vector3(1.9,.08,1.3),paper)
+		box(Vector3(x,.96,-10),Vector3(1.9,.08,1.3),paper,true)
 		var notices := ["custody","lab_safety","instrument_log","storage"]
 		var notice := notice_board(Vector3(x,2,-10.75),notices[int((x+11)/2)],"Lab department notice",Vector2(1.4,.7))
 		notice.add_to_group("lab_notice")
@@ -88,7 +90,8 @@ func _ready() -> void:
 	hinge.position = Vector3(10.9,0,6.3)
 	add_child(hinge)
 	var leaf := StaticBody3D.new()
-	leaf.collision_layer = 3
+	leaf.name = "Leaf"
+	leaf.collision_layer = 19
 	leaf.position = Vector3(.6,1.35,0)
 	leaf.set_meta("interaction","interview_door")
 	leaf.set_meta("label","Open / close interview door")
@@ -118,6 +121,17 @@ func _ready() -> void:
 		box(record[1],Vector3(.35,.012,.27),paper)
 		interact(record[0],"Read "+record[0]+" record",record[1]+Vector3(0,.08,0),Vector3(.42,.18,.34))
 
-func toggle_interview() -> void:
+func toggle_interview() -> bool:
 	var door := get_node("InterviewDoor")
-	door.rotation.y = 0.0 if door.rotation.y < -0.1 else -PI/2
+	var target := 0.0 if door.rotation.y < -0.1 else -PI/2
+	var leaf := door.get_node("Leaf")
+	# Reject a swing into a person; do not trap the capsule by rotating through it.
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = leaf.get_child(0).shape
+	query.collision_mask = 12
+	for step in range(1,13):
+		var hinge_transform := Transform3D(Basis(Vector3.UP,lerpf(door.rotation.y,target,step/12.0)),door.position)
+		query.transform = global_transform * hinge_transform * leaf.transform
+		if not get_world_3d().direct_space_state.intersect_shape(query).is_empty(): return false
+	door.rotation.y = target
+	return true

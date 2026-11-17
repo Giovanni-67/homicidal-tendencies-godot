@@ -9,9 +9,14 @@ var yaw := 0.0
 var pitch := -0.12
 var crouched := false
 var lean := 0.0
+var body_shape: CollisionShape3D
+var suspicious_actions := 0
+var last_peek := false
+var crouch_blocked := false
+var camera_shape := SphereShape3D.new()
 func _ready() -> void:
 	collision_layer = 4
-	collision_mask = 1
+	collision_mask = 9
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.28
@@ -19,12 +24,15 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position.y = 0.85
 	add_child(shape)
+	body_shape = shape
+	camera_shape.radius = .12
 	pivot = Node3D.new()
 	add_child(pivot)
 	pivot.position.y = 1.62
 	camera = Camera3D.new()
 	pivot.add_child(camera)
 	camera.fov = 72
+	camera.near = .05
 	camera.current = true
 	cast = load("res://scripts/cast.gd").new()
 	add_child(cast)
@@ -39,7 +47,36 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("camera"):
 		third_person = not third_person
 		cast.visible = third_person
-	if event.is_action_pressed("crouch"): crouched = not crouched
+	if event.is_action_pressed("crouch"): set_crouched(not crouched)
+func set_crouched(value: bool) -> void:
+	crouch_blocked = false
+	if not value:
+		var query := PhysicsShapeQueryParameters3D.new()
+		var standing := CapsuleShape3D.new()
+		standing.radius = .28;standing.height = 1.7
+		query.shape = standing
+		# Ignore floor contact tolerance while conservatively testing headroom.
+		query.transform = Transform3D(Basis.IDENTITY,global_position+Vector3(0,.875,0))
+		query.collision_mask = collision_mask
+		if not get_world_3d().direct_space_state.intersect_shape(query).is_empty():
+			crouch_blocked = true
+			return
+	if value and not crouched: suspicious_actions+=1
+	crouched = value
+	body_shape.shape.height = 1.15 if crouched else 1.7
+	body_shape.position.y = body_shape.shape.height/2
+func eye_height() -> float:
+	return 1.02 if crouched else 1.62
+func safe_camera_offset(origin: Vector3, motion: Vector3) -> Vector3:
+	if motion.length_squared()<.000001: return Vector3.ZERO
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = camera_shape
+	query.transform = Transform3D(Basis.IDENTITY,origin)
+	query.motion = motion
+	query.collision_mask = 1
+	query.margin = .025
+	var safe := get_world_3d().direct_space_state.cast_motion(query)
+	return motion * maxf(0,safe[0]-.01)
 func _physics_process(delta: float) -> void:
 	rotation.y = yaw
 	pivot.rotation.x = pitch
@@ -54,17 +91,18 @@ func _physics_process(delta: float) -> void:
 	cast.set_motion(wish.length() > 0.05)
 	var target_lean := 0.0
 	if active: target_lean = (float(Input.is_action_pressed("peek_right")) - float(Input.is_action_pressed("peek_left"))) * 0.36
-	# Only move the view sideways when the camera sweep is unobstructed.
-	var query := PhysicsRayQueryParameters3D.create(global_position + Vector3(0,1.4,0), global_position + Vector3(0,1.4,0) + global_basis.x * target_lean, 1)
-	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty(): target_lean = 0.0
+	var peeking := absf(target_lean)>.01
+	if peeking and not last_peek: suspicious_actions+=1
+	last_peek = peeking
 	lean = move_toward(lean, target_lean, delta * 2.0)
-	pivot.position = Vector3(lean, 1.15 if crouched else 1.62, 0)
+	var anchor := global_position+Vector3(0,eye_height(),0)
+	var safe_lean := safe_camera_offset(anchor,global_basis.x*lean)
+	pivot.global_position = anchor+safe_lean
 	pivot.rotation.z = -lean * 0.12
+	cast.scale.y = .7 if crouched else 1.0
 	var desired := Vector3(0.45, 0.25, 2.5) if third_person else Vector3.ZERO
 	if third_person:
-		var boom := PhysicsRayQueryParameters3D.create(pivot.global_position, pivot.to_global(desired), 1)
-		var hit := get_world_3d().direct_space_state.intersect_ray(boom)
-		if not hit.is_empty(): desired = pivot.to_local(hit.position) * 0.9
+		desired = pivot.global_basis.inverse()*safe_camera_offset(pivot.global_position,pivot.global_basis*desired)
 	camera.position = desired
 func focus_hit() -> Dictionary:
 	var start := camera.global_position

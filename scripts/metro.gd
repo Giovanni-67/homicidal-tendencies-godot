@@ -300,7 +300,8 @@ func interact(id: String) -> void:
 		"quinn": show_panel("JOEY QUINN","A missing sample, huh? Start with the transfer, then see what Masuka actually signed for. Paperwork has a way of making people nervous.",[action("End conversation",close_panel)])
 		"lundy": show_panel("FRANK LUNDY","I'm overseeing this review. Separate what you can prove from what you suspect, Morgan. A discrepancy is a starting point, not a verdict.",[action("End conversation",close_panel)])
 		"rita": show_panel("RITA","Long day? You can put the case down for a minute, Dexter. If something is still bothering you, your notebook is right there.",[action("End conversation",close_panel)])
-		"interview_door": office.toggle_interview()
+		"interview_door":
+			if not office.toggle_interview(): notify("Step clear of the door swing before opening or closing it.")
 		"go_home": show_panel("LEAVE MIAMI METRO", "Return to Dexter's apartment? Case progress and controls stay on this device.",[action("Go home",change_location.bind("apartment")),action("Stay at Metro",close_panel)])
 		"return_metro": change_location("metro")
 		"home_notes": show_notebook()
@@ -376,6 +377,12 @@ func sync_browser(dialog: String) -> void:
 	# Read-only browser metadata makes canvas state identifiable to assistive
 	# tooling and integration tests without exposing state-changing commands.
 	var snapshot := JSON.stringify({"stage":state.stage,"choices":visible_choices,"body":visible_body,"dialog":dialog,"interact":settings.key_label("interact"),"position":[player.position.x,player.position.y,player.position.z],"yaw":player.yaw,"pitch":player.pitch,"location":location,"evidence":state.evidence,"comparisons":state.comparisons,"trust":state.trust,"accused":state.accused,"corrected":state.corrected,"fps":Performance.get_monitor(Performance.TIME_FPS)})
+	var identified: Dictionary = JSON.parse_string(snapshot)
+	identified["camera_position"]=[player.camera.global_position.x,player.camera.global_position.y,player.camera.global_position.z]
+	identified["crouched"]=player.crouched
+	identified["third_person"]=player.third_person
+	identified["lean"]=player.lean
+	snapshot=JSON.stringify(identified)
 	JavaScriptBridge.eval("document.getElementById('canvas').setAttribute('data-game-state', " + JSON.stringify(snapshot) + "); document.getElementById('canvas').setAttribute('aria-label', " + JSON.stringify("Homicidal Tendencies: "+dialog) + ");",true)
 
 func hint_available() -> bool:

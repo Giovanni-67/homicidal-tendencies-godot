@@ -30,14 +30,31 @@ func box(pos: Vector3, size: Vector3, mat: Material, solid: bool = false) -> Mes
 	add_child(mesh)
 	if solid:
 		var body := StaticBody3D.new()
-		body.position = pos
+		body.name = "Solid"
+		body.collision_layer = 17 # movement (1) and opaque vision cover (16)
 		var collision := CollisionShape3D.new()
 		var shape := BoxShape3D.new()
 		shape.size = size
 		collision.shape = shape
 		body.add_child(collision)
-		add_child(body)
+		mesh.add_child(body)
 	return mesh
+
+func prop_collision(prop: Node3D) -> void:
+	# One bottom-centered box per large prop, matching its final scaled bounds.
+	var size: Vector3 = prop.get_meta("prop_size") * prop.scale.abs()
+	var body := StaticBody3D.new()
+	body.name = "FurnitureSolid"
+	body.collision_layer = 17
+	add_child(body)
+	body.position = prop.position + Vector3(0,size.y/2,0)
+	body.rotation.y = prop.rotation.y
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	prop.set_meta("collision_body",body)
 func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> void:
 	var label := Label3D.new()
 	label.text = text
@@ -87,8 +104,7 @@ func desk(pos: Vector3, owner: String) -> void:
 	# Fit the real desk to the authored 80cm working height; no floating overlay.
 	var size: Vector3 = table.get_meta("prop_size")
 	table.scale.y = .8/size.y
-	var collision_proxy := box(pos + Vector3(0,.39,0), Vector3(1.75,.78,.85), dark, true)
-	collision_proxy.visible = false
+	prop_collision(table)
 	var monitor := desktop_prop("monitor",pos+Vector3(0,.805,-.22),.64)
 	monitor.add_to_group("office_monitor")
 	desktop_prop("keyboard-detailed",pos+Vector3(0,.805,.24),.44)
@@ -124,6 +140,7 @@ func cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> Mesh
 func chair(pos: Vector3, blue: bool = false, yaw: float = PI) -> void:
 	var seat := imported("res://assets/props/reviewed/office-chair.glb",pos,.65)
 	seat.rotation.y = yaw
+	prop_collision(seat)
 	if not blue:
 		for mesh in seat.find_children("*","MeshInstance3D",true,false):
 			for surface in range(mesh.mesh.get_surface_count()):
@@ -185,6 +202,8 @@ func glass_partition(pos: Vector3, length: float, along_z: bool = false, blinds:
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var size := Vector3(.045,2.55,length) if along_z else Vector3(length,2.55,.045)
 	var pane := box(pos+Vector3(0,1.65,0),size,glass,true)
+	# Closed blinds are cover; transparent unblinded glass blocks movement only.
+	pane.get_node("Solid").collision_layer = 17 if blinds else 1
 	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for y in [.35,2.95]:box(pos+Vector3(0,y,0),Vector3(.09,.08,length) if along_z else Vector3(length,.08,.09),dark)
 	var count := int(ceil(length/1.5))
@@ -223,16 +242,16 @@ func lighting(warm: bool = false) -> void:
 			add_child(light)
 func ceiling(extent: Vector2, center: Vector3 = Vector3.ZERO) -> void:
 	var beam := material(Color("829b9e"))
-	box(center+Vector3(0,3.3,0),Vector3(extent.x,.12,extent.y),cream)
+	box(center+Vector3(0,3.3,0),Vector3(extent.x,.12,extent.y),cream,true)
 	for x in range(int(-extent.x/2),int(extent.x/2),2):
 		box(center+Vector3(x,3.2,0),Vector3(.025,.03,extent.y),material(Color("aeb6b1")))
 	for z in range(int(-extent.y/2),int(extent.y/2),2):
 		box(center+Vector3(0,3.2,z),Vector3(extent.x,.03,.025),material(Color("aeb6b1")))
 	for x in [-8,0,8]:
-		var mesh := box(center+Vector3(x,3.05,0),Vector3(.28,.42,extent.y),beam)
+		var mesh := box(center+Vector3(x,3.05,0),Vector3(.28,.42,extent.y),beam,true)
 		mesh.name = "BullpenBeam_"+str(x+8)
 	for z in [-7,0,7]:
-		box(center+Vector3(0,3.05,z),Vector3(extent.x,.42,.25),beam)
+		box(center+Vector3(0,3.05,z),Vector3(extent.x,.42,.25),beam,true)
 		for x in [-9,-1,7]:
 			box(center+Vector3(x,3.17,z-2),Vector3(1.9,.045,.8),material(Color("eff7ea"),true))
 			for a in range(12):box(center+Vector3(x-.88+a*.16,3.13,z-2),Vector3(.015,.035,.78),material(Color("abb6b1")))

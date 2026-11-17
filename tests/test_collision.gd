@@ -1,0 +1,59 @@
+extends SceneTree
+var failures := 0
+func check(ok: bool, message: String) -> void:
+	if not ok: push_error(message);failures+=1
+func _initialize(): call_deferred("verify")
+func verify():
+	var office=load("res://scripts/office.gd").new()
+	root.add_child(office)
+	var player=load("res://scripts/player.gd").new()
+	player.settings=load("res://scripts/game_settings.gd").new("user://collision-test-controls.cfg")
+	root.add_child(player)
+	await physics_frame;await physics_frame
+	var space=office.get_world_3d().direct_space_state
+	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0,.6,5),Vector3(0,.6,3.7),1)).is_empty(),"Office chairs need solid collision")
+	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-10.8,.4,1),Vector3(-10.8,.4,-.3),1)).is_empty(),"Lab stools need solid collision")
+	check(office.get_node_or_null("WorkstationDivider_2_1_3")!=null,"Divider must have a stable auditable identity")
+	# Hold actual movement into the visible divider, then repeat crouched/leaning.
+	player.position=Vector3(1,.1,3);player.yaw=0;player.active=true
+	Input.action_press("right")
+	for i in range(45): await physics_frame
+	check(player.position.x<1.79,"Divider blocks standing body")
+	Input.action_press("peek_right")
+	player.set_crouched(true)
+	for i in range(30):await physics_frame
+	check(player.position.x<1.79,"Crouch/peek cannot cross divider")
+	Input.action_release("right");Input.action_release("peek_right")
+	player.set_crouched(true)
+	# Point the third-person boom toward the divider at a low angle.
+	player.third_person=true;player.yaw=-PI/2;player.pitch=.4
+	for i in range(3):await physics_frame
+	var camera_volume=PhysicsShapeQueryParameters3D.new()
+	var sphere=SphereShape3D.new();sphere.radius=.1
+	camera_volume.shape=sphere;camera_volume.collision_mask=1
+	camera_volume.transform=Transform3D(Basis.IDENTITY,player.camera.global_position)
+	check(space.intersect_shape(camera_volume).is_empty(),"Third-person camera volume must stay outside solids")
+	# A desk and external wall must stop the body, while the existing corridor stays clear.
+	player.position=Vector3(-8.6,.1,1.8);player.yaw=PI
+	Input.action_press("forward")
+	for i in range(40):await physics_frame
+	Input.action_release("forward")
+	check(player.position.z<2.32,"Desk blocks player capsule")
+	player.position=Vector3(12,.1,0);player.yaw=0
+	Input.action_press("right")
+	for i in range(45):await physics_frame
+	Input.action_release("right")
+	check(player.position.x<12.65,"External wall blocks player")
+	player.set_crouched(false);player.position=Vector3(12.55,.1,0);player.yaw=PI/2;player.pitch=0;player.third_person=true
+	check(not player.crouched,"Standing in the open is permitted")
+	for i in range(3):await physics_frame
+	camera_volume.transform.origin=player.camera.global_position
+	check(space.intersect_shape(camera_volume).is_empty(),"Near-wall boom must protect the camera volume, not just its center ray")
+	var kit=load("res://scripts/room_kit.gd").new();root.add_child(kit)
+	kit.box(Vector3(30,1.5,0),Vector3(2,.4,2),kit.dark,true)
+	await physics_frame
+	player.position=Vector3(30,.05,0);player.set_crouched(true);player.set_crouched(false)
+	check(player.crouched and player.crouch_blocked,"Standing is rejected under a low solid overhang")
+	check(space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-5.3,1.4,-.4),Vector3(1.3,1.4,-.4),1)).is_empty(),"Main case corridor stays open")
+	print("COLLISION AND CAMERA REGRESSION: ","PASS" if failures==0 else "FAIL")
+	quit(0 if failures==0 else 1)
