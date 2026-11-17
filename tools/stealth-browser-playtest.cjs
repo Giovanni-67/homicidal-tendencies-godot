@@ -22,11 +22,12 @@ const fs=require('node:fs/promises'),path=require('node:path'),assert=require('n
   await walk('d',1600);assert((await state()).position[0]<1.8,'Walked through divider');
   await p.keyboard.press('c');await wait(250);assert((await state()).crouched);
   await p.keyboard.down('x');await walk('d',1000);let v=await state();assert(v.position[0]<1.8&&v.camera_position[0]<1.95,'Crouch/peek crossed divider');await p.keyboard.up('x');
-  await p.keyboard.press('v');await turn(Math.PI/2,.3);await wait(250);v=await state();assert(v.third_person&&v.camera_position[0]<1.95,'Third-person camera entered divider');await shot('divider-camera');
+  await p.keyboard.press('v');await turn(Math.PI/2,.3);await wait(250);v=await state();assert(v.third_person&&v.camera_position[0]<1.95,'Third-person camera entered divider');assert.equal(v.avatar_visible,false);await shot('divider-camera');
   await p.keyboard.press('v');await p.keyboard.press('c');await turn(0,0);await go(2,0);await go(0,-.6);await go(2,1.8);await walk('s',1500);assert((await state()).position[2]<2.32,'Walked through desk');await shot('desk-block');
   await go(2,0);await go(0,-5.3);await go(2,5.4);await walk('d',1600);assert((await state()).position[0]<-3.79,'Crossed glass');await shot('glass-block');
   await go(0,-5.3);await go(2,0);await go(0,11.9);await walk('d',1600);assert((await state()).position[0]<12.66,'Crossed external wall');
-  await p.keyboard.press('v');await turn(Math.PI/2,0);await wait(250);assert((await state()).camera_position[0]<12.8,'Camera entered external wall');await shot('wall-camera');await p.keyboard.press('v');
+  await p.keyboard.press('v');await turn(Math.PI/2,0);await wait(250);assert((await state()).camera_position[0]<12.8,'Camera entered external wall');assert.equal((await state()).avatar_visible,false);await shot('wall-camera');
+  await go(0,11);await until(v=>v.avatar_visible);await shot('clear-third-person');await p.keyboard.press('v');
   await go(0,11.5);await go(2,5);await turn(Math.PI,-.12);await p.keyboard.press('e');await wait(250);await go(2,8);await shot('doorway-pass');
   await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);return {collision:true,final:await state()};
  }

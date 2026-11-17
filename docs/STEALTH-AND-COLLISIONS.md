@@ -14,6 +14,8 @@ Layers: solid movement `1`, interactions `2`, Dexter `4`, moving observer `8`, o
 
 Both first-person lean and the third-person boom sweep a 0.12 m sphere with a margin, rather than a center ray. Camera sweeps include moving NPCs. The camera near plane is 0.05 m. Crouch changes Dexter's actual capsule from 1.7 m to 1.15 m and checks headroom before standing. Peek moves only a safely swept view origin; perception checks that actual head position. The crouched third-person model uses a simplified height adjustment, not a new crouch animation.
 
+Final screenshot review additionally caught the compressed boom rendering inside Dexter's own head. The camera correction keeps world/NPC collision intact and hides only the owning avatar below 0.75 m boom length, restoring it above 0.9 m to avoid flicker. Native and physical-input regressions check both the obstructed view and restoration in clear space; rendered captures are reviewed rather than relying only on collider metadata.
+
 ## Perception and social consequences
 
 `perception.gd` performs range/cone checks before head/chest rays against opaque cover every 0.15 seconds. It records a last-known position only when a target is visible. Crouching helps behind actual low cover and slows awareness gain; it does not hide someone in the open.

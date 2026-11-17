@@ -45,10 +45,14 @@ func verify():
 	Input.action_release("right")
 	check(player.position.x<12.65,"External wall blocks player")
 	player.set_crouched(false);player.position=Vector3(12.55,.1,0);player.yaw=PI/2;player.pitch=0;player.third_person=true
+	player.third_person=false
+	var camera_event := InputEventAction.new();camera_event.action="camera";camera_event.pressed=true
+	player._unhandled_input(camera_event)
 	check(not player.crouched,"Standing in the open is permitted")
 	for i in range(3):await physics_frame
 	camera_volume.transform.origin=player.camera.global_position
 	check(space.intersect_shape(camera_volume).is_empty(),"Near-wall boom must protect the camera volume, not just its center ray")
+	check(not player.cast.visible,"Compressed camera must not render inside Dexter's own head")
 	var kit=load("res://scripts/room_kit.gd").new();root.add_child(kit)
 	kit.box(Vector3(30,1.5,0),Vector3(2,.4,2),kit.dark,true)
 	await physics_frame
@@ -60,6 +64,9 @@ func verify():
 	player.position=Vector3(34.5,.1,0);player.set_crouched(false);player.yaw=PI/2;player.pitch=0;player.third_person=true
 	for i in range(3):await physics_frame
 	check(player.camera.global_position.x<35.6,"Camera boom must stop at a moving NPC collision layer")
+	player.position=Vector3(38,.1,5)
+	for i in range(3):await physics_frame
+	check(player.cast.visible,"Dexter remains visible in an unobstructed third-person view")
 	check(space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-5.3,1.4,-.4),Vector3(1.3,1.4,-.4),1)).is_empty(),"Main case corridor stays open")
 	print("COLLISION AND CAMERA REGRESSION: ","PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
