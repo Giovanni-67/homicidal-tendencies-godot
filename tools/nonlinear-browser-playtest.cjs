@@ -33,7 +33,11 @@ let local;try{
  assert.match((await state()).body,/CONFIRMED RECORDS/);assert.match((await state()).body,/INTERPRETATIONS/);await shot('notebook');
  await pick('Hypothesis: clerical error and authorized rerouting');await pick('Review notebook');await pick('Close notebook');
  if(wrong){await npc('batista');assert(!(await state()).choices.includes('Submit the supported finding'));await pick('End conversation');await p.keyboard.press('j');await pick('Compare access, duty and witness');await pick('Close notebook');await npc('batista');await pick('Correct the unsupported allegation');assert.equal((await state()).trust,1);await pick('End conversation');}
+ // Read the actual durable checkpoint, without injecting game or mission state.
+ const checkpoint=await p.evaluate(()=>JSON.parse(localStorage.getItem('homicidal-tendencies-godot.case.v2')));
+ assert.equal(checkpoint.stage,4);assert.equal(checkpoint.trust,wrong?1:2);assert.equal(checkpoint.corrected,wrong);
  await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert.equal((await state()).stage,4);assert.equal((await state()).trust,wrong?1:2);await choose(0);
  await npc('batista');await pick('Submit the supported finding');assert.equal((await state()).stage,5);await shot('complete');await pick('End conversation');await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);
+ await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert.equal((await state()).stage,5);assert.equal((await state()).corrected,wrong);
  assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({wrong,final:await state(),errors,logs,physicalInput:true},null,2));console.log('NONLINEAR CASE PASS',wrong?'recovery':'clean');
 }catch(e){console.error({errors,logs,state:await state().catch(()=>null)});await shot('failure');throw e;}finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await c.close();await b.close();await local?.close();}})().catch(e=>{console.error(e);process.exitCode=1});
