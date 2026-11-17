@@ -25,8 +25,19 @@ var visible_choices: Array=[]
 var visible_body := ""
 var toast_seconds := 0.0
 var save_warning := ""
+var social=preload("res://scripts/social_state.gd").new()
+var observer: Node
+var detection_panel: PanelContainer
+var detection_text: Label
+var detection_detail: Label
+var detection_bar: ProgressBar
+var social_save_elapsed := 0.0
+var social_warning := ""
+var question_announced := false
+var transitioning := false
 func _ready() -> void:
 	office = preload("res://scripts/office.gd").new()
+	office.name="Office"
 	add_child(office)
 	player = preload("res://scripts/player.gd").new()
 	player.settings = settings
@@ -42,6 +53,9 @@ func _ready() -> void:
 	crosshair.text = "+"
 	toast = label_at(Vector2(28,800),Vector2(1050,70),20)
 	state.load_from("user://case.json")
+	social.load_from()
+	setup_detection()
+	setup_observer()
 	show_main_menu()
 func label_at(pos: Vector2, size: Vector2, font_size: int) -> Label:
 	var node := Label.new()
@@ -128,7 +142,7 @@ func close_panel(resume_game: bool = true) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func show_main_menu() -> void:
 	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nFoundation preview: environment reconstruction and cast likeness remain in development.",[
-		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart)])
+		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart),action("Archive stealth exercise",exercise_brief)])
 func show_cast_lineup() -> void:
 	close_panel(false)
 	player.active = false
@@ -148,6 +162,7 @@ func close_cast_lineup() -> void:
 	show_main_menu()
 func start_case() -> void:
 	playing = true
+	if location=="archive":change_location("metro")
 	close_panel()
 	notify("Click the game if mouse capture is blocked. Esc releases the mouse. J opens your notebook.")
 func show_about() -> void:
@@ -189,7 +204,9 @@ func capture_binding(binding: String) -> void:
 func reset_bindings() -> void:
 	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.")
 func show_pause() -> void:
-	show_panel("PAUSED", "Your investigation remains on this device.",[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)])
+	var choices=[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)]
+	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
+	show_panel("PAUSED", "Your investigation and exercise records remain on this device.\n"+social_warning,choices)
 func show_notebook() -> void:
 	var text := "CONFIRMED RECORDS / ATTRIBUTED STATEMENTS\n"
 	text += "No evidence recorded." if state.notes.is_empty() else "\n\n".join(state.notes)
@@ -220,6 +237,7 @@ func conclude(choice: String) -> void:
 		show_panel("HYPOTHESIS NEEDS EVIDENCE","Connect the dispatch/intake and analysis/transport records, and obtain a witness statement before resolving the case. A diversion allegation needs an access entry and another clue. Repeating an allegation adds no new evidence.",[action("Review notebook",show_notebook)])
 		return
 	persist_case()
+	if choice=="deduce_voss":social.tick(0,false,true);persist_social()
 	if choice=="deduce_voss":
 		show_panel("ALLEGATION RECORDED","Batista: You put a colleague's name on an allegation without linking him to the package. I need the access log checked against the duty sheet and Doakes's account. Then correct this on record. I cannot accept a final report until you do.",[action("Review notebook",show_notebook)])
 	else: show_panel("SUPPORTED FINDING","The linked records support a clerical error and authorized rerouting. Take your finding to Batista. Any outstanding allegation still requires a correction.",[action("Review notebook",show_notebook)])
@@ -249,6 +267,8 @@ func finish_document() -> void:
 	close_panel()
 func evidence_changed() -> void:
 	stalled=0;search_distance=0;hint_tier=0;failed_interactions=0
+	for id in state.evidence:social.credit_work(id)
+	persist_social()
 	persist_case()
 func witness(id: String) -> void:
 	if state.collect(id): evidence_changed()
@@ -266,6 +286,9 @@ func talk(id: String) -> void:
 		if state.stage==5: text="The sealed sample is located in Cold Storage 2. The custody correction is filed. THE MISSING SAMPLE - COMPLETE."
 	elif id in ["debra","doakes"]:
 		choices.append(action("Ask what you personally observed",witness.bind(id)))
+		if id=="doakes" and (social.question_pending or social.suspicion>=20):
+			choices.append(action("Discuss Doakes's concerns",discuss_doakes))
+			text="Morgan, the crouching and checking corners are drawing attention. Explain what you're working on."
 		if id=="doakes" and state.has("access"): text="That corridor entry has your attention? Ask what I actually saw before treating a badge swipe as theft."
 		if id=="debra" and state.has("transfer"): text="You found the cold-storage route. I saw the cart, but I could not read its label."
 	elif id=="masuka":
@@ -282,6 +305,7 @@ func custody_question(id: String) -> void:
 	show_panel("CUSTODY QUESTION", "An intact seal and matching analysis weigh against substitution. The transport docket gives a route. Link those facts yourself; do not let one person's opinion replace the documents.",[action("Back to conversation",talk.bind(id))])
 func correct_allegation() -> void:
 	if state.advance("correct_accusation"): persist_case()
+	if state.corrected:social.credit_work("correction");persist_social()
 	talk("batista")
 func submit_report() -> void:
 	if state.advance("report"): persist_case()
@@ -290,11 +314,14 @@ func confirm_restart() -> void:
 	show_panel("REOPEN THE CASE?","Start a fresh investigation? This replaces this browser's case progress; controls remain saved.",[action("Keep current case",show_main_menu),action("Start fresh case",restart_case)])
 func restart_case() -> void:
 	state=preload("res://scripts/case_state.gd").new()
+	if is_instance_valid(observer):observer.case_state=state
 	persist_case()
 	stalled=0;search_distance=0;hint_tier=0
 	show_main_menu()
 func interact(id: String) -> void:
 	match id:
+		"exercise_file":exercise_file()
+		"exercise_exit":exercise_exit()
 		"debra", "doakes", "batista", "masuka": talk(id)
 		"matthews": show_panel("THOMAS MATTHEWS","This department works on facts, Morgan. Lundy is overseeing the review. Keep the custody records clear and take your verified finding back to Batista.",[action("End conversation",close_panel)])
 		"quinn": show_panel("JOEY QUINN","A missing sample, huh? Start with the transfer, then see what Masuka actually signed for. Paperwork has a way of making people nervous.",[action("End conversation",close_panel)])
@@ -321,6 +348,7 @@ func persist_case() -> void:
 	save_warning = "" if state.save_to("user://case.json") else "Progress is session-only; storage write failed."
 func show_hint() -> void:
 	if not settings.hints_enabled: notify("Harry hints are disabled in Settings.");return
+	if location=="archive":notify("Use real cover and the observer's facing. If he loses sight, he searches the last seen area.");return
 	if not hint_available(): notify("Harry guidance becomes available after stalled progress.");return
 	show_panel("HARRY MORGAN / MEMORY",state.hint(hint_tier),[action("Thanks, Dad",close_panel)])
 	hint_tier = mini(hint_tier+1,2)
@@ -328,6 +356,7 @@ func notify(message: String) -> void:
 	toast.text = message
 	toast_seconds = 6.0
 func _input(event: InputEvent) -> void:
+	if transitioning:return
 	if is_instance_valid(cast_review):
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 			close_cast_lineup()
@@ -347,7 +376,7 @@ func _input(event: InputEvent) -> void:
 			if playing: show_pause()
 			get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
-	if not playing or is_instance_valid(modal) or is_instance_valid(cast_review): return
+	if transitioning or not playing or is_instance_valid(modal) or is_instance_valid(cast_review): return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event.is_action_pressed("interact"):
 		var hit: Dictionary = player.focus_hit()
@@ -364,6 +393,7 @@ func _process(delta: float) -> void:
 	prompt.text = "[%s] %s" % [settings.key_label("interact"),hit.label] if not hit.is_empty() else ""
 	crosshair.visible = player.active
 	status.text = ("DEXTER'S APARTMENT" if location == "apartment" else "MIAMI METRO") + " / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
+	if location=="archive":status.text="ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
 	browser_elapsed += delta
 	if browser_elapsed >= 0.1:
 		browser_elapsed = 0.0
@@ -382,6 +412,11 @@ func sync_browser(dialog: String) -> void:
 	identified["crouched"]=player.crouched
 	identified["third_person"]=player.third_person
 	identified["lean"]=player.lean
+	identified["social"]=social.record()
+	identified["doakes_visible"]=observer.sensor.can_see if is_instance_valid(observer) else false
+	if location=="archive" and office.initialized:
+		var guard=office.guard
+		identified["guard"]={"position":[guard.position.x,guard.position.y,guard.position.z],"yaw":guard.rotation.y,"mode":guard.mode,"awareness":guard.awareness,"visible":guard.sensor.can_see,"last_known":[guard.sensor.last_known_position.x,guard.sensor.last_known_position.y,guard.sensor.last_known_position.z],"rays":guard.sensor.ray_count,"paths":office.navigation.path_requests,"path_failures":guard.failures_to_path}
 	snapshot=JSON.stringify(identified)
 	JavaScriptBridge.eval("document.getElementById('canvas').setAttribute('data-game-state', " + JSON.stringify(snapshot) + "); document.getElementById('canvas').setAttribute('aria-label', " + JSON.stringify("Homicidal Tendencies: "+dialog) + ");",true)
 
@@ -389,14 +424,115 @@ func hint_available() -> bool:
 	return stalled >= 60 and (search_distance > 8 or failed_interactions >= 2)
 
 func change_location(destination: String) -> void:
-	if destination not in ["metro","apartment"]: return
+	if destination not in ["metro","apartment","archive"]: return
+	if transitioning:return
+	transitioning=true;player.active=false
+	close_panel(false)
+	if is_instance_valid(observer):remove_child(observer);observer.queue_free();observer=null
 	remove_child(office)
 	office.queue_free()
 	location = destination
-	office = load("res://scripts/apartment.gd" if destination == "apartment" else "res://scripts/office.gd").new()
+	var scene_path="res://scripts/archive_exercise.gd" if destination=="archive" else "res://scripts/apartment.gd" if destination=="apartment" else "res://scripts/office.gd"
+	office = load(scene_path).new()
+	office.name="ArchiveExercise" if destination=="archive" else "Office" if destination=="metro" else "Apartment"
 	add_child(office)
-	player.position = Vector3(-5.5,.1,5.4) if destination == "apartment" else Vector3(3.6,.1,9.5)
+	player.position = Vector3(-6,.1,4.8) if destination=="archive" else Vector3(-5.5,.1,5.4) if destination == "apartment" else Vector3(3.6,.1,9.5)
 	player.velocity = Vector3.ZERO
 	player.yaw = 0
 	player.pitch = -.15
+	player.set_crouched(false)
+	if destination=="archive":
+		await office.initialize(player,social)
+		if is_instance_valid(office) and location=="archive":office.guard.caught.connect(exercise_caught)
+	else:setup_observer()
+	transitioning=false
 	close_panel()
+
+func setup_observer() -> void:
+	if location!="metro":return
+	for actor in get_tree().get_nodes_in_group("miami_metro_cast"):
+		if office.is_ancestor_of(actor) and actor.get_meta("cast_id","")=="doakes":
+			observer=preload("res://scripts/doakes_observer.gd").new()
+			observer.target=player;observer.actor=actor;observer.record=social;observer.case_state=state
+			observer.previous_serial=player.suspicious_actions
+			observer.changed.connect(persist_social)
+			add_child(observer)
+			break
+func setup_detection() -> void:
+	detection_panel=PanelContainer.new();detection_panel.position=Vector2(985,22);detection_panel.custom_minimum_size=Vector2(425,100)
+	var style := StyleBoxFlat.new();style.bg_color=Color("172d30");style.content_margin_left=16;style.content_margin_right=16;style.content_margin_top=12;style.content_margin_bottom=12
+	detection_panel.add_theme_stylebox_override("panel",style);detection_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE;canvas.add_child(detection_panel)
+	var column := VBoxContainer.new();detection_panel.add_child(column)
+	detection_text=Label.new();detection_text.add_theme_font_size_override("font_size",20);column.add_child(detection_text)
+	detection_bar=ProgressBar.new();detection_bar.custom_minimum_size=Vector2(385,12);detection_bar.show_percentage=false;column.add_child(detection_bar)
+	detection_detail=Label.new();detection_detail.add_theme_font_size_override("font_size",16);detection_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;column.add_child(detection_detail)
+	detection_panel.visible=false
+func _physics_process(delta: float) -> void:
+	if player==null:return
+	var active: bool=playing and player.active and not is_instance_valid(modal) and not is_instance_valid(cast_review)
+	if is_instance_valid(observer):observer.enabled=active
+	if location=="archive" and office.initialized:
+		office.guard.enabled=active and not social.exercise_caught
+		if active and office.guard.awareness>.05 and not social.exercise_seen:
+			social.exercise_seen=true;social.dirty=true;persist_social()
+	if active and social.question_pending and not question_announced and location=="metro":
+		question_announced=true;notify("Doakes wants an explanation. Speak with him; the case remains available.")
+	if not social.question_pending:question_announced=false
+	social_save_elapsed+=delta
+	if social_save_elapsed>5:
+		social_save_elapsed=0
+		if social.dirty:persist_social()
+	update_detection(active)
+func update_detection(active: bool) -> void:
+	detection_panel.visible=false
+	if not active:return
+	if location=="archive" and office.initialized:
+		var guard=office.guard
+		if guard.awareness<=.05 and guard.mode in ["Patrolling","Observing"]:return
+		detection_panel.visible=true;detection_bar.value=guard.awareness
+		detection_text.text="OBSERVER / %s / %d%%" % [guard.mode.to_upper(),roundi(guard.awareness)]
+		detection_detail.text="In view - reach cover before 100%." if guard.sensor.can_see else "Out of view - observer checks the last seen area."
+		if guard.sensor.can_see and player.position.z>=1 and guard.mode not in ["Alerted","Pursuing"]:detection_detail.text="Public intake - suspicion eases while the observer finishes checking."
+	elif location=="metro" and (social.question_pending or (social.suspicion>1 and is_instance_valid(observer) and observer.sensor.can_see)):
+		detection_panel.visible=true;detection_bar.value=social.suspicion
+		detection_text.text="DOAKES / %s / %d%%" % ["QUESTIONING" if social.question_pending else "SUSPICIOUS",roundi(social.suspicion)]
+		detection_detail.text="Scrutiny %.1f / 5. Explain your work or return to legitimate tasks." % social.scrutiny
+func persist_social() -> void:
+	social_warning="" if social.save_to() else "Suspicion/exercise changes are session-only; storage write failed."
+	if not social_warning.is_empty():notify(social_warning)
+func discuss_doakes() -> void:
+	social.question_pending=true
+	var choices=[action("Brush off Doakes's question",answer_doakes.bind(false))]
+	if not state.evidence.is_empty():choices.push_front(action("Explain the recorded case work",answer_doakes.bind(true)))
+	choices.append(action("Return to conversation",talk.bind("doakes")))
+	show_panel("DOAKES / PROFESSIONAL SCRUTINY","You're drawing attention, Morgan. Give me facts, not a story.\n\nA documented explanation can calm the conversation. It does not erase an outstanding allegation or Batista's report requirements.",choices)
+func answer_doakes(explain_work: bool) -> void:
+	if explain_work and state.evidence.is_empty():return
+	social.answer(explain_work);persist_social()
+	show_panel("DOAKES / RESPONSE","Then keep your work in order. I'll be watching." if explain_work else "That's not an explanation. Next time, come prepared.",[action("End conversation",close_panel)])
+func exercise_brief() -> void:
+	var text="OPTIONAL ARCHIVE OBSERVATION EXERCISE\n\nSecure the sealed decoy record at the north desk, then return it to intake in the south. Quinn is acting as the observer. South of the marked line is the public intake area. Beyond it, stay out of his sight: west cabinets give tall cover; east counters require timing and crouching. Watch his facing, break line of sight and use the existing peek/camera controls.\n\nAt 100% he alerts and follows his last sighting. If he reaches you, the exercise halts and you can retry. This does not change Missing Sample evidence or Batista trust. Patrols restart on entry; your record and any secured file remain saved."
+	if social.exercise_carried:text+="\n\nSaved objective: the decoy record is already secured. Return it to intake."
+	if social.exercise_completed:text+="\n\nPrevious completion recorded / "+("unobserved" if social.exercise_unobserved else "observed")
+	var fresh: bool=social.exercise_caught or (social.exercise_completed and not social.exercise_carried)
+	show_panel("ARCHIVE STEALTH EXERCISE",text,[action("Retry exercise" if social.exercise_caught else "Enter exercise",enter_exercise.bind(fresh)),action("Back",show_main_menu)])
+func enter_exercise(retry: bool=false) -> void:
+	if retry:
+		social.exercise_carried=false;social.exercise_seen=false;social.exercise_caught=false;social.dirty=true;persist_social()
+	playing=true
+	change_location("archive")
+func exercise_caught() -> void:
+	if social.exercise_caught:return
+	social.exercise_caught=true;social.exercise_carried=false;social.exercise_seen=true;social.exercise_catches+=1;social.dirty=true;persist_social()
+	show_panel("EXERCISE HALTED","Quinn: I saw you in the restricted archive and reached you. The decoy record is returned under supervision. This is an observation exercise, not an arrest. Review your cover and try a different approach.\n\nYour Missing Sample investigation is unchanged.",[action("Retry exercise",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])
+func exercise_file() -> void:
+	if social.exercise_carried:
+		show_panel("RECORD SECURED","Return the sealed decoy record to intake at the south desk.",[action("Continue",close_panel)])
+	else:show_panel("SEALED DECOY RECORD","The exercise record is here. Secure it and return to intake; the observer is still on patrol when you close this reader.",[action("Secure the decoy record",secure_exercise_file),action("Leave it",close_panel)])
+func secure_exercise_file() -> void:
+	social.exercise_carried=true;social.dirty=true;persist_social();office.file_visual.visible=false;close_panel()
+func exercise_exit() -> void:
+	if not social.exercise_carried:
+		show_panel("ARCHIVE INTAKE","The decoy record remains at the north archive desk. You can continue the exercise or leave at any time.",[action("Continue exercise",close_panel),action("Return to Miami Metro",change_location.bind("metro"))]);return
+	social.exercise_carried=false;social.exercise_completed=true;social.exercise_unobserved=social.exercise_unobserved or not social.exercise_seen;social.dirty=true;persist_social()
+	show_panel("EXERCISE COMPLETE","Intake logged the sealed decoy record.\n\n"+("Unobserved approach: no visual suspicion was recorded." if not social.exercise_seen else "Completed after observation. Try the other cover route for an unobserved result.")+"\n\nYour investigation and controls are unchanged.",[action("Try another approach",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])

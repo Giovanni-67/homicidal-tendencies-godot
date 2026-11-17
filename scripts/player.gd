@@ -67,13 +67,15 @@ func set_crouched(value: bool) -> void:
 	body_shape.position.y = body_shape.shape.height/2
 func eye_height() -> float:
 	return 1.02 if crouched else 1.62
+func view_origin() -> Vector3:
+	return pivot.global_position
 func safe_camera_offset(origin: Vector3, motion: Vector3) -> Vector3:
 	if motion.length_squared()<.000001: return Vector3.ZERO
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = camera_shape
 	query.transform = Transform3D(Basis.IDENTITY,origin)
 	query.motion = motion
-	query.collision_mask = 1
+	query.collision_mask = collision_mask
 	query.margin = .025
 	var safe := get_world_3d().direct_space_state.cast_motion(query)
 	return motion * maxf(0,safe[0]-.01)

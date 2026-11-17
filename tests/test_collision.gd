@@ -54,6 +54,12 @@ func verify():
 	await physics_frame
 	player.position=Vector3(30,.05,0);player.set_crouched(true);player.set_crouched(false)
 	check(player.crouched and player.crouch_blocked,"Standing is rejected under a low solid overhang")
+	var person := StaticBody3D.new();person.collision_layer=8;root.add_child(person)
+	person.position=Vector3(36,1,0)
+	var person_shape := CollisionShape3D.new();var person_box := BoxShape3D.new();person_box.size=Vector3(.6,2,.6);person_shape.shape=person_box;person.add_child(person_shape)
+	player.position=Vector3(34.5,.1,0);player.set_crouched(false);player.yaw=PI/2;player.pitch=0;player.third_person=true
+	for i in range(3):await physics_frame
+	check(player.camera.global_position.x<35.6,"Camera boom must stop at a moving NPC collision layer")
 	check(space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-5.3,1.4,-.4),Vector3(1.3,1.4,-.4),1)).is_empty(),"Main case corridor stays open")
 	print("COLLISION AND CAMERA REGRESSION: ","PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)

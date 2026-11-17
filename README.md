@@ -36,3 +36,7 @@ The two original game repositories remain separate. Godot mission code translate
 Unofficial fan project, with original investigation text. No affiliation or finished actor likeness is claimed.
 
 The expanded case uses validated version 2 saves. Existing completed cases remain completed; choose **Start a fresh investigation** to play the expanded case. Controls remain saved separately.
+
+The optional **Archive stealth exercise** adds a patrolling observer, real cover, a contextual detection meter, last-sighting searches and a recoverable caught outcome. Retrieve and return the decoy record; it does not gate the investigation. In Metro, Doakes notices repeated unusual behavior and can question Dexter; legitimate case work and dialogue influence his professional scrutiny. Exercise/social records use a separate local save. See [collision and stealth verification](docs/STEALTH-AND-COLLISIONS.md) for scope, tests and limitations.
+
+`tools/stealth-browser-playtest.cjs` supports `--serve-local` with `--collision-only`, `--stealth`, `--social` or `--storage-failure`. `tools/performance-probe.cjs` runs serial desktop Chrome samples against the currently hosted baseline and local candidate. Both reuse the existing Playwright setup and close their test-owned sessions.

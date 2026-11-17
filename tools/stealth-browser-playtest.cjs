@@ -5,8 +5,10 @@ const fs=require('node:fs/promises'),path=require('node:path'),assert=require('n
  const out=path.resolve(process.env.TEST_OUTPUT||'.stealth-playtest');await fs.mkdir(out,{recursive:true});
  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
  const context=await browser.newContext({viewport:{width:1440,height:900}}),p=await context.newPage();
+ if(process.argv.includes('--storage-failure'))await context.addInitScript(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key.startsWith('homicidal-tendencies-godot.'))throw new DOMException('Simulated quota failure','QuotaExceededError');return original.call(this,key,value)}});
  const errors=[],logs=[],samples=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
- const state=async()=>{const v=JSON.parse(await p.locator('canvas').getAttribute('data-game-state'));samples.push(v.fps);return v};
+ let lastSeen=false;const sightings=[];
+ const state=async()=>{const v=JSON.parse(await p.locator('canvas').getAttribute('data-game-state'));samples.push(v.fps);if(v.location==='archive'&&v.social?.exercise_seen&&!lastSeen){const sighting={position:v.position,guard:v.guard};sightings.push(sighting);console.log('VISUAL RECORD',JSON.stringify(sighting))}lastSeen=!!v.social?.exercise_seen;return v};
  const wait=ms=>p.waitForTimeout(ms);
  const ready=()=>p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
  const shot=async name=>{await wait(200);await p.screenshot({path:path.join(out,name+'.png')})};
@@ -14,7 +16,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),assert=require('n
  const walk=async(key,ms)=>{await p.keyboard.down(key);await wait(ms);await p.keyboard.up(key);await wait(120)};
  let mx=0,my=0;
  async function turn(yaw,pitch=0){for(let n=0;n<5;n++){const v=await state();if(Math.abs(v.yaw-yaw)<.025&&Math.abs(v.pitch-pitch)<.025)return;mx+=(v.yaw-yaw)/.002;my+=(v.pitch-pitch)/.002;await p.mouse.move(mx,my);await wait(200)}assert(Math.abs((await state()).yaw-yaw)<.05,'Camera rotation failed')}
- async function go(axis,target){console.log('GO',axis,target);for(let n=0;n<120;n++){const v=await state(),d=target-v.position[axis];if(Math.abs(d)<.1)return;const a=v.yaw,dirs={w:[-Math.sin(a),-Math.cos(a)],s:[Math.sin(a),Math.cos(a)],d:[Math.cos(a),-Math.sin(a)],a:[-Math.cos(a),Math.sin(a)]};const key=Object.keys(dirs).sort((l,r)=>dirs[r][axis===0?0:1]*Math.sign(d)-dirs[l][axis===0?0:1]*Math.sign(d))[0];await walk(key,Math.min(250,Math.max(25,Math.abs(d)*220)));await wait(150)}throw Error('Blocked route '+axis+' '+target+' '+JSON.stringify(await state()))}
+ async function go(axis,target){console.log('GO',axis,target);for(let n=0;n<120;n++){const v=await state(),d=target-v.position[axis];if(Math.abs(d)<.1)return;const a=v.yaw,dirs={w:[-Math.sin(a),-Math.cos(a)],s:[Math.sin(a),Math.cos(a)],d:[Math.cos(a),-Math.sin(a)],a:[-Math.cos(a),Math.sin(a)]};const key=Object.keys(dirs).sort((l,r)=>dirs[r][axis===0?0:1]*Math.sign(d)-dirs[l][axis===0?0:1]*Math.sign(d))[0];await walk(key,Math.min(250,Math.max(25,Math.abs(d)*220)))}throw Error('Blocked route '+axis+' '+target+' '+JSON.stringify(await state()))}
  async function collision(){
   await choose(0);await turn(0,-.1);await go(0,-5.3);await go(2,0);await go(0,1.3);await go(2,3);
   await walk('d',1600);assert((await state()).position[0]<1.8,'Walked through divider');
@@ -28,12 +30,66 @@ const fs=require('node:fs/promises'),path=require('node:path'),assert=require('n
   await go(0,11.5);await go(2,5);await turn(Math.PI,-.12);await p.keyboard.press('e');await wait(250);await go(2,8);await shot('doorway-pass');
   await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);return {collision:true,final:await state()};
  }
+ async function until(predicate,timeout=60000){const start=Date.now();while(Date.now()-start<timeout){const v=await state();if(predicate(v))return v;await wait(150)}throw Error('State wait expired '+JSON.stringify(await state()))}
+ async function archive(){
+  await choose('Archive stealth exercise');await choose('Enter exercise');await until(v=>v.location==='archive'&&v.guard);
+  const first=(await state()).guard.position;await wait(3500);let v=await state();assert(Math.hypot(v.guard.position[0]-first[0],v.guard.position[2]-first[2])>.2,'Observer failed to patrol');await shot('patrol');
+  if(!process.argv.includes('--clean-only')){
+  await turn(0,0);await p.keyboard.press('c');await until(v=>v.crouched);await go(0,5.7);await go(2,.95);
+  await until(v=>v.guard.position[0]>3.5&&v.guard.position[2]<-1&&Math.cos(v.guard.yaw)<-.8,90000);
+  assert(!(await state()).guard.visible,'Low cover should hide the crouched body');await shot('crouch-cover');
+  await p.keyboard.press('c');await until(v=>!v.crouched&&v.guard.visible);await shot('standing-exposed');
+  await p.keyboard.press('c');await until(v=>v.crouched&&!v.guard.visible);await go(2,1.6);await p.keyboard.press('c');await until(v=>!v.crouched);
+  await turn(0,0);await go(0,0);await go(2,0);
+  await until(v=>v.guard.awareness>25&&v.guard.mode==='Investigating',90000);const noticed=(await state()).guard.awareness;await shot('detection');
+  await go(2,1.6);await go(0,-6);await until(v=>!v.guard.visible);await shot('cover');
+  await until(v=>v.guard.awareness<noticed,20000);
+  await until(v=>v.guard.mode==='Searching',30000);await shot('search');
+  await until(v=>['Patrolling','Observing','Returning'].includes(v.guard.mode),30000);
+  await go(0,0);await go(2,0);await until(v=>v.dialog==='EXERCISE HALTED',120000);assert((await state()).social.exercise_catches===1);assert.equal((await state()).stage,0);await shot('caught');
+  await choose('Retry exercise');await until(v=>v.location==='archive'&&v.guard&&v.dialog==='');assert(!(await state()).social.exercise_caught);
+  }
+  await turn(0,0);await go(0,-7.8);await go(2,-7);
+  // Cross the north aisle only while the observer faces east/south on its far side.
+  await until(v=>v.guard.position[0]<-2.5&&v.guard.position[2]<-2.7&&Math.sin(v.guard.yaw)<-.6,90000);
+  await go(0,-.7);await turn(Math.PI,-.48);await p.keyboard.press('e');await until(v=>v.dialog==='SEALED DECOY RECORD');await choose('Secure the decoy record');assert((await state()).social.exercise_carried);await shot('objective');
+	 await turn(0,0);await go(0,-7.8);await go(2,4.8);await go(0,-6);await shot('return-with-record');
+  // Reload while carrying the objective; resume via the normal menu and exercise brief.
+  await p.reload();await ready();assert((await state()).social.exercise_carried);assert.equal((await state()).stage,0);
+  await choose('Archive stealth exercise');await choose('Enter exercise');await until(v=>v.location==='archive'&&v.guard&&v.dialog==='');
+  await turn(Math.PI,-.4);await p.keyboard.press('e');await until(v=>v.dialog==='EXERCISE COMPLETE');assert((await state()).social.exercise_completed);assert((await state()).social.exercise_unobserved,'No unobserved completion recorded');await shot('complete');
+  await choose('Return to Miami Metro');await until(v=>v.location==='metro'&&v.dialog==='');await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);
+  await p.reload();await ready();assert((await state()).social.exercise_completed);assert((await state()).social.exercise_catches===(process.argv.includes('--clean-only')?0:1));
+  return {stealth:true,final:await state()};
+ }
+ async function social(){
+  await choose(0);await turn(0,0);await go(0,-5.3);await go(2,0);await go(0,6.8);
+  await until(v=>v.doakes_visible,20000);
+  // Repeated visible crouch/stand actions; no internal suspicion setters.
+  for(let i=0;i<8;i++){await p.keyboard.press('c');await wait(450)}
+  await until(v=>v.social.question_pending);let v=await state();const suspicious=v.social.suspicion;assert(v.social.scrutiny>0);await shot('doakes-scrutiny');
+  await p.reload();await ready();assert((await state()).social.question_pending);assert((await state()).social.scrutiny>0);await choose(0);
+  // Collect the actual file as legitimate work, then explain it in conversation.
+  await p.keyboard.press('e');await until(v=>v.dialog.includes('PAGE 1'));await choose('Next page');await choose('Record document and close');
+  assert((await state()).social.suspicion<suspicious,'Case work failed to reduce suspicion');
+  await turn(0,0);await go(0,-5.3);await go(2,0);await go(0,9);await turn(0,-.1);await p.keyboard.press('e');await until(v=>v.dialog==='JAMES DOAKES');
+  await choose("Discuss Doakes's concerns");await choose('Explain the recorded case work');assert(!(await state()).social.question_pending);await shot('doakes-response');await choose('End conversation');
+  const stored=await p.evaluate(()=>JSON.parse(localStorage.getItem('homicidal-tendencies-godot.social.v1')));assert.equal(stored.questions_answered,1);assert.equal(stored.question_pending,false);
+  await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);assert(!(await state()).body.includes('storage write failed'));
+  await p.reload();await ready();assert.equal((await state()).social.questions_answered,1);assert.equal((await state()).social.question_pending,false);return {social:true,final:await state()};
+ }
+ async function storageFailure(){
+  await choose(0);await p.keyboard.press('e');await until(v=>v.dialog.includes('PAGE 1'));await choose('Next page');await choose('Record document and close');
+  await p.keyboard.press('j');await until(v=>v.dialog==='CASE NOTEBOOK');assert((await state()).body.includes('storage write failed'));assert((await state()).evidence.includes('file'));
+  await choose('Close notebook');await p.keyboard.press('Escape');await until(v=>v.dialog==='PAUSED');assert((await state()).body.includes('Suspicion/exercise changes are session-only'));await shot('storage-warning');await p.waitForFunction(()=>!document.pointerLockElement);
+  return {simulatedQuotaFailure:true,final:await state()};
+ }
  let local;
  try{
   if(process.argv.includes('--serve-local'))local=await require('./test-server.cjs').start();
   await p.goto(local?.url||process.argv.find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');await ready();
-  const result=await collision();
-  assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({...result,errors,logs,fpsSamples:samples,physicalInput:true},null,2));console.log('COLLISION INPUT PASS');
+  const result=process.argv.includes('--storage-failure')?await storageFailure():process.argv.includes('--stealth')?await archive():process.argv.includes('--social')?await social():await collision();
+  assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({...result,errors,logs,sightings,fpsSamples:samples,physicalInput:true},null,2));console.log('PLAYER INPUT PASS');
  }catch(e){console.error(e);console.error(await state().catch(()=>null));await shot('failure');throw e}
  finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await context.close();await browser.close();await local?.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
