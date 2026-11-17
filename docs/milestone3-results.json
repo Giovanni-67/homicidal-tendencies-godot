@@ -321,5 +321,94 @@
     "archive_bytes": 48434522,
     "archive_sha256": "179d5668f2c5c09fb86897cb05b8186ccbc9985ab93f1eb18631ef145329e141",
     "pck_sha256": "a0f379a5a35600d66e0ad1ebf48e9271f8bea9b697feb5302d1dc7b7da7fb78f"
+  },
+  "hosted_v081": {
+    "stage": 5,
+    "trust": 2,
+    "location": "metro",
+    "evidence": [
+      "lab",
+      "transfer",
+      "file",
+      "sample",
+      "doakes"
+    ],
+    "field": {
+      "catches": 0,
+      "compared": true,
+      "completed": true,
+      "escorted": false,
+      "evidence": [
+        "field_lead",
+        "screening",
+        "cooler_tag",
+        "survey_log"
+      ],
+      "finding": true,
+      "location": "metro",
+      "premature": false,
+      "seen": false,
+      "version": 1
+    },
+    "errors": [],
+    "logs": []
+  },
+  "hosted_restart_v081": {
+    "stage": 0,
+    "trust": 2,
+    "location": "metro",
+    "evidence": [],
+    "field": {
+      "catches": 0,
+      "compared": false,
+      "completed": false,
+      "escorted": false,
+      "evidence": [],
+      "finding": false,
+      "location": "metro",
+      "premature": false,
+      "seen": false,
+      "version": 1
+    },
+    "errors": [],
+    "logs": []
+  },
+  "active_release": {
+    "tag": "v0.8.1-mile-nine",
+    "archive_bytes": 48434522,
+    "archive_sha256": "179d5668f2c5c09fb86897cb05b8186ccbc9985ab93f1eb18631ef145329e141",
+    "pck_sha256": "a0f379a5a35600d66e0ad1ebf48e9271f8bea9b697feb5302d1dc7b7da7fb78f",
+    "source_commit": "c9e336d8681917ad263d2db0f8f98fc877d01ff9",
+    "deployment_run": 44044170313
+  },
+  "completed_storage": {
+    "project_bytes": 338092742,
+    "cache_bytes": 54478496,
+    "export_bytes": 78483744,
+    "archive_bytes": 48434522,
+    "disk_free_bytes": 832155131904
+  },
+  "cleanup_exception": {
+    "action": "Delete task-created temporary browser profiles and source ZIP",
+    "performed": false,
+    "reason": "Automatic approval review blocked the command by policy without a more specific reason. Files retained.",
+    "retained": [
+      {
+        "name": "m3-player-browser",
+        "bytes": 24619546
+      },
+      {
+        "name": "m3-fresh-caught-browser",
+        "bytes": 24641790
+      },
+      {
+        "name": "m3-live-browser",
+        "bytes": 75717747
+      },
+      {
+        "name": "kenney-nature.zip",
+        "bytes": 10537521
+      }
+    ]
   }
 }
