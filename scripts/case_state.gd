@@ -61,7 +61,7 @@ func save_to(path: String) -> bool:
  var browser_case=OS.has_feature("web") and path=="user://case.json"
  var checkpoint_ok=false
  if browser_case:
-  checkpoint_ok=JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(WEB_CASE_KEY)+","+JSON.stringify(serialized)+");return true;}catch(e){return false;}})()") == true
+  checkpoint_ok=JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(WEB_CASE_KEY)+","+JSON.stringify(serialized)+");return 'saved';}catch(e){return 'failed';}})()") == "saved"
  var f=FileAccess.open(path,FileAccess.WRITE)
  if f==null: return checkpoint_ok
  f.store_string(serialized)

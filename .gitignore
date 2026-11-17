@@ -3,6 +3,7 @@ exports/
 *.tmp
 *.log
 .playtest/
+.stealth-playtest/
 __pycache__/
 
 # Reproducible offline cast intermediates; retain pinned inputs and runtime art.

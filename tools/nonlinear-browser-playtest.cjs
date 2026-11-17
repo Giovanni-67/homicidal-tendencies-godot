@@ -31,6 +31,7 @@ let local;try{
  if(wrong){await p.keyboard.press('j');await pick('File allegation: Voss deliberately diverted the sample');assert.equal((await state()).trust,0);await pick('Review notebook');await pick('Close notebook');}
  await p.keyboard.press('j');await pick('Compare dispatch and intake');await pick('Compare analysis and transport');
  assert.match((await state()).body,/CONFIRMED RECORDS/);assert.match((await state()).body,/INTERPRETATIONS/);await shot('notebook');
+ assert(!(await state()).body.includes('storage write failed'),'Successful checkpoint must not show a false save warning');
  await pick('Hypothesis: clerical error and authorized rerouting');await pick('Review notebook');await pick('Close notebook');
  if(wrong){await npc('batista');assert(!(await state()).choices.includes('Submit the supported finding'));await pick('End conversation');await p.keyboard.press('j');await pick('Compare access, duty and witness');await pick('Close notebook');await npc('batista');await pick('Correct the unsupported allegation');assert.equal((await state()).trust,1);await pick('End conversation');}
  // Read the actual durable checkpoint, without injecting game or mission state.
