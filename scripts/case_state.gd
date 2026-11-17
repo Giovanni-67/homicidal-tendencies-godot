@@ -1,4 +1,5 @@
 extends RefCounted
+const WEB_CASE_KEY := "homicidal-tendencies-godot.case.v2"
 var stage: int = 0
 var suspicion: int = 0
 var notes: Array[String] = []
@@ -54,15 +55,27 @@ func advance(event: String) -> bool:
   return true
  return false
 func save_to(path: String) -> bool:
+ var serialized=JSON.stringify({"version":2,"stage":stage,"evidence":evidence,"comparisons":comparisons,"accused":accused,"corrected":corrected,"trust":trust,"suspicion":suspicion})
+ # Godot's browser filesystem sync is asynchronous. Keep this tiny checkpoint
+ # synchronous so a refresh immediately after a decision cannot roll it back.
+ var browser_case=OS.has_feature("web") and path=="user://case.json"
+ var checkpoint_ok=false
+ if browser_case:
+  checkpoint_ok=JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(WEB_CASE_KEY)+","+JSON.stringify(serialized)+");return true;}catch(e){return false;}})()") == true
  var f=FileAccess.open(path,FileAccess.WRITE)
- if f==null: return false
- f.store_string(JSON.stringify({"version":2,"stage":stage,"evidence":evidence,"comparisons":comparisons,"accused":accused,"corrected":corrected,"trust":trust,"suspicion":suspicion}))
+ if f==null: return checkpoint_ok
+ f.store_string(serialized)
  var ok=f.get_error()==OK
  f.close()
- return ok
+ return checkpoint_ok if browser_case else ok
 func load_from(path: String) -> bool:
- if not FileAccess.file_exists(path): return false
- var d=JSON.parse_string(FileAccess.get_file_as_string(path))
+ var serialized
+ if OS.has_feature("web") and path=="user://case.json":
+  serialized=JavaScriptBridge.eval("(()=>{try{return localStorage.getItem("+JSON.stringify(WEB_CASE_KEY)+");}catch(e){return null;}})()")
+ if serialized==null:
+  if not FileAccess.file_exists(path): return false
+  serialized=FileAccess.get_file_as_string(path)
+ var d=JSON.parse_string(serialized)
  if not d is Dictionary: return false
  for key in ["stage","suspicion"]:
   var n=d.get(key)
