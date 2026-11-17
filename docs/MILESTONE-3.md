@@ -1,6 +1,6 @@
 # Milestone 3 â€” Mile Nine
 
-Verified locally on November 16, 2026 (America/Los_Angeles). Hosted verification is recorded separately below once deployed. This is a compact playable marsh follow-up, not an open-world expansion or a finished graphical remake.
+Verified locally on November 16–17, 2026 (America/Los_Angeles). Hosted verification is recorded below. This is a compact playable marsh follow-up, not an open-world expansion or a finished graphical remake.
 
 ## What changed
 
@@ -65,9 +65,9 @@ Candidate snapshot: approximately **336 MB** working project, **54.5 MB** cache,
 
 [Machine-readable measurements and outcomes](milestone3-results.json) retain exact byte counts, profiling details and release hashes. Screenshots are excluded from Godot import/export:
 
-![Mile Nine boardwalk, local candidate](media/mile-nine-boardwalk.png)
+![Mile Nine boardwalk, hosted release](media/mile-nine-boardwalk.png)
 
-![Physical cooler evidence, local candidate](media/mile-nine-evidence.png)
+![Physical cooler evidence, hosted release](media/mile-nine-evidence.png)
 
 ## Remaining limits
 
@@ -75,4 +75,8 @@ The wetland uses a small, mostly level bed and simplified stylized vegetation. I
 
 ## Hosted release
 
-Pending deployment and a separate fresh browser route on the public site. Local success alone is not treated as hosted verification.
+Release v0.8.0-mile-nine deployed successfully through workflow run 44040247653. The plain public index.pck URL matched SHA-256 `5191a13a937e63a884b47099c88b81b61b83a1fdff9a537c53164831b99ca770`. A separate fresh browser route on the public site completed the original case, unlocked travel, reloaded in the field, examined the evidence, made the comparison/finding, escaped unobserved, returned to Batista, filed the follow-up and reloaded. Original stage 5 and trust 2 were preserved; field completed without observation or capture. Browser page and error-level console logs were empty. The images above are from that hosted route.
+
+A wording-only follow-up keeps the field report limited to what the cooler evidence proves, even if a player visits before finishing the original custody investigation. It does not change progression or saves.
+
+The v0.8.1 follow-up also repairs starting a fresh case from an outdoor location. The player returns to the Metro desk, field progress is cleared and an immediate reload retains the fresh state. This was verified through the actual pause/menu/restart controls and by opening the first case document; no test stage setter or teleport was used.
