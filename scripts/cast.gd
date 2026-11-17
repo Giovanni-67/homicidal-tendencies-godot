@@ -2,6 +2,16 @@ extends Node3D
 var animation: AnimationPlayer
 var moving := false
 var root_model: Node3D
+var idle_elapsed := 0.0
+func _process(delta: float) -> void:
+	if animation==null:return
+	if moving:
+		animation.advance(delta)
+		return
+	idle_elapsed+=delta
+	if idle_elapsed>=.1:
+		animation.advance(idle_elapsed)
+		idle_elapsed=0
 static func profile(id: String) -> Dictionary:
 	var roster: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/cast.json"))
 	for item in roster:
@@ -28,8 +38,12 @@ func setup(path: String, height: float = 1.78) -> void:
 		root_model.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * factor
 	var players := root_model.find_children("*", "AnimationPlayer", true, false)
 	if not players.is_empty(): animation = players[0]
+	if animation!=null:
+		animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		idle_elapsed=-float(get_instance_id()%7)*(.1/7)
 	set_motion(false)
 func set_motion(walking: bool) -> void:
+	moving=walking
 	if animation == null: return
 	var wanted := "walk" if walking else "idle"
 	for name in animation.get_animation_list():
