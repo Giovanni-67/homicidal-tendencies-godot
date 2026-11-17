@@ -2,7 +2,7 @@
 
 **[Play the browser foundation](https://giovanni-67.github.io/homicidal-tendencies-godot/)**
 
-A Godot browser remake about Dexter Morgan's work at Miami Metro. Start with a case file, speak with coworkers, compare transfer records, make a deduction, and report the finding.
+A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore records and witness accounts in different orders, compare contradictions, weigh competing hypotheses and submit a supported finding. An unsupported allegation damages trust but can be corrected.
 
 **Status:** playable investigation foundation. The nine-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The current reference-driven environment pass includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment; the scene has not reached the user's character or environment quality reference. NPC schedules, stealth encounters, swamp travel and apartment story missions are pending. Harry remains optional text hints.
 
@@ -29,8 +29,10 @@ python -m http.server 8910 --bind 127.0.0.1 --directory exports/web
 
 Open http://127.0.0.1:8910/. Click Begin case to capture the mouse; Escape releases it and opens pause. WASD move, E inspect, C crouch view, Z/X peek, V camera, J notebook, H optional hints. Files stay on the current device/browser; clearing site data can erase them. A failed storage write is reported as session-only progress.
 
-Build-Web.ps1 imports resources, runs rule/save/remapping, cast placement/material/animation and skinned-geometry tests, and verifies selected source hashes. Browser automation is in tools/browser-playtest.cjs; it uses an existing Playwright installation or PLAYWRIGHT_MODULE_PATH, avoiding another dependency tree. Use --serve-local for a test-owned loopback preview that closes with the test. Set TEST_OUTPUT outside the source tree if desired.
+Build-Web.ps1 imports resources, runs rule/save/remapping, cast placement/material/animation and skinned-geometry tests, and verifies selected source hashes. Current case browser automation is in tools/nonlinear-browser-playtest.cjs (the earlier linear-case harness is historical); it uses an existing Playwright installation or PLAYWRIGHT_MODULE_PATH, avoiding another dependency tree. Use --serve-local for a test-owned loopback preview that closes with the test. Set TEST_OUTPUT outside the source tree if desired.
 
 The two original game repositories remain separate. Godot mission code translates existing design concepts; it does not import Unreal binaries. See [asset credits](assets/CREDITS.md), [design](docs/DESIGN.md), and [verification](docs/VERIFICATION.md).
 
 Unofficial fan project, with original investigation text. No affiliation or finished actor likeness is claimed.
+
+The expanded case uses validated version 2 saves. Existing completed cases remain completed; choose **Start a fresh investigation** to play the expanded case. Controls remain saved separately.

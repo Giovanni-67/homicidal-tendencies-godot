@@ -1,52 +1,80 @@
 {
   "title": "The Missing Sample",
-  "stages": [
-    {
-      "event": "file",
-      "note": "Batista requested the chain-of-custody report for sample B-17."
+  "documents": {
+    "file": {
+      "title": "CHAIN OF CUSTODY",
+      "date": "2026-11-16 / 08:10",
+      "department": "Homicide / Batista",
+      "fact": "Request: sealed B-17 is absent from Evidence shelf C.",
+      "pages": [
+        "Sample B-17, seal Q442, was requested from Evidence shelf C this morning. No broken package or forced entry has been reported. Locate the sealed sample and establish who handled it before attributing blame.",
+        "Dispatch carbon: 15 November, 21:10. B-17 / seal Q442. Destination: Evidence C. Authorized by Batista. The lab intake and transport copies were filed separately."
+      ]
     },
-    {
-      "event": "batista",
-      "note": "Batista: Masuka has the receipt. Compare it with the original dispatch record."
+    "sample": {
+      "title": "INTAKE RECEIPT",
+      "date": "2026-11-15 / 21:10",
+      "department": "Laboratory intake / Masuka",
+      "fact": "Receipt lists B-71, seal Q442, cold storage; dispatch lists B-17.",
+      "pages": [
+        "Intake entry: B-71 / seal Q442 / 21:10. Received sealed. Destination entered as Cold Storage 2. Authorization: Batista. This is an intake record, not a chemical identification.",
+        "Intake terminal printout shows the identifier was typed manually. No scan was available. A later correction must cite both the original dispatch and an independent analysis."
+      ]
     },
-    {
-      "event": "sample",
-      "note": "Dispatch: sample B-17 to Evidence, 21:10. Lab receipt: sample B-71 to cold storage, 21:10. The digits were transposed."
+    "lab": {
+      "title": "ANALYSIS BENCH REPORT",
+      "date": "2026-11-16 / 07:45",
+      "department": "Trace laboratory",
+      "fact": "Q442 contents match the B-17 reference; seal intact and no substitution detected.",
+      "pages": [
+        "Retained aliquot from package Q442 matches the B-17 reference profile. Seal check: intact. No evidence of dilution or replacement was found. This identifies the contents; it does not establish the route or intent."
+      ]
     },
-    {
-      "event": "deduce_transfer",
-      "note": "A transfer error explains the missing sample. The records do not establish deliberate theft."
+    "transfer": {
+      "title": "COLD STORAGE TRANSFER",
+      "date": "2026-11-15 / 21:18",
+      "department": "Evidence transport",
+      "fact": "Q442 was logged into Cold Storage 2 at 21:18 under B-71.",
+      "pages": [
+        "Transport docket: package Q442, labelled B-71, delivered to Cold Storage 2 at 21:18. Seal intact. Shelf verification signed by the receiving clerk. No release from the building appears on this docket.",
+        "Routing bulletin issued 20:50: refrigeration fault at Evidence C. Temperature-sensitive packages were temporarily rerouted to Cold Storage 2. Homicide staff were not copied on the bulletin until morning."
+      ]
     },
-    {
-      "event": "report",
-      "note": "Batista corrected the transfer request. The sample can be recovered. Investigation complete."
+    "access": {
+      "title": "AFTER-HOURS ACCESS LOG",
+      "date": "2026-11-15 / 21:14",
+      "department": "Building security",
+      "fact": "Voss credential opened the loading corridor at 21:14; this log does not identify a package.",
+      "pages": [
+        "21:14: Voss credential / loading corridor. Door opened for 46 seconds. No package number is recorded. The time is close to the missing sample transfer. A credential event alone does not establish what was carried."
+      ]
+    },
+    "duty": {
+      "title": "MAINTENANCE DUTY SHEET",
+      "date": "2026-11-15 / 20:55",
+      "department": "Facilities",
+      "fact": "Voss was assigned to escort refrigeration maintenance through the loading corridor.",
+      "pages": [
+        "Refrigeration repair, Evidence C. Voss assigned escort duty 21:00\u201321:30. Contractor cart held coolant hoses and tools. Security was instructed to permit corridor access. Check with the observing detective before treating this as an alibi."
+      ]
     }
-  ],
-  "hints": [
-    [
-      "Start with the request on your desk.",
-      "Someone asked for a chain-of-custody review.",
-      "Read the file in the blood-spatter laboratory."
-    ],
-    [
-      "Who asked for this report?",
-      "The request names Angel Batista.",
-      "Look for Batista in the bullpen, beyond the lab doorway."
-    ],
-    [
-      "People make mistakes. Documents remember them.",
-      "Compare the dispatch entry and the receipt.",
-      "Ask Masuka, then examine the sample record in the lab."
-    ],
-    [
-      "Separate what you know from what you suspect.",
-      "The time agrees. The sample number does not.",
-      "B-17 became B-71. Consider a transfer error."
-    ],
-    [
-      "A conclusion is only useful if someone hears it.",
-      "Batista needs the corrected finding.",
-      "Return to Batista and report the transfer error."
-    ]
+  },
+  "statements": {
+    "debra": {
+      "fact": "Debra saw a sealed package go toward cold storage, not the exit.",
+      "text": "I saw a sealed package on the cold-storage cart. I never saw it leave the building. I could not read the sample number."
+    },
+    "doakes": {
+      "fact": "Doakes saw Voss escort the repair crew; he did not see Voss handle Q442.",
+      "text": "Voss opened the corridor for the refrigeration crew. I watched the tool cart. I did not see him touch a sample. Do not turn a door entry into proof of theft."
+    }
+  },
+  "milestones": [
+    "unopened",
+    "first evidence",
+    "multiple discoveries",
+    "corroborated links",
+    "supported finding",
+    "reported"
   ]
 }
