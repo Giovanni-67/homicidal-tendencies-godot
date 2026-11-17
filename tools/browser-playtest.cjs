@@ -1,3 +1,4 @@
+// Historical v0.5 linear-case harness. Current case: nonlinear-browser-playtest.cjs.
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
 const fs=require('node:fs/promises');const path=require('node:path');const assert=require('node:assert/strict');
 (async()=>{const out=path.resolve(process.env.TEST_OUTPUT || '.playtest');await fs.mkdir(out,{recursive:true});const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});const c=await b.newContext({viewport:{width:1440,height:900}});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});

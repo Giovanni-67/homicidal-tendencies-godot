@@ -113,6 +113,11 @@ func _ready() -> void:
 	box(Vector3(4.07,1.25,10.74),Vector3(.1,.045,.1),cream)
 	interact("go_home","Leave for Dexter's apartment",Vector3(3.6,1.3,10.8),Vector3(1.6,2.5,.12))
 
+	# Existing work surfaces carry the new records; no new prop pack is needed.
+	for record in [["lab",Vector3(-11.8,1.02,-.5)],["transfer",Vector3(-.6,.82,3.0)],["access",Vector3(3.9,.82,3.0)],["duty",Vector3(8.4,.82,3.0)]]:
+		box(record[1],Vector3(.35,.012,.27),paper)
+		interact(record[0],"Read "+record[0]+" record",record[1]+Vector3(0,.08,0),Vector3(.42,.18,.34))
+
 func toggle_interview() -> void:
 	var door := get_node("InterviewDoor")
 	door.rotation.y = 0.0 if door.rotation.y < -0.1 else -PI/2

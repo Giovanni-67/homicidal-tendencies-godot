@@ -17,9 +17,12 @@ var stalled := 0.0
 var search_distance := 0.0
 var failed_interactions := 0
 var hint_tier := 0
+var document_id := "file"
 var page := 0
 var browser_elapsed := 0.0
 var active_dialog := ""
+var visible_choices: Array=[]
+var visible_body := ""
 var toast_seconds := 0.0
 var save_warning := ""
 func _ready() -> void:
@@ -56,6 +59,8 @@ func label_at(pos: Vector2, size: Vector2, font_size: int) -> Label:
 func action(label: String, fn: Callable) -> Dictionary:
 	return {"label":label,"call":fn}
 func show_panel(title: String, body: String, choices: Array, document: bool = false) -> void:
+	visible_choices=choices.map(func(c): return c.label)
+	visible_body=body
 	player.active = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if is_instance_valid(modal):
@@ -115,13 +120,15 @@ func close_panel(resume_game: bool = true) -> void:
 		modal.queue_free()
 	modal = null
 	pending_binding = ""
+	visible_choices=[]
+	visible_body=""
 	sync_browser("")
 	if playing and resume_game:
 		player.active = true
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func show_main_menu() -> void:
 	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nFoundation preview: environment reconstruction and cast likeness remain in development.",[
-		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup)])
+		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart)])
 func show_cast_lineup() -> void:
 	close_panel(false)
 	player.active = false
@@ -184,32 +191,111 @@ func reset_bindings() -> void:
 func show_pause() -> void:
 	show_panel("PAUSED", "Your investigation remains on this device.",[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)])
 func show_notebook() -> void:
-	var text := "No case notes yet. Look around your laboratory."
-	if not state.notes.is_empty(): text = "\n\n".join(state.notes)
-	if not save_warning.is_empty(): text += "\n\n"+save_warning
-	var choices := [action("Close notebook",close_panel)]
-	if state.stage == 3:
-		choices.push_front(action("Deduce: a transfer transcription error",conclude.bind("deduce_transfer")))
-		choices.insert(1,action("Accuse Voss of stealing the sample",conclude.bind("deduce_voss")))
-	show_panel("CASE NOTEBOOK",text,choices,true)
-func conclude(choice: String) -> void:
-	if progress(choice): show_notebook()
-	else:
+	var text := "CONFIRMED RECORDS / ATTRIBUTED STATEMENTS\n"
+	text += "No evidence recorded." if state.notes.is_empty() else "\n\n".join(state.notes)
+	text += "\n\nCONTRADICTIONS / INTERPRETATIONS\n"
+	if "identifiers" in state.comparisons: text += "Same seal and time, different sample numbers and destinations. A typing error is possible; intentional relabelling is another hypothesis.\n"
+	if "custody" in state.comparisons: text += "Analysis identifies the contents; transport records a sealed arrival. Neither alone proves intent.\n"
+	if "access" in state.comparisons: text += "The access event also fits an assigned repair escort. No witness links Voss to Q442.\n"
+	if state.comparisons.is_empty(): text += "No comparisons recorded. Review records before proposing a conclusion.\n"
+	text += "\nAn allegation is sent to Batista; an unsupported claim can damage trust.\n"
+	text += "\nBatista trust: "+("intact" if state.trust==2 else "repairing" if state.trust==1 else "damaged - correction required")
+	if state.accused: text += "\nYour diversion allegation: "+("corrected on record" if state.corrected else "unsubstantiated; review access evidence and correct it with Batista")
+	if state.stage==5: text += "\nCASE CLOSED / "+("Correction filed before resolution." if state.corrected else "Evidence reviewed before escalation.")
+	var choices: Array=[]
+	for pair in [["identifiers","Compare dispatch and intake"],["custody","Compare analysis and transport"],["access","Compare access, duty and witness"]]:
+		choices.append(action(pair[1],record_comparison.bind(pair[0])))
+	if state.stage<4:
+		choices.append(action("Hypothesis: clerical error and authorized rerouting",conclude.bind("deduce_transfer")))
+		choices.append(action("File allegation: Voss deliberately diverted the sample",conclude.bind("deduce_voss")))
+	choices.append(action("Close notebook",close_panel))
+	show_panel("CASE NOTEBOOK",text+"\n\n"+save_warning,choices,true)
+func record_comparison(id: String) -> void:
+	if state.compare(id):
 		persist_case()
-		show_panel("THE EVIDENCE DOESN'T SUPPORT THAT", "Harry: A name on a record isn't proof. Compare the sample numbers before you accuse anyone.\n\nPolice suspicion increased.",[action("Review notes",show_notebook)])
+		show_notebook()
+	else: show_panel("COMPARISON", "This comparison is already recorded, or the required records/statements have not been collected. Find the original evidence; the notebook cannot supply missing facts.",[action("Review notebook",show_notebook)],true)
+func conclude(choice: String) -> void:
+	if not state.advance(choice):
+		show_panel("HYPOTHESIS NEEDS EVIDENCE","Connect the dispatch/intake and analysis/transport records, and obtain a witness statement before resolving the case. A diversion allegation needs an access entry and another clue. Repeating an allegation adds no new evidence.",[action("Review notebook",show_notebook)])
+		return
+	persist_case()
+	if choice=="deduce_voss":
+		show_panel("ALLEGATION RECORDED","Batista: You put a colleague's name on an allegation without linking him to the package. I need the access log checked against the duty sheet and Doakes's account. Then correct this on record. I cannot accept a final report until you do.",[action("Review notebook",show_notebook)])
+	else: show_panel("SUPPORTED FINDING","The linked records support a clerical error and authorized rerouting. Take your finding to Batista. Any outstanding allegation still requires a correction.",[action("Review notebook",show_notebook)])
+func open_document(id: String) -> void:
+	document_id=id
+	page=0
+	show_document()
 func show_document() -> void:
-	var pages := ["MIAMI METRO POLICE DEPARTMENT\nCHAIN OF CUSTODY / CASE 26-117\n\nTo: Dexter Morgan, Blood Spatter Analysis\nFrom: Detective Angel Batista\n\nSample B-17 is missing from the evidence shelf. Compare the dispatch record with the laboratory receipt before I escalate this. Masuka processed the delivery.\n\nA. Batista", "DISPATCH RECORD / COPY\n\n21:10 - Sample B-17\nDestination: Evidence, shelf C\nTransfer authorized: A. Batista\n\nReceipt attached by laboratory staff. Verify the sample identifier and destination against the original."]
-	show_panel("CASE 26-117 / PAGE %d OF 2" % (page+1),pages[page],[action("Previous page",document_page.bind(-1)),action("Next page",document_page.bind(1)),action("Record request and close",finish_document)],true)
+	var doc: Dictionary=state.definition.documents[document_id]
+	var choices: Array=[]
+	if page>0: choices.append(action("Previous page",document_page.bind(-1)))
+	if page<doc.pages.size()-1: choices.append(action("Next page",document_page.bind(1)))
+	choices.append(action("Record document and close",finish_document))
+	show_panel(doc.title+" / PAGE %d OF %d" % [page+1,doc.pages.size()],doc.date+"\n"+doc.department+"\n\n"+doc.pages[page],choices,true)
 func document_page(direction: int) -> void:
-	page = clampi(page+direction,0,1)
+	var doc: Dictionary=state.definition.documents[document_id]
+	page=clampi(page+direction,0,doc.pages.size()-1)
 	show_document()
 func finish_document() -> void:
-	progress("file")
+	# Recording requires examining every page, rather than acquiring unseen facts.
+	var doc: Dictionary=state.definition.documents[document_id]
+	if page<doc.pages.size()-1:
+		page+=1
+		show_document()
+		return
+	if state.collect(document_id): evidence_changed()
 	close_panel()
+func evidence_changed() -> void:
+	stalled=0;search_distance=0;hint_tier=0;failed_interactions=0
+	persist_case()
+func witness(id: String) -> void:
+	if state.collect(id): evidence_changed()
+	show_panel("STATEMENT RECORDED",state.definition.statements[id].text,[action("End conversation",close_panel)])
+func talk(id: String) -> void:
+	var names={"batista":"ANGEL BATISTA","debra":"DEBRA MORGAN","masuka":"VINCE MASUKA","doakes":"JAMES DOAKES"}
+	var text="Ask about the evening transfer. Records and witnesses can be checked in any order."
+	var choices: Array=[]
+	if id=="batista":
+		text="B-17 is absent from its expected shelf. Establish where the sealed package went before we escalate."
+		if state.accused and not state.corrected:
+			text="I need your allegation reviewed before I accept a final report. Check the access record, duty sheet and Doakes's observation."
+			if state.can_correct(): choices.append(action("Correct the unsupported allegation",correct_allegation))
+		if state.stage==4 and (not state.accused or state.corrected): choices.append(action("Submit the supported finding",submit_report))
+		if state.stage==5: text="The sealed sample is located in Cold Storage 2. The custody correction is filed. THE MISSING SAMPLE - COMPLETE."
+	elif id in ["debra","doakes"]:
+		choices.append(action("Ask what you personally observed",witness.bind(id)))
+		if id=="doakes" and state.has("access"): text="That corridor entry has your attention? Ask what I actually saw before treating a badge swipe as theft."
+		if id=="debra" and state.has("transfer"): text="You found the cold-storage route. I saw the cart, but I could not read its label."
+	elif id=="masuka":
+		text="I typed the intake entry. The original dispatch is on Dexter's desk, my receipt is here, and independent analysis is on the west lab bench. Check my work."
+		if state.has("sample") and state.has("file"): text="The seal numbers agree even though the sample identifiers do not. I was working from a handwritten copy; that is not proof of what happened to the contents."
+		if state.has("lab"): text+=" The analysis was performed independently. Its report speaks to the contents, not my intention."
+	if state.has("access"): choices.append(action("Question the corridor access",access_question.bind(id)))
+	if state.has("lab") and state.has("transfer"): choices.append(action("Question the intact seal and route",custody_question.bind(id)))
+	choices.append(action("End conversation",close_panel))
+	show_panel(names[id],text,choices)
+func access_question(id: String) -> void:
+	show_panel("CORRIDOR ACCESS", "Doakes observed the escort; the facilities duty sheet can independently explain why the corridor was opened. A credential event is not a package movement." if id!="doakes" else state.definition.statements.doakes.text,[action("Back to conversation",talk.bind(id))])
+func custody_question(id: String) -> void:
+	show_panel("CUSTODY QUESTION", "An intact seal and matching analysis weigh against substitution. The transport docket gives a route. Link those facts yourself; do not let one person's opinion replace the documents.",[action("Back to conversation",talk.bind(id))])
+func correct_allegation() -> void:
+	if state.advance("correct_accusation"): persist_case()
+	talk("batista")
+func submit_report() -> void:
+	if state.advance("report"): persist_case()
+	talk("batista")
+func confirm_restart() -> void:
+	show_panel("REOPEN THE CASE?","Start a fresh investigation? This replaces this browser's case progress; controls remain saved.",[action("Keep current case",show_main_menu),action("Start fresh case",restart_case)])
+func restart_case() -> void:
+	state=preload("res://scripts/case_state.gd").new()
+	persist_case()
+	stalled=0;search_distance=0;hint_tier=0
+	show_main_menu()
 func interact(id: String) -> void:
 	match id:
-		"debra": show_panel("DEBRA MORGAN","Batista needs the transfer checked, Dex. Read what the records actually say before you give him an answer.",[action("End conversation",close_panel)])
-		"doakes": show_panel("JAMES DOAKES","No guesses, Morgan. If you have a discrepancy, bring the paperwork.",[action("End conversation",close_panel)])
+		"debra", "doakes", "batista", "masuka": talk(id)
 		"matthews": show_panel("THOMAS MATTHEWS","This department works on facts, Morgan. Lundy is overseeing the review. Keep the custody records clear and take your verified finding back to Batista.",[action("End conversation",close_panel)])
 		"quinn": show_panel("JOEY QUINN","A missing sample, huh? Start with the transfer, then see what Masuka actually signed for. Paperwork has a way of making people nervous.",[action("End conversation",close_panel)])
 		"lundy": show_panel("FRANK LUNDY","I'm overseeing this review. Separate what you can prove from what you suspect, Morgan. A discrepancy is a starting point, not a verdict.",[action("End conversation",close_panel)])
@@ -219,21 +305,7 @@ func interact(id: String) -> void:
 		"return_metro": change_location("metro")
 		"home_notes": show_notebook()
 		"home_phone": show_panel("TELEPHONE", "No new messages. The missing-sample investigation is recorded in your notebook.",[action("Put down receiver",close_panel)])
-		"file": page=0;show_document()
-		"batista":
-			var text := "Morning, Dex. Did you get the request I left on your desk?"
-			if state.stage == 1:
-				text = "The dispatch says B-17 went to Evidence. It isn't there. Masuka handled intake. Ask him for the receipt before you decide what happened."
-				progress("batista")
-			elif state.stage == 4:
-				progress("report")
-				text = "B-71 instead of B-17? I'll correct the transfer and get cold storage to locate it. Thanks for checking before we called this theft.\n\nTHE MISSING SAMPLE - COMPLETE\n\nFoundation investigation complete. Swamp travel and final cast art are not included."
-			elif state.stage >= 5: text = "The correction is filed. You followed the evidence."
-			show_panel("ANGEL BATISTA",text,[action("End conversation",close_panel)])
-		"masuka": show_panel("VINCE MASUKA", "The receipt is on my desk. B-71, cold storage, 21:10. Compare it yourself. Don't just take my word for it.",[action("End conversation",close_panel)])
-		"sample":
-			progress("sample")
-			show_panel("LABORATORY RECEIPT", "DISPATCH: B-17 to Evidence, shelf C, 21:10\nRECEIPT: B-71 to Cold storage, 21:10\n\nThe times and authorizing detective agree. The sample number's digits are reversed.\n\nWhat conclusion do the records support?",[action("Close",close_panel)],true)
+		"file", "sample", "lab", "transfer", "access", "duty": open_document(id)
 func progress(event: String) -> bool:
 	if not state.advance(event):
 		failed_interactions += 1
@@ -303,7 +375,7 @@ func sync_browser(dialog: String) -> void:
 	if not OS.has_feature("web"): return
 	# Read-only browser metadata makes canvas state identifiable to assistive
 	# tooling and integration tests without exposing state-changing commands.
-	var snapshot := JSON.stringify({"stage":state.stage,"dialog":dialog,"interact":settings.key_label("interact"),"position":[player.position.x,player.position.y,player.position.z],"yaw":player.yaw,"pitch":player.pitch,"location":location,"fps":Performance.get_monitor(Performance.TIME_FPS)})
+	var snapshot := JSON.stringify({"stage":state.stage,"choices":visible_choices,"body":visible_body,"dialog":dialog,"interact":settings.key_label("interact"),"position":[player.position.x,player.position.y,player.position.z],"yaw":player.yaw,"pitch":player.pitch,"location":location,"evidence":state.evidence,"comparisons":state.comparisons,"trust":state.trust,"accused":state.accused,"corrected":state.corrected,"fps":Performance.get_monitor(Performance.TIME_FPS)})
 	JavaScriptBridge.eval("document.getElementById('canvas').setAttribute('data-game-state', " + JSON.stringify(snapshot) + "); document.getElementById('canvas').setAttribute('aria-label', " + JSON.stringify("Homicidal Tendencies: "+dialog) + ");",true)
 
 func hint_available() -> bool:
