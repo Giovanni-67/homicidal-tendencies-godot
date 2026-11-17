@@ -270,5 +270,56 @@
     "archive_bytes": 48434791,
     "archive_sha256": "3af25861a491f139ea4d217f4056b0437eae522c3f3ed18c44a29bbb49cc5701",
     "pck_sha256": "5191a13a937e63a884b47099c88b81b61b83a1fdff9a537c53164831b99ca770"
+  },
+  "hosted_v080": {
+    "url": "https://giovanni-67.github.io/homicidal-tendencies-godot/",
+    "deployment_run": 44040247653,
+    "pck_sha256": "5191a13a937e63a884b47099c88b81b61b83a1fdff9a537c53164831b99ca770",
+    "stage": 5,
+    "trust": 2,
+    "field": {
+      "catches": 0,
+      "compared": true,
+      "completed": true,
+      "escorted": false,
+      "evidence": [
+        "field_lead",
+        "screening",
+        "cooler_tag",
+        "survey_log"
+      ],
+      "finding": true,
+      "location": "metro",
+      "premature": false,
+      "seen": false,
+      "version": 1
+    },
+    "errors": [],
+    "logs": []
+  },
+  "restart_from_field": {
+    "stage_after_reload": 0,
+    "location_after_reload": "metro",
+    "evidence_after_reload": [],
+    "field_after_reload": {
+      "catches": 0,
+      "compared": false,
+      "completed": false,
+      "escorted": false,
+      "evidence": [],
+      "finding": false,
+      "location": "metro",
+      "premature": false,
+      "seen": false,
+      "version": 1
+    },
+    "errors": [],
+    "logs": []
+  },
+  "release_v081_candidate": {
+    "tag": "v0.8.1-mile-nine",
+    "archive_bytes": 48434522,
+    "archive_sha256": "179d5668f2c5c09fb86897cb05b8186ccbc9985ab93f1eb18631ef145329e141",
+    "pck_sha256": "a0f379a5a35600d66e0ad1ebf48e9271f8bea9b697feb5302d1dc7b7da7fb78f"
   }
 }

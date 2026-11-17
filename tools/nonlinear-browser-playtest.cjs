@@ -13,7 +13,7 @@ async function go(axis,target){
   const directions={w:[-Math.sin(yaw),-Math.cos(yaw)],s:[Math.sin(yaw),Math.cos(yaw)],d:[Math.cos(yaw),-Math.sin(yaw)],a:[-Math.cos(yaw),Math.sin(yaw)]};
   const component=axis===0?0:1;
   const key=Object.keys(directions).sort((left,right)=>(directions[right][component]-directions[left][component])*Math.sign(distance))[0];
-  await walk(key,Math.min(100,Math.max(20,Math.abs(distance)*220)));
+  await walk(key,Math.min(500,Math.max(20,Math.abs(distance)*(current.crouched?500:220))));
   await p.waitForTimeout(150);
  }
  throw Error('Navigation failed '+axis+' -> '+target+' '+JSON.stringify(await state()));
@@ -120,6 +120,15 @@ let local;try{
   assert.match((await state()).body,/Ambient volume: 0%/);await pick('Back');await pick('Resume');await p.waitForTimeout(1000);
   await p.keyboard.press('Escape');await pick('Settings');await pick(volume);assert.match((await state()).body,/Ambient volume: 25%/);await pick('Back');await pick('Resume');await p.waitForTimeout(1000);
   await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});await pick('Settings and controls');assert.match((await state()).body,/Ambient volume: 25%/);await shot('audio-settings-reloaded');await pick('Back');
+ }
+ if(process.argv.includes('--restart-in-field')){
+  await turn(0,-.1);await go(0,-5.3);await go(2,0);await go(0,3.05);await go(2,9.5);await go(0,5.2);await turn(Math.PI,0);await p.keyboard.press('e');await pick('Travel to Mile Nine');
+  await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard);
+  await p.keyboard.press('Escape');await pick('Main menu');await pick('Start a fresh investigation');await pick('Start fresh case');
+  await p.waitForFunction(()=>{const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.dialog==='HOMICIDAL TENDENCIES'&&s.location==='metro'});
+  assert.equal((await state()).stage,0);assert.deepEqual((await state()).evidence,[]);assert.deepEqual((await state()).wetland.evidence,[]);assert(!(await state()).wetland.completed);
+  await choose(0);await p.keyboard.press('e');await p.waitForTimeout(300);assert.match((await state()).dialog,/CHAIN OF CUSTODY/);await shot('fresh-case-at-desk');
+  await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert.equal((await state()).stage,0);assert.equal((await state()).location,'metro');assert.deepEqual((await state()).wetland.evidence,[]);
  }
  const travelCycles=[];
  if(process.argv.includes('--travel-cycles')){

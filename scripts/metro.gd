@@ -345,6 +345,9 @@ func confirm_restart() -> void:
 func restart_case() -> void:
 	state=preload("res://scripts/case_state.gd").new()
 	wetland=preload("res://scripts/wetland_state.gd").new();persist_wetland()
+	if location!="metro":await change_location("metro")
+	player.position=Vector3(-8.5,.1,5.5);player.velocity=Vector3.ZERO;player.yaw=0;player.pitch=-.32
+	player.set_crouched(false)
 	if is_instance_valid(observer):observer.case_state=state
 	persist_case()
 	stalled=0;search_distance=0;hint_tier=0
@@ -635,4 +638,4 @@ func request_wetland_escort() -> void:
 func submit_wetland() -> void:
 	if not wetland.finding or location!="metro":return
 	wetland.completed=true;persist_wetland()
-	show_panel("MILE NINE / FOLLOW-UP FILED","Batista: The R3 tag and survey log identify an earlier environmental sample. Q442's chain of custody remains inside Metro. We'll retain the field screening for confirmation. You checked the apparent contradiction rather than inventing a route.\n\nMILE NINE FOLLOW-UP COMPLETE.\nThe original Missing Sample case and any trust correction remain unchanged.",[action("End conversation",close_panel)])
+	show_panel("MILE NINE / FOLLOW-UP FILED","Batista: The R3 tag and survey log identify an earlier environmental sample. This cooler does not establish a route for Q442; keep this comparison with the original custody review. We'll retain the field screening for confirmation. You checked the apparent contradiction rather than inventing a route.\n\nMILE NINE FOLLOW-UP COMPLETE.\nThe original Missing Sample case and any trust correction remain unchanged.",[action("End conversation",close_panel)])
