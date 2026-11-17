@@ -4,7 +4,7 @@
 
 A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore records and witness accounts in different orders, compare contradictions, weigh competing hypotheses and submit a supported finding. An unsupported allegation damages trust but can be corrected.
 
-**Status:** playable investigation foundation. The nine-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The current reference-driven environment pass includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment; the scene has not reached the user's character or environment quality reference. NPC schedules, stealth encounters, swamp travel and apartment story missions are pending. Harry remains optional text hints.
+**Status:** playable investigation foundation with the Mile Nine marsh follow-up. The nine-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. NPC schedules and apartment story missions remain pending. Harry remains optional text hints. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
 
 ## Available now
 
@@ -14,6 +14,8 @@ A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore record
 - Lundy fills the planned investigative authority role; Matthews remains department command. Maria LaGuerta is excluded.
 - Batista and Masuka dialogue, evidence comparison, notebook deductions, wrong-accusation consequences and a report-back ending.
 - Separate case/settings persistence, conflict-checked remapping, text-size controls and sensitivity.
+- An evidence-gated trip to Mile Nine: examine a cooler tag, survey log and optional field observations, compare records, recover from an unsupported field claim, and report back to Batista. The original case outcome stays intact.
+- A closed-bank patrol encounter with actual shrub cover, an unobserved approach or a recoverable supervised inspection. Compressed ambient sound has a saved volume/mute setting.
 - Optional tiered Harry text hints after stalled investigation with searching or unsuccessful interactions; standing still alone does not trigger them.
 - Reference-led bullpen/lab architecture, an opening interview door, precinct exit travel, apartment shelving/shutters, telephone and notebook interactions.
 - Reviewed lightweight office/lab props with complete source records: monitors with integrated stands, chairs, phones, keyboards, microscopes and stools. CC BY credits are available under About; no Unreal runtime required.

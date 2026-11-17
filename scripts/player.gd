@@ -90,6 +90,9 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor(): velocity.y -= 18.0 * delta
 	else: velocity.y = -0.1
 	move_and_slide()
+	for i in range(get_slide_collision_count()):
+		var collision:=get_slide_collision(i)
+		if collision.get_normal().y<.7:set_meta("last_blocker",str(collision.get_collider().get_path())+" "+str(collision.get_normal()))
 	cast.set_motion(wish.length() > 0.05)
 	var target_lean := 0.0
 	if active: target_lean = (float(Input.is_action_pressed("peek_right")) - float(Input.is_action_pressed("peek_left"))) * 0.36

@@ -1,31 +1,54 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
 const fs=require('node:fs/promises');const path=require('node:path');const assert=require('node:assert/strict');
-(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || '.playtest');await fs.mkdir(out,{recursive:true});const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});const c=await b.newContext({viewport:{width:1440,height:900}});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
-const state=()=>p.locator('canvas').getAttribute('data-game-state').then(JSON.parse);const shot=async n=>{await p.waitForTimeout(200);await p.screenshot({path:path.join(out,n+'.png')});};const choose=async n=>{for(let i=0;i<n;i++)await p.keyboard.press('Tab');await p.keyboard.press('Enter');await p.waitForTimeout(150)};const walk=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k);await p.waitForTimeout(100)};
-async function go(axis,target){console.log("GO",axis,target);for(let i=0;i<100;i++){const v=(await state()).position[axis];if(Math.abs(v-target)<0.1)return;const a=(await state()).yaw;const directions={w:[-Math.sin(a),-Math.cos(a)],s:[Math.sin(a),Math.cos(a)],d:[Math.cos(a),-Math.sin(a)],a:[-Math.cos(a),Math.sin(a)]};const k=Object.keys(directions).sort((l,r)=>directions[r][axis===0?0:1]*Math.sign(target-v)-directions[l][axis===0?0:1]*Math.sign(target-v))[0];await walk(k,Math.min(100,Math.max(20,Math.abs(v-target)*220)));await p.waitForTimeout(150);}throw Error('Navigation failed '+axis+' -> '+target+' '+JSON.stringify(await state()));}
+(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || '.playtest');await fs.mkdir(out,{recursive:true});const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:1440,height:900}}):await b.newContext({viewport:{width:1440,height:900}});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
+const state=()=>p.locator('canvas').getAttribute('data-game-state').then(JSON.parse);const shot=async n=>{await p.waitForTimeout(200);await p.screenshot({path:path.join(out,n+'.png')});};const choose=async n=>{for(let i=0;i<n;i++)await p.keyboard.press('Tab');await p.keyboard.press('Enter');await p.waitForTimeout(300)};const walk=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k);await p.waitForTimeout(100)};
+async function go(axis,target){
+ console.log('GO',axis,target);
+ for(let i=0;i<100;i++){
+  const current=await state();
+  if(current.dialog==='QUINN / BANK CLOSURE')return;
+  const distance=target-current.position[axis];
+  if(Math.abs(distance)<.1)return;
+  const yaw=current.yaw;
+  const directions={w:[-Math.sin(yaw),-Math.cos(yaw)],s:[Math.sin(yaw),Math.cos(yaw)],d:[Math.cos(yaw),-Math.sin(yaw)],a:[-Math.cos(yaw),Math.sin(yaw)]};
+  const component=axis===0?0:1;
+  const key=Object.keys(directions).sort((left,right)=>(directions[right][component]-directions[left][component])*Math.sign(distance))[0];
+  await walk(key,Math.min(100,Math.max(20,Math.abs(distance)*220)));
+  await p.waitForTimeout(150);
+ }
+ throw Error('Navigation failed '+axis+' -> '+target+' '+JSON.stringify(await state()));
+}
 let mx=0,my=0;async function turn(yaw,pitch){for(let attempt=0;attempt<3;attempt++){await p.waitForTimeout(150);const v=await state();if(Math.abs(v.yaw-yaw)<0.025&&Math.abs(v.pitch-pitch)<0.025)return;mx+=(v.yaw-yaw)/0.002;my+=(v.pitch-pitch)/0.002;await Promise.race([p.mouse.move(mx,my),new Promise((_,reject)=>setTimeout(()=>reject(Error("Mouse event timed out")),5000))]);await p.waitForTimeout(200);}const got=await state();assert(Math.abs(got.yaw-yaw)<0.05,'Mouse yaw failed '+JSON.stringify(got));}
-async function pick(label){const labels=(await state()).choices;const i=labels.indexOf(label);assert(i>=0,'Missing choice '+label+' '+JSON.stringify(labels));await choose(i);}
+async function pick(label){await p.waitForFunction(label=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).choices.includes(label),label);const labels=(await state()).choices;const i=labels.indexOf(label);assert(i>=0,'Missing choice '+label+' '+JSON.stringify(labels));await choose(i);}
 async function doc(id){
  await turn(0,-.1);
  await go(0,-5.3);await go(2,.0);
  if(id==='file'){await go(2,5.4);await go(0,-8.5);await turn(0,-.32);}
  else if(id==='sample'){await go(2,-2.3);await go(0,-7.35);await go(2,-4);await turn(0,-.4);}
- else if(id==='lab'){await go(0,-10);await go(2,-.5);await turn(Math.PI/2,-.28);}
+ else if(id==='lab'||id==='field_lead'){await go(0,-10);await go(2,id==='lab'?-.5:-2.2);await turn(Math.PI/2,-.28);}
  else{await go(0,3.05);await go(2,5.2);await go(0,{transfer:-.6,access:3.9,duty:8.4}[id]);await turn(0,-.31);}
  await p.keyboard.press('e');await p.waitForTimeout(250);assert.match((await state()).dialog,/PAGE 1/);await shot('doc-'+id);
  while((await state()).choices.includes('Next page'))await pick('Next page');
- await pick('Record document and close');assert((await state()).evidence.includes(id));
+ await pick('Record document and close');assert((id==='field_lead'?(await state()).wetland.evidence:(await state()).evidence).includes(id));
  // Leave desks along the same clear route used to approach.
  await turn(0,-.1);
  if(['transfer','access','duty'].includes(id)){await go(0,3.05);await go(2,0);}else if(id==='sample'){await go(2,-2.3);await go(0,-5.3);}else if(id==='file'){await go(0,-5.3);}else await go(0,-5.3);
 }
-async function npc(id){await turn(0,0);await go(0,-5.3);await go(2,-.4);await go(0,{batista:1.3,debra:6.5,doakes:9,masuka:-6}[id]);if(id==='debra')await turn(Math.PI,0);await p.keyboard.press('e');await p.waitForTimeout(200);assert.match((await state()).dialog,/BATISTA|DEBRA|DOAKES|MASUKA/);}
+async function npc(id){await turn(0,0);if((await state()).position[2]>6){await go(0,3.05);await go(2,0);}await go(0,-5.3);await go(2,-.4);await go(0,{batista:1.3,debra:6.5,doakes:9,masuka:-6}[id]);if(id==='debra')await turn(Math.PI,0);await p.keyboard.press('e');await p.waitForTimeout(200);assert.match((await state()).dialog,/BATISTA|DEBRA|DOAKES|MASUKA/);}
+const profiles=[];
+async function profile(label,throttle=1){
+ // Keep gameplay clocks untouched. Throttled profiles use a separate fresh context.
+ await p.waitForTimeout(3000);
+ const timing=await p.evaluate(()=>new Promise(resolve=>{const a=[];let previous=performance.now(),start=previous;function tick(t){a.push(t-previous);previous=t;if(t-start<5000)requestAnimationFrame(tick);else{a.shift();a.sort((x,y)=>x-y);resolve({medianMs:a[Math.floor(a.length*.5)],p95Ms:a[Math.floor(a.length*.95)],frames:a.length,jsHeap:performance.memory?.usedJSHeapSize||null})}}requestAnimationFrame(tick)}));
+ profiles.push({label,throttle,browser:c.browser().version(),viewport:p.viewportSize(),timing,state:await state()});
+
+}
 let local;try{
  if(process.argv.includes('--serve-local'))local=await require('./test-server.cjs').start();
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
  await choose(0);
- const wrong=process.argv.includes('--wrong');
+ const wrong=process.argv.includes('--wrong');const resume=process.argv.includes('--resume-wetland');if(!resume){
  for(const id of (wrong?['access','duty','transfer','lab','sample','file']:['lab','transfer','file','sample']))await doc(id);
  await npc('doakes');assert((await state()).choices.includes('Question the intact seal and route'));await pick('Ask what you personally observed');await pick('End conversation');
  if(wrong){await p.keyboard.press('j');await pick('File allegation: Voss deliberately diverted the sample');assert.equal((await state()).trust,0);await pick('Review notebook');await pick('Close notebook');}
@@ -48,5 +71,69 @@ let local;try{
   assert.equal((await state()).stage,5);assert.deepEqual((await state()).evidence,completed.evidence);assert.equal((await state()).trust,completed.trust);
   await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);
  }
- assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({wrong,final:await state(),errors,logs,physicalInput:true},null,2));console.log('NONLINEAR CASE PASS',wrong?'recovery':'clean');
-}catch(e){console.error({errors,logs,state:await state().catch(()=>null)});await shot('failure');throw e;}finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await c.close();await b.close();await local?.close();}})().catch(e=>{console.error(e);process.exitCode=1});
+ }
+ if(process.argv.includes('--wetland')){
+  if((await state()).dialog==='HOMICIDAL TENDENCIES')await choose(0);
+  if(!resume){await doc('field_lead');
+  assert((await state()).wetland.evidence.includes('field_lead'));
+  await turn(0,-.1);await go(0,3.05);await go(2,9.5);await go(0,5.2);await turn(Math.PI,0);
+  await p.keyboard.press('e');await p.waitForTimeout(300);await pick('Travel to Mile Nine');}
+  await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).location==='swamp'&&JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard,{},{timeout:30000});
+  await shot('wetland-arrival');await p.keyboard.press('v');await p.waitForTimeout(300);assert((await state()).third_person);await shot('wetland-third-person');await p.keyboard.press('v');await profile('wetland-arrival');
+  await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});await choose(0);
+  await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).location==='swamp'&&JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard,{},{timeout:30000});
+  assert.equal((await state()).stage,5,'Original completed case survives outdoor reload');
+  await turn(0,-.1);await go(2,6.3);await go(0,-4);await go(2,5.6);await turn(0,-.35);
+  await p.keyboard.press('e');await p.waitForTimeout(300);assert.match((await state()).dialog,/SCREENING/);await pick('Record document and close');
+  await turn(0,-.1);await go(0,-2);await go(2,-8.4);await turn(0,-.55);
+  await p.keyboard.press('e');await p.waitForTimeout(300);assert.match((await state()).dialog,/COOLER/);await pick('Next page');await pick('Record document and close');await shot('wetland-cooler');
+  await p.keyboard.press('j');await p.waitForTimeout(300);
+  await pick('Finding: unrelated survey container');assert.match((await state()).dialog,/NEEDS SUPPORT/);await pick('Back to field notebook');
+  if(process.argv.includes('--wetland-caught')){await pick('Claim: Q442 was dumped here');await pick('Review the field notebook');}
+  await pick('Close notebook');
+  await turn(0,-.1);await go(0,0);await go(2,-14.3);await go(0,7);
+  if(process.argv.includes('--wetland-caught')){
+   await go(2,-12.5);await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).wetland.escorted,{},{timeout:60000});
+   await shot('wetland-challenge');await pick('Accept the supervised inspection');
+   await p.waitForFunction(()=>{const g=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard;return Math.hypot(g.position[0]-7,g.position[2]+12.5)>3},{},{timeout:30000});
+   await turn(Math.PI,-.35);
+  }else{
+   // Observe a real patrol moving south away from the log, then use its blind side.
+   await p.waitForFunction(()=>{const g=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard;return g.mode==='Patrolling'&&g.position[0]<5.5&&g.position[2]>-8.4&&g.position[2]<-6.5},{},{timeout:90000});
+   await p.keyboard.press('c');await go(2,-12.5);await turn(Math.PI,-.06);
+  }
+  await p.keyboard.press('e');await p.waitForTimeout(300);assert.match((await state()).dialog,/SURVEY RETRIEVAL/);await pick('Next page');await pick('Record document and close');
+  await shot('wetland-survey-bank');await p.keyboard.press('j');await p.waitForTimeout(300);await pick('Compare cooler tag and survey log');await pick('Finding: unrelated survey container');
+  assert((await state()).wetland.finding);await shot('wetland-deduction');await pick('Close notebook');
+  if(!(await state()).wetland.escorted){await turn(0,-.1);await go(2,-14.3);assert.equal((await state()).wetland.seen,false,'Timed cover approach must remain unobserved');await go(0,0);await p.keyboard.press('c');}
+  else {await turn(0,-.1);await go(0,0);}
+  await go(2,6.3);await go(0,0);await go(2,13.1);await turn(Math.PI,-.2);await p.keyboard.press('e');await p.waitForTimeout(300);await pick('Return to Miami Metro');
+  await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).location==='metro');
+  await npc('batista');await pick('Submit Mile Nine follow-up finding');assert((await state()).wetland.completed);assert.equal((await state()).stage,5);await shot('wetland-complete');await pick('End conversation');
+  await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);
+ }
+ if(process.argv.includes('--finish-wetland')){await npc('batista');await pick('Submit Mile Nine follow-up finding');assert((await state()).wetland.completed);await shot('wetland-complete');await pick('End conversation');await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);}
+ if(process.argv.includes('--settings-test')){
+  await p.keyboard.press('Escape');await pick('Settings');
+  const volume='Ambient volume: cycle mute / 25 / 50 / 75 / 100%';
+  for(let i=0;i<6&&!/Ambient volume: 0%/.test((await state()).body);i++)await pick(volume);
+  assert.match((await state()).body,/Ambient volume: 0%/);await pick('Back');await pick('Resume');await p.waitForTimeout(1000);
+  await p.keyboard.press('Escape');await pick('Settings');await pick(volume);assert.match((await state()).body,/Ambient volume: 25%/);await pick('Back');await pick('Resume');await p.waitForTimeout(1000);
+  await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});await pick('Settings and controls');assert.match((await state()).body,/Ambient volume: 25%/);await shot('audio-settings-reloaded');await pick('Back');
+ }
+ const travelCycles=[];
+ if(process.argv.includes('--travel-cycles')){
+  const memorySession=await c.newCDPSession(p);
+  if((await state()).dialog==='HOMICIDAL TENDENCIES')await choose(0);
+  for(let cycle=0;cycle<3;cycle++){
+   await turn(0,-.1);
+   if((await state()).position[0]<0){await go(0,-5.3);await go(2,0);}
+   await go(0,3.05);await go(2,9.5);await go(0,5.2);await turn(Math.PI,0);await p.keyboard.press('e');await pick('Travel to Mile Nine');
+   await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard);await p.waitForTimeout(2000);
+   const outdoor=await state();await turn(Math.PI,-.2);await go(2,13.1);await p.keyboard.press('e');await pick('Return to Miami Metro');await p.waitForTimeout(2000);
+   const metro=await state();await memorySession.send('HeapProfiler.collectGarbage');const gcHeap=await memorySession.send('Runtime.getHeapUsage');travelCycles.push({cycle,gcHeap,outdoor:{nodes:outdoor.live_nodes,videoBytes:outdoor.performance.video_bytes},metro:{nodes:metro.live_nodes,videoBytes:metro.performance.video_bytes},jsHeap:await p.evaluate(()=>performance.memory?.usedJSHeapSize||null)});
+  }
+  await memorySession.detach();
+ }
+ assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({wrong,final:await state(),errors,logs,profiles,travelCycles,physicalInput:true},null,2));console.log('NONLINEAR CASE PASS',wrong?'recovery':'clean');
+}catch(e){console.error({errors,logs,state:await state().catch(()=>null)});await shot('failure');throw e;}finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await c.close();await b?.close();await local?.close();}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -14,6 +14,6 @@ exports.start=async function(){
    res.writeHead(200,{'Content-Type':types[path.extname(name)]||'application/octet-stream','Content-Length':data.length,'Cache-Control':'no-store'});res.end(data);
   }catch{res.writeHead(500);res.end();}
  });
- await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(Number(process.env.TEST_PORT||0),'127.0.0.1',resolve);});
  return {url:'http://127.0.0.1:'+server.address().port+'/',close:async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}};
 };
