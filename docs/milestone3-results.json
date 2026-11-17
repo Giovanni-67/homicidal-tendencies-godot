@@ -1,0 +1,274 @@
+{
+  "date_local": "2026-11-16",
+  "hardware": {
+    "cpu": "AMD Ryzen 7 9800X3D",
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "physical_memory_bytes": 33483587584
+  },
+  "baseline_diagnostics": [
+    {
+      "mode": "baseline",
+      "browser": "157.0.8103.51",
+      "fps": 24,
+      "drawCalls": 3306,
+      "primitives": 299670,
+      "processMs": 105.3,
+      "physicsMs": 0.3,
+      "staticBytes": 0,
+      "errors": []
+    },
+    {
+      "mode": "no-shadows",
+      "browser": "157.0.8103.51",
+      "fps": 34,
+      "drawCalls": 589,
+      "primitives": 80366,
+      "processMs": 112.6,
+      "physicsMs": 0.4,
+      "staticBytes": 0,
+      "errors": []
+    },
+    {
+      "mode": "no-lights",
+      "browser": "157.0.8103.51",
+      "fps": 31,
+      "drawCalls": 589,
+      "primitives": 80366,
+      "processMs": 103.9,
+      "physicsMs": 0.4,
+      "staticBytes": 0,
+      "errors": []
+    },
+    {
+      "mode": "no-animation",
+      "browser": "157.0.8103.51",
+      "fps": 128,
+      "drawCalls": 3305,
+      "primitives": 298620,
+      "processMs": 9.9,
+      "physicsMs": 0.3,
+      "staticBytes": 0,
+      "errors": []
+    },
+    {
+      "mode": "no-cast",
+      "browser": "157.0.8103.51",
+      "fps": 136,
+      "drawCalls": 3121,
+      "primitives": 214697,
+      "processMs": 8.1,
+      "physicsMs": 0.3,
+      "staticBytes": 0,
+      "errors": []
+    },
+    {
+      "mode": "half-resolution",
+      "browser": "157.0.8103.51",
+      "fps": 79,
+      "drawCalls": 3301,
+      "primitives": 210795,
+      "processMs": 18.9,
+      "physicsMs": 0.3,
+      "staticBytes": 0,
+      "errors": []
+    }
+  ],
+  "final_metro_profiles": [
+    {
+      "mode": "baseline",
+      "browser": "157.0.8103.79",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "fps": 182,
+      "drawCalls": 2173,
+      "primitives": 345788,
+      "processMs": 7.2,
+      "physicsMs": 0.2,
+      "staticBytes": 0,
+      "videoBytes": 276172619,
+      "pacing": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 8.400000000001455,
+        "jsHeapBytes": 53970079,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      "errors": []
+    },
+    {
+      "mode": "cpu4",
+      "browser": "157.0.8103.79",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "fps": 81,
+      "drawCalls": 2173,
+      "primitives": 345788,
+      "processMs": 14.1,
+      "physicsMs": 0.7,
+      "staticBytes": 0,
+      "videoBytes": 276172619,
+      "pacing": {
+        "medianMs": 12.5,
+        "p95Ms": 12.600000000002183,
+        "jsHeapBytes": 99374589,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      "errors": []
+    }
+  ],
+  "field_profile": [
+    {
+      "label": "wetland-arrival",
+      "throttle": 1,
+      "browser": "157.0.8103.51",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timing": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 4.299999999995634,
+        "frames": 1200,
+        "jsHeap": 59400324
+      },
+      "fps": 240,
+      "video_bytes": 98505435
+    }
+  ],
+  "clean_saved_route": {
+    "stage": 5,
+    "trust": 2,
+    "field": {
+      "catches": 0,
+      "compared": true,
+      "completed": true,
+      "escorted": false,
+      "evidence": [
+        "field_lead",
+        "screening",
+        "cooler_tag",
+        "survey_log"
+      ],
+      "finding": true,
+      "location": "metro",
+      "premature": false,
+      "seen": false,
+      "version": 1
+    },
+    "errors": [],
+    "logs": []
+  },
+  "fresh_caught_route": {
+    "stage": 5,
+    "trust": 1,
+    "corrected": true,
+    "field": {
+      "catches": 1,
+      "compared": true,
+      "completed": true,
+      "escorted": true,
+      "evidence": [
+        "field_lead",
+        "screening",
+        "cooler_tag",
+        "survey_log"
+      ],
+      "finding": true,
+      "location": "metro",
+      "premature": true,
+      "seen": true,
+      "version": 1
+    },
+    "errors": [],
+    "logs": []
+  },
+  "travel_cycles": [
+    {
+      "cycle": 0,
+      "gcHeap": {
+        "usedSize": 16642872,
+        "totalSize": 17891328,
+        "embedderHeapUsedSize": 1549512,
+        "backingStorageSize": 39000948
+      },
+      "outdoor": {
+        "nodes": 426,
+        "videoBytes": 100820269
+      },
+      "metro": {
+        "nodes": 1614,
+        "videoBytes": 276871669
+      },
+      "jsHeap": 55657232
+    },
+    {
+      "cycle": 1,
+      "gcHeap": {
+        "usedSize": 18054588,
+        "totalSize": 19070976,
+        "embedderHeapUsedSize": 1382520,
+        "backingStorageSize": 39000948
+      },
+      "outdoor": {
+        "nodes": 426,
+        "videoBytes": 100820269
+      },
+      "metro": {
+        "nodes": 1614,
+        "videoBytes": 276871669
+      },
+      "jsHeap": 57068864
+    },
+    {
+      "cycle": 2,
+      "gcHeap": {
+        "usedSize": 19018936,
+        "totalSize": 19857408,
+        "embedderHeapUsedSize": 1498360,
+        "backingStorageSize": 39000948
+      },
+      "outdoor": {
+        "nodes": 426,
+        "videoBytes": 100820269
+      },
+      "metro": {
+        "nodes": 1614,
+        "videoBytes": 276871669
+      },
+      "jsHeap": 58033064
+    }
+  ],
+  "regressions": {
+    "collision-only": {
+      "physical_input": true,
+      "errors": [],
+      "logs": []
+    },
+    "social": {
+      "physical_input": true,
+      "errors": [],
+      "logs": []
+    },
+    "stealth": {
+      "physical_input": true,
+      "errors": [],
+      "logs": []
+    }
+  },
+  "storage": {
+    "start_project_bytes": 331208250,
+    "project_bytes": 335936772,
+    "cache_bytes": 54478359,
+    "export_bytes": 78483616,
+    "archive_bytes": 48434791,
+    "disk_free_bytes": 832913047552
+  },
+  "release": {
+    "archive_bytes": 48434791,
+    "archive_sha256": "3af25861a491f139ea4d217f4056b0437eae522c3f3ed18c44a29bbb49cc5701",
+    "pck_sha256": "5191a13a937e63a884b47099c88b81b61b83a1fdff9a537c53164831b99ca770"
+  }
+}

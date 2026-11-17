@@ -6,6 +6,35 @@ var wood := material(Color("795b3f"))
 var paper := material(Color("e2decb"))
 var screen := material(Color("244d53"), true)
 var actors: Array = []
+func batch_static_boxes() -> void:
+	# Only direct, stationary opaque boxes. Keep their original nodes/colliders
+	# for interactions and physics; moving doors, imported art and glass stay separate.
+	var groups := {}
+	for node in get_children():
+		if not node is MeshInstance3D or not node.visible or not node.mesh is BoxMesh:continue
+		var mat=node.material_override
+		if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED:continue
+		var key := str([mat.albedo_color,mat.roughness,mat.emission_enabled,mat.emission,mat.emission_energy_multiplier,mat.albedo_texture,mat.uv1_scale,node.cast_shadow,node.layers])
+		if not groups.has(key):groups[key]=[]
+		groups[key].append(node)
+	for nodes in groups.values():
+		if nodes.size()<3:continue
+		var batch := MultiMeshInstance3D.new()
+		batch.name="StaticBoxBatch"
+		var instances := MultiMesh.new()
+		instances.transform_format=MultiMesh.TRANSFORM_3D
+		instances.mesh=BoxMesh.new()
+		instances.mesh.size=Vector3.ONE
+		instances.instance_count=nodes.size()
+		batch.multimesh=instances
+		batch.material_override=nodes[0].material_override
+		batch.cast_shadow=nodes[0].cast_shadow;batch.layers=nodes[0].layers
+		add_child(batch)
+		for i in range(nodes.size()):
+			var transform: Transform3D=nodes[i].transform
+			transform.basis=transform.basis*Basis.from_scale(nodes[i].mesh.size)
+			instances.set_instance_transform(i,transform)
+			nodes[i].visible=false
 func wall_finish() -> StandardMaterial3D:
 	var m := material(Color("bdc2b8"))
 	m.albedo_texture = load("res://assets/materials/PaintedPlaster017_1K-JPG_Color.jpg")

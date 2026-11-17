@@ -59,3 +59,7 @@ Rita's shift dress is **Shift dress by MargaretToigo**, declared **CC0-1.0** by 
 Original small fabric patterns, garment cutting/fitting, neckline/ID/tie accessories and profile face/body adjustments were authored for this game. Existing garment vertices, UVs and skin weights are clipped/interpolated together, then deduplicated; source bytes stay preserved. Replaced runtime textures are moved to the source-only intermediate archive and remain in history. Shared 1K-or-smaller PNGs and one rig avoid a separate high-resolution human library for every person.
 
 The exact scope, current cast roles, known art limitations and verification are in [REFERENCE-CAST.md](../docs/REFERENCE-CAST.md). Structural verification and hashing are not an antivirus guarantee; these remain stylized interpretations rather than licensed actor scans.
+
+## Mile Nine wetland
+
+Selected Kenney Nature Kit vegetation, Wolfgang_ crickets, Peludo water foley and Thimras park ambience use CC0-1.0. The [complete source, creator, license and modification record](../docs/EVERGLADES.md) distinguishes the atmospheric recordings from authentic Florida field recordings. Exact URLs, bytes and SHA-256 checks are in [the selected-asset manifest](wetland/manifest.json). No television soundtrack or extracted game assets are used.

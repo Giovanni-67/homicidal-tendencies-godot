@@ -1,0 +1,171 @@
+extends "res://scripts/room_kit.gd"
+var guard: CharacterBody3D
+var initialized := false
+var navigation=preload("res://scripts/navigation_grid.gd").new()
+var ambience: Array[AudioStreamPlayer]=[]
+var footsteps: AudioStreamPlayer
+var step_time := 0.0
+var bird_time := 5.0
+var target: CharacterBody3D
+var audio_started := false
+func _ready() -> void:
+	name="MileNine"
+	var env:=WorldEnvironment.new();var atmosphere:=Environment.new()
+	atmosphere.background_mode=Environment.BG_COLOR;atmosphere.background_color=Color("71847c")
+	atmosphere.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;atmosphere.ambient_light_color=Color("9da990");atmosphere.ambient_light_energy=.35
+	atmosphere.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	atmosphere.fog_enabled=true;atmosphere.fog_light_color=Color("71847c");atmosphere.fog_density=.014
+	env.environment=atmosphere;add_child(env)
+	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-26,-38,0);sun.light_color=Color("ffe2b3");sun.light_energy=.8
+	sun.shadow_enabled=true;sun.directional_shadow_max_distance=34;add_child(sun)
+	# One walkable shallow bed. Bank boundaries are visible dense hedges, not hidden walls.
+	var mud:=ShaderMaterial.new();var shader:=Shader.new()
+	shader.code="""shader_type spatial;
+uniform vec4 tint : source_color = vec4(0.23,0.22,0.14,1.0);
+varying vec3 world;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0)),f.x),f.y);}
+void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
+void fragment(){float n=noise(world.xz*1.7)*0.7+noise(world.xz*28.0)*0.3;ALBEDO=tint.rgb*(0.68+n*0.5);ROUGHNESS=0.5+n*0.35;}
+"""
+	mud.shader=shader
+	box(Vector3(0,-.17,0),Vector3(28,.3,36),mud,true).name="ShallowMudBed"
+	var water:=ShaderMaterial.new();var waves:=Shader.new()
+	waves.code="shader_type spatial; varying vec3 world; void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;} void fragment(){float ripple=sin(world.x*7.0+TIME*1.2+sin(world.z*3.0))*sin(world.z*9.0-TIME); ALBEDO=vec3(0.075,0.14,0.13)+ripple*0.008;NORMAL_MAP=vec3(0.5+ripple*0.055,0.5+sin(world.x*5.0-TIME)*0.055,1.0);ROUGHNESS=0.22;METALLIC=0.15;}"
+	water.shader=waves
+	for x in [-8,8]:box(Vector3(x,-.005,0),Vector3(12,.012,35.8),water)
+	# Narrow raised mud trail and a low boardwalk at the service landing.
+	for section in [[Vector3(-2,.015,3),Vector3(3,.04,15)],[Vector3(-.5,.015,-10),Vector3(6,.04,7)],[Vector3(5,.015,-6),Vector3(6,.04,11)]]:box(section[0],section[1],mud)
+	for i in range(34):box(Vector3(0,.07,14-i*.22),Vector3(2.4,.16,.2),wood)
+	var deck:=StaticBody3D.new();deck.name="ContinuousDeckCollision";deck.collision_layer=17;deck.position=Vector3(0,0,10.37);add_child(deck)
+	var deck_collision:=CollisionShape3D.new();var deck_shape:=BoxShape3D.new();deck_shape.size=Vector3(2.4,.3,7.46);deck_collision.shape=deck_shape;deck.add_child(deck_collision)
+	box(Vector3(0,.01,6.2),Vector3(2.4,.12,1.4),wood,true).rotation.x=-.12
+	for x in [-1.15,1.15]:
+		for z in [7,10,13]:
+			box(Vector3(x,.38,z),Vector3(.12,.75,.12),wood,true)
+		box(Vector3(x,.7,10),Vector3(.08,.08,6),wood,true)
+	# Modelled CC0 palms/shrub/grass meshes are instanced in batches; no alpha cards.
+	var rng:=RandomNumberGenerator.new();rng.seed=9016
+	var trees: Array[Transform3D]=[];var bushes: Array[Transform3D]=[];var grasses: Array[Transform3D]=[]
+	for i in range(32):
+		var x:=rng.randf_range(-12,12);var z:=rng.randf_range(-16,16)
+		if absf(x)<7: x=signf(x)*rng.randf_range(8,12)
+		var height:=rng.randf_range(4.5,6.5)
+		trees.append(Transform3D(Basis(Vector3.UP,rng.randf_range(-PI,PI)).scaled(Vector3.ONE*height),Vector3(x,0,z)))
+		var trunk:=StaticBody3D.new();trunk.collision_layer=17;trunk.position=Vector3(x,height*.41,z);add_child(trunk)
+		var shape:=CollisionShape3D.new();var cylinder:=CylinderShape3D.new();cylinder.radius=height*.033;cylinder.height=height*.82;shape.shape=cylinder;trunk.add_child(shape)
+	for i in range(250):
+		var x:=rng.randf_range(-13.5,13.5);var z:=rng.randf_range(-17.5,17.5)
+		if absf(x)<7.5 and z<14 and z> -14:continue
+		grasses.append(Transform3D(Basis(Vector3.UP,rng.randf_range(-PI,PI)).scaled(Vector3(.8,1.2,.8)),Vector3(x,0,z)))
+	for side in [-1,1]:
+		for i in range(18):
+			var pos:=Vector3(side*13,0,-17+i*2)
+			bushes.append(Transform3D(Basis.IDENTITY.scaled(Vector3(2,2.6,2)),pos));cover(pos,Vector3(1.9,2.2,2))
+	for z in [-17,17]:
+		for x in range(-12,13,2):
+			var pos:=Vector3(x,0,z);bushes.append(Transform3D(Basis.IDENTITY.scaled(Vector3(2,2.6,2)),pos));cover(pos,Vector3(2,2.2,1.9))
+	# Irregular shrub islands frame both approaches to the closed survey bank.
+	for pos in [Vector3(2.5,0,-3),Vector3(5.3,0,-6.5),Vector3(8.5,0,-8.8),Vector3(-6,0,-6),Vector3(-6.8,0,2)]:
+		bushes.append(Transform3D(Basis.IDENTITY.scaled(Vector3(2.3,1.5,2.2)),pos));cover(pos,Vector3(2.0,1.2,1.9))
+	vegetation("tree_palmDetailedTall",trees)
+	vegetation("plant_bushDetailed",bushes)
+	vegetation("grass_large",grasses)
+	# Evidence remains physical, numbered and reachable from navigable ground.
+	var cooler:=box(Vector3(-2,.23,-10),Vector3(.9,.42,.5),material(Color("b7c6bf")),true);cooler.name="R3Cooler"
+	box(Vector3(-2,.446,-10),Vector3(.76,.015,.38),material(Color("30382e")))
+	for x in [-2.43,-1.57]:box(Vector3(x,.465,-10),Vector3(.04,.035,.5),cream)
+	for z in [-10.23,-9.77]:box(Vector3(-2,.465,z),Vector3(.9,.035,.04),cream)
+	for x in [-2.48,-1.52]:box(Vector3(x,.31,-10),Vector3(.05,.09,.25),dark)
+	sign_text("R3",Vector3(-2,.28,-9.742),12)
+	box(Vector3(-2,.56,-10.3),Vector3(.9,.08,.5),cream).rotation.x=-.7
+	box(Vector3(-2,.46,-10.01),Vector3(.42,.015,.25),paper)
+	interact("cooler_tag","Examine R3 cooler and protected tag",Vector3(-2,.65,-10),Vector3(1,.45,.65))
+	box(Vector3(-4,.44,4),Vector3(1,.88,.6),teal,true)
+	box(Vector3(-4,.6,4.315),Vector3(.8,.22,.025),dark)
+	sign_text("SEALED / SCENE 09",Vector3(-4,.61,4.335),11)
+	box(Vector3(-3.65,.34,4.33),Vector3(.035,.17,.045),cream)
+	box(Vector3(-4.4,.4,4.315),Vector3(.025,.55,.025),dark)
+	box(Vector3(-4,.9,4),Vector3(.4,.03,.3),paper)
+	interact("screening","Read sealed screening packet",Vector3(-4,1,4),Vector3(.6,.3,.5))
+	for i in range(6):
+		for x in [-4.25,-3.55]:box(Vector3(x,.055,7-i*.35),Vector3(.14,.01,.24),dark)
+	interact("tracks","Examine tracks and maintenance notice",Vector3(-3.9,.5,6),Vector3(1,1,1))
+	box(Vector3(7,.4,-11),Vector3(1.4,.8,.7),wood,true)
+	box(Vector3(7,.83,-10.8),Vector3(.4,.03,.3),paper)
+	interact("survey_log","Read survey retrieval log",Vector3(7,1,-10.8),Vector3(.6,.35,.45))
+	box(Vector3(0,2.1,15.65),Vector3(3,.75,.06),dark,true)
+	for x in [-1.25,1.25]:box(Vector3(x,1,15.65),Vector3(.08,2,.08),wood,true)
+	sign_text("MILE NINE / MARSH ACCESS\nWEST PATH OPEN / EAST BANK CLOSED",Vector3(0,2.1,15.6),22,PI)
+	box(Vector3(-2,1.3,-10.77),Vector3(1.4,.4,.05),dark,true)
+	box(Vector3(-2,.65,-10.77),Vector3(.06,1.3,.06),wood,true)
+	sign_text("SCENE 09 / R3\nPRESERVE TAG IN PLACE",Vector3(-2,1.3,-10.735),13)
+	for x in [3.5,8.7]:
+		box(Vector3(x,.65,-1.5),Vector3(.08,1.3,.08),wood,true)
+		box(Vector3(x,1.05,-1.5),Vector3(.65,.4,.04),material(Color("c58e3e")),true)
+		sign_text("BANK CLOSED",Vector3(x,1.08,-1.46),12)
+	box(Vector3(0,.5,14.8),Vector3(.8,1,.15),teal,true)
+	box(Vector3(0,1.7,14.76),Vector3(1.8,.38,.05),dark,true)
+	box(Vector3(0,1.25,14.8),Vector3(.065,1.1,.065),wood,true)
+	interact("wetland_return","Return to Miami Metro",Vector3(0,1.1,14.6),Vector3(1,.8,.5))
+	sign_text("RETURN / MIAMI METRO",Vector3(0,1.7,14.69),16,PI)
+	for file in ["crickets.mp3","wind.wav","river.wav","birds.wav"]:
+		var audio:=AudioStreamPlayer.new();audio.stream=load("res://assets/wetland/"+file);audio.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
+		if file!="birds.wav":
+			if audio.stream is AudioStreamMP3:audio.stream.loop=true
+			elif audio.stream is AudioStreamWAV:audio.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD;audio.stream.loop_end=int(audio.stream.get_length()*audio.stream.mix_rate)
+		add_child(audio);ambience.append(audio)
+	footsteps=AudioStreamPlayer.new();footsteps.stream=load("res://assets/wetland/step.wav");footsteps.playback_type=AudioServer.PLAYBACK_TYPE_STREAM;add_child(footsteps)
+	batch_static_boxes()
+func cover(pos: Vector3, size: Vector3) -> void:
+	# Simple conservative interior volume, aligned with the opaque modelled shrub.
+	var body:=StaticBody3D.new();body.collision_layer=17;body.position=pos+Vector3(0,size.y/2,0);add_child(body)
+	var collision:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=size;collision.shape=shape;body.add_child(collision)
+func vegetation(id: String, placements: Array[Transform3D]) -> void:
+	var source: Node3D=load("res://assets/wetland/"+id+".glb").instantiate();add_child(source)
+	var bounds:=AABB();var first:=true
+	for mesh in source.find_children("*","MeshInstance3D",true,false):
+		var relative: Transform3D=source.global_transform.affine_inverse()*mesh.global_transform
+		var a: AABB=relative*mesh.get_aabb();bounds=a if first else bounds.merge(a);first=false
+	for mesh in source.find_children("*","MeshInstance3D",true,false):
+		var batch:=MultiMeshInstance3D.new();var multi:=MultiMesh.new();multi.transform_format=MultiMesh.TRANSFORM_3D;multi.mesh=mesh.mesh;multi.instance_count=placements.size();batch.multimesh=multi
+		var relative: Transform3D=source.global_transform.affine_inverse()*mesh.global_transform
+		var normalize:=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE/bounds.size.y),-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)/bounds.size.y)
+		var source_material: Material=mesh.mesh.surface_get_material(0)
+		if source_material.resource_name=="woodBark":relative.basis=relative.basis*Basis.from_scale(Vector3(.55,1,.55))
+		for i in range(placements.size()):multi.set_instance_transform(i,placements[i]*normalize*relative)
+		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if id=="grass_large" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		batch.material_override=material(Color("65533c") if source_material.resource_name=="woodBark" else Color("3e552f") if id.begins_with("tree") else Color("57633b"))
+		batch.visibility_range_end=55;add_child(batch)
+	source.queue_free()
+func initialize(player: CharacterBody3D, _record: RefCounted) -> void:
+	target=player
+	await get_tree().physics_frame;await get_tree().physics_frame
+	if not is_inside_tree():return
+	navigation.build(get_world_3d().direct_space_state,Rect2(-10.8,-15,21.6,30))
+	guard=preload("res://scripts/guard.gd").new();guard.role_label="QUINN / CLOSED BANK";add_child(guard)
+	guard.position=Vector3(7,.05,-4);guard.target=player;guard.navigation=navigation
+	guard.restricted_bounds=Rect2(2,-14,9,12)
+	var contact:=StaticBody3D.new();contact.collision_layer=2;contact.collision_mask=0;contact.set_meta("interaction","wetland_escort");contact.set_meta("label","Speak to Quinn about bank access");guard.add_child(contact)
+	var contact_shape:=CollisionShape3D.new();var capsule:=CapsuleShape3D.new();capsule.radius=.4;capsule.height=1.8;contact_shape.shape=capsule;contact_shape.position.y=.9;contact.add_child(contact_shape)
+	guard.route=PackedVector3Array([Vector3(7,0,-4),Vector3(10,0,-5),Vector3(10,0,-12),Vector3(4,0,-12),Vector3(4,0,-8)])
+	initialized=true
+func update_audio(delta: float, active: bool, volume: float) -> void:
+	if active and volume>0 and not audio_started:
+		for i in range(3):ambience[i].play()
+		audio_started=true
+	for i in range(ambience.size()):
+		var audio=ambience[i];audio.volume_db=linear_to_db(maxf(.0001,volume)) + [-21,-15,-20,-20][i]
+		var paused: bool=not active or volume<=0
+		if audio.stream_paused!=paused:audio.stream_paused=paused
+	if footsteps.stream_paused!=not active:footsteps.stream_paused=not active
+	if not active:return
+	bird_time-=delta
+	if bird_time<=0:
+		bird_time=27
+		if volume>0:ambience[3].play()
+	if target!=null and Vector2(target.velocity.x,target.velocity.z).length()>.3:
+		step_time+=delta
+		if step_time>(.68 if target.crouched else .46):
+			step_time=0;footsteps.volume_db=linear_to_db(maxf(.0001,volume))-18;footsteps.pitch_scale=1.0 if target.position.z<7 else .85
+			if volume>0:footsteps.play()

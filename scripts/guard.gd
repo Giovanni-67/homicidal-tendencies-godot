@@ -6,6 +6,9 @@ var sensor=preload("res://scripts/perception.gd").new()
 var route := PackedVector3Array()
 var enabled := false
 var restricted_z := INF
+var restricted_bounds := Rect2()
+var role_label := "ARCHIVE OBSERVER"
+var authorized := false
 var mode := "Patrolling"
 var awareness := 0.0
 var peak_awareness := 0.0
@@ -66,6 +69,8 @@ func _physics_process(delta: float) -> void:
 	mode_time+=delta
 	sensor.tick(delta,get_world_3d().direct_space_state,global_position+Vector3(0,1.65,0),-global_basis.z,target)
 	var interested: bool=target.position.z<restricted_z or mode in ["Alerted","Pursuing"]
+	if restricted_bounds.has_area():interested=restricted_bounds.has_point(Vector2(target.position.x,target.position.z)) or mode in ["Alerted","Pursuing"]
+	if authorized:interested=false
 	var visible: bool=sensor.can_see and interested
 	if visible:
 		var distance := global_position.distance_to(target.global_position)
@@ -107,4 +112,4 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	model.set_motion(Vector2(velocity.x,velocity.z).length()>.1)
 	label.visible=mode not in ["Patrolling","Observing"]
-	label.text="ARCHIVE OBSERVER / "+mode.to_upper()
+	label.text=role_label+" / "+mode.to_upper()

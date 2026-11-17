@@ -35,6 +35,8 @@ var social_save_elapsed := 0.0
 var social_warning := ""
 var question_announced := false
 var transitioning := false
+var wetland=preload("res://scripts/wetland_state.gd").new()
+var browser_canvas: JavaScriptObject
 func _ready() -> void:
 	office = preload("res://scripts/office.gd").new()
 	office.name="Office"
@@ -53,10 +55,25 @@ func _ready() -> void:
 	crosshair.text = "+"
 	toast = label_at(Vector2(28,800),Vector2(1050,70),20)
 	state.load_from("user://case.json")
+	wetland.load_from()
 	social.load_from()
 	setup_detection()
 	setup_observer()
+	apply_profiling_flags()
 	show_main_menu()
+func apply_profiling_flags() -> void:
+	# Explicit launch arguments for local diagnostic exports; no mission mutation.
+	var args := OS.get_cmdline_user_args()
+	for light in office.find_children("*","Light3D",true,false):
+		if "--diagnostic-no-shadows" in args:light.shadow_enabled=false
+		if "--diagnostic-no-lights" in args:light.visible=false
+	for animation in office.find_children("*","AnimationPlayer",true,false):
+		if "--diagnostic-no-animation" in args:animation.pause()
+	if "--diagnostic-no-animation" in args:
+		for actor in office.find_children("*","Node3D",true,false):
+			if actor.get_script()==preload("res://scripts/cast.gd"):actor.set_process(false)
+	if "--diagnostic-no-cast" in args:
+		for actor in get_tree().get_nodes_in_group("miami_metro_cast"):actor.visible=false
 func label_at(pos: Vector2, size: Vector2, font_size: int) -> Label:
 	var node := Label.new()
 	node.position = pos
@@ -162,6 +179,7 @@ func close_cast_lineup() -> void:
 	show_main_menu()
 func start_case() -> void:
 	playing = true
+	if wetland.location=="swamp" and wetland.lead_ready(state) and location!="swamp":change_location("swamp")
 	if location=="archive":change_location("metro")
 	close_panel()
 	notify("Click the game if mouse capture is blocked. Esc releases the mouse. J opens your notebook.")
@@ -170,7 +188,10 @@ func show_about() -> void:
 func show_asset_credits() -> void:
 	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans. Complete source links, licenses and hashes are recorded in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
 func show_settings() -> void:
-	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Back",show_pause if playing else show_main_menu)])
+	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nAmbient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
+func cycle_volume() -> void:
+	settings.ambient_volume=0 if settings.ambient_volume>=1 else minf(1,ceilf(settings.ambient_volume*4+.01)/4)
+	save_settings();show_settings()
 func save_settings() -> void:
 	if not settings.save(): settings.load_warning = "Settings applied this session; local storage write failed."
 func cycle_text() -> void:
@@ -208,6 +229,7 @@ func show_pause() -> void:
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
 	show_panel("PAUSED", "Your investigation and exercise records remain on this device.\n"+social_warning,choices)
 func show_notebook() -> void:
+	if location=="swamp":show_wetland_notebook();return
 	var text := "CONFIRMED RECORDS / ATTRIBUTED STATEMENTS\n"
 	text += "No evidence recorded." if state.notes.is_empty() else "\n\n".join(state.notes)
 	text += "\n\nCONTRADICTIONS / INTERPRETATIONS\n"
@@ -225,6 +247,7 @@ func show_notebook() -> void:
 	if state.stage<4:
 		choices.append(action("Hypothesis: clerical error and authorized rerouting",conclude.bind("deduce_transfer")))
 		choices.append(action("File allegation: Voss deliberately diverted the sample",conclude.bind("deduce_voss")))
+	if not wetland.evidence.is_empty():choices.append(action("Mile Nine field follow-up",show_wetland_notebook))
 	choices.append(action("Close notebook",close_panel))
 	show_panel("CASE NOTEBOOK",text+"\n\n"+save_warning,choices,true)
 func record_comparison(id: String) -> void:
@@ -246,25 +269,30 @@ func open_document(id: String) -> void:
 	page=0
 	show_document()
 func show_document() -> void:
-	var doc: Dictionary=state.definition.documents[document_id]
+	var doc: Dictionary=document_definition()
 	var choices: Array=[]
 	if page>0: choices.append(action("Previous page",document_page.bind(-1)))
 	if page<doc.pages.size()-1: choices.append(action("Next page",document_page.bind(1)))
 	choices.append(action("Record document and close",finish_document))
 	show_panel(doc.title+" / PAGE %d OF %d" % [page+1,doc.pages.size()],doc.date+"\n"+doc.department+"\n\n"+doc.pages[page],choices,true)
 func document_page(direction: int) -> void:
-	var doc: Dictionary=state.definition.documents[document_id]
+	var doc: Dictionary=document_definition()
 	page=clampi(page+direction,0,doc.pages.size()-1)
 	show_document()
 func finish_document() -> void:
 	# Recording requires examining every page, rather than acquiring unseen facts.
-	var doc: Dictionary=state.definition.documents[document_id]
+	var doc: Dictionary=document_definition()
 	if page<doc.pages.size()-1:
 		page+=1
 		show_document()
 		return
-	if state.collect(document_id): evidence_changed()
+	if wetland.definition.documents.has(document_id):
+		if wetland.collect(document_id):persist_wetland()
+	else:
+		if state.collect(document_id): evidence_changed()
 	close_panel()
+func document_definition() -> Dictionary:
+	return wetland.definition.documents[document_id] if wetland.definition.documents.has(document_id) else state.definition.documents[document_id]
 func evidence_changed() -> void:
 	stalled=0;search_distance=0;hint_tier=0;failed_interactions=0
 	for id in state.evidence:social.credit_work(id)
@@ -284,6 +312,8 @@ func talk(id: String) -> void:
 			if state.can_correct(): choices.append(action("Correct the unsupported allegation",correct_allegation))
 		if state.stage==4 and (not state.accused or state.corrected): choices.append(action("Submit the supported finding",submit_report))
 		if state.stage==5: text="The sealed sample is located in Cold Storage 2. The custody correction is filed. THE MISSING SAMPLE - COMPLETE."
+		if wetland.finding and not wetland.completed and location=="metro":choices.append(action("Submit Mile Nine follow-up finding",submit_wetland))
+		if wetland.completed:text+="\nMile Nine follow-up filed. The original custody correction stands; the empty survey cooler was a separate lead."
 	elif id in ["debra","doakes"]:
 		choices.append(action("Ask what you personally observed",witness.bind(id)))
 		if id=="doakes" and (social.question_pending or social.suspicion>=20):
@@ -314,12 +344,17 @@ func confirm_restart() -> void:
 	show_panel("REOPEN THE CASE?","Start a fresh investigation? This replaces this browser's case progress; controls remain saved.",[action("Keep current case",show_main_menu),action("Start fresh case",restart_case)])
 func restart_case() -> void:
 	state=preload("res://scripts/case_state.gd").new()
+	wetland=preload("res://scripts/wetland_state.gd").new();persist_wetland()
 	if is_instance_valid(observer):observer.case_state=state
 	persist_case()
 	stalled=0;search_distance=0;hint_tier=0
 	show_main_menu()
 func interact(id: String) -> void:
+	if wetland.definition.documents.has(id):open_document(id);return
 	match id:
+		"wetland_travel":travel_brief()
+		"wetland_escort":show_panel("QUINN / SURVEY ACCESS","The western trail is open. The eastern bank is unstable. You can inspect the log under supervision; stay on the established ground and leave survey property in place.",[action("Request supervised access",request_wetland_escort),action("Return to the trail",close_panel)])
+		"wetland_return":show_panel("LEAVE MILE NINE","Return to Miami Metro? Your field observations and custody finding stay recorded. The bank remains available for another visit.",[action("Return to Miami Metro",change_location.bind("metro")),action("Stay at the scene",close_panel)])
 		"exercise_file":exercise_file()
 		"exercise_exit":exercise_exit()
 		"debra", "doakes", "batista", "masuka": talk(id)
@@ -348,6 +383,9 @@ func persist_case() -> void:
 	save_warning = "" if state.save_to("user://case.json") else "Progress is session-only; storage write failed."
 func show_hint() -> void:
 	if not settings.hints_enabled: notify("Harry hints are disabled in Settings.");return
+	if location=="swamp":
+		var hints=["Harry: Record what the cooler actually says. An empty container isn't a route for a sealed package.","Harry: The survey log is on the eastern platform. Observe Quinn and use the shrubs, or accept an escort if challenged.","Harry: Compare the protected tag with the independently dated retrieval entry. If you rushed an allegation, check the screening packet too."]
+		show_panel("HARRY / MARSH REVIEW",hints[hint_tier],[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
 	if location=="archive":notify("Use real cover and the observer's facing. If he loses sight, he searches the last seen area.");return
 	if not hint_available(): notify("Harry guidance becomes available after stalled progress.");return
 	show_panel("HARRY MORGAN / MEMORY",state.hint(hint_tier),[action("Thanks, Dad",close_panel)])
@@ -394,6 +432,8 @@ func _process(delta: float) -> void:
 	crosshair.visible = player.active
 	status.text = ("DEXTER'S APARTMENT" if location == "apartment" else "MIAMI METRO") + " / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
 	if location=="archive":status.text="ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
+	if location=="swamp":status.text="MILE NINE / FIELD FOLLOW-UP\n[%s] Notebook / [%s] Harry / Esc Pause\nWest trail open. East survey bank closed." % [settings.key_label("notebook"),settings.key_label("hint")]
+	if location=="swamp" and office.initialized:office.update_audio(delta,player.active,settings.ambient_volume)
 	browser_elapsed += delta
 	if browser_elapsed >= 0.1:
 		browser_elapsed = 0.0
@@ -414,38 +454,51 @@ func sync_browser(dialog: String) -> void:
 	identified["avatar_visible"]=player.cast.visible
 	identified["lean"]=player.lean
 	identified["social"]=social.record()
+	identified["wetland"]=wetland.record()
+	identified["live_nodes"]=get_tree().get_node_count()
+	identified["last_blocker"]=player.get_meta("last_blocker","")
+	identified["player_active"]=player.active
+	identified["performance"]={"draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),"primitives":Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),"objects":Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000,"static_bytes":Performance.get_monitor(Performance.MEMORY_STATIC),"video_bytes":Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)}
 	identified["doakes_visible"]=observer.sensor.can_see if is_instance_valid(observer) else false
-	if location=="archive" and office.initialized:
+	if location in ["archive","swamp"] and office.initialized:
 		var guard=office.guard
 		identified["guard"]={"position":[guard.position.x,guard.position.y,guard.position.z],"yaw":guard.rotation.y,"mode":guard.mode,"awareness":guard.awareness,"visible":guard.sensor.can_see,"last_known":[guard.sensor.last_known_position.x,guard.sensor.last_known_position.y,guard.sensor.last_known_position.z],"rays":guard.sensor.ray_count,"paths":office.navigation.path_requests,"path_failures":guard.failures_to_path}
 	snapshot=JSON.stringify(identified)
-	JavaScriptBridge.eval("document.getElementById('canvas').setAttribute('data-game-state', " + JSON.stringify(snapshot) + "); document.getElementById('canvas').setAttribute('aria-label', " + JSON.stringify("Homicidal Tendencies: "+dialog) + ");",true)
+	# Reuse the DOM interface instead of compiling a new eval script every 100ms.
+	if browser_canvas==null:browser_canvas=JavaScriptBridge.get_interface("document").getElementById("canvas")
+	browser_canvas.setAttribute("data-game-state",snapshot)
+	browser_canvas.setAttribute("aria-label","Homicidal Tendencies: "+dialog)
 
 func hint_available() -> bool:
 	return stalled >= 60 and (search_distance > 8 or failed_interactions >= 2)
 
 func change_location(destination: String) -> void:
-	if destination not in ["metro","apartment","archive"]: return
+	if destination not in ["metro","apartment","archive","swamp"]: return
+	if destination=="swamp" and not wetland.lead_ready(state):return
 	if transitioning:return
 	transitioning=true;player.active=false
 	close_panel(false)
+	notify("Travelling to Mile Nine..." if destination=="swamp" else "Returning to "+destination.capitalize()+"...")
 	if is_instance_valid(observer):remove_child(observer);observer.queue_free();observer=null
 	remove_child(office)
 	office.queue_free()
 	location = destination
-	var scene_path="res://scripts/archive_exercise.gd" if destination=="archive" else "res://scripts/apartment.gd" if destination=="apartment" else "res://scripts/office.gd"
+	var scene_path="res://scripts/wetland.gd" if destination=="swamp" else "res://scripts/archive_exercise.gd" if destination=="archive" else "res://scripts/apartment.gd" if destination=="apartment" else "res://scripts/office.gd"
 	office = load(scene_path).new()
 	office.name="ArchiveExercise" if destination=="archive" else "Office" if destination=="metro" else "Apartment"
 	add_child(office)
 	player.position = Vector3(-6,.1,4.8) if destination=="archive" else Vector3(-5.5,.1,5.4) if destination == "apartment" else Vector3(3.6,.1,9.5)
+	if destination=="swamp":player.position=Vector3(0,.2,12)
 	player.velocity = Vector3.ZERO
 	player.yaw = 0
 	player.pitch = -.15
 	player.set_crouched(false)
-	if destination=="archive":
+	if destination in ["archive","swamp"]:
 		await office.initialize(player,social)
 		if is_instance_valid(office) and location=="archive":office.guard.caught.connect(exercise_caught)
+		if is_instance_valid(office) and location=="swamp":office.guard.caught.connect(wetland_caught)
 	else:setup_observer()
+	if destination!="archive":wetland.location=destination;persist_wetland()
 	transitioning=false
 	close_panel()
 
@@ -476,6 +529,11 @@ func _physics_process(delta: float) -> void:
 		office.guard.enabled=active and not social.exercise_caught
 		if active and office.guard.awareness>.05 and not social.exercise_seen:
 			social.exercise_seen=true;social.dirty=true;persist_social()
+	if location=="swamp" and office.initialized:
+		office.guard.enabled=active
+		if wetland.escorted and not office.guard.authorized:
+			office.guard.authorized=true;office.guard.awareness=0;office.guard.change_mode("Returning")
+		if active and office.guard.awareness>.05 and not wetland.seen:wetland.seen=true;persist_wetland()
 	if active and social.question_pending and not question_announced and location=="metro":
 		question_announced=true;notify("Doakes wants an explanation. Speak with him; the case remains available.")
 	if not social.question_pending:question_announced=false
@@ -487,13 +545,14 @@ func _physics_process(delta: float) -> void:
 func update_detection(active: bool) -> void:
 	detection_panel.visible=false
 	if not active:return
-	if location=="archive" and office.initialized:
+	if location in ["archive","swamp"] and office.initialized:
 		var guard=office.guard
 		if guard.awareness<=.05 and guard.mode in ["Patrolling","Observing"]:return
 		detection_panel.visible=true;detection_bar.value=guard.awareness
 		detection_text.text="OBSERVER / %s / %d%%" % [guard.mode.to_upper(),roundi(guard.awareness)]
 		detection_detail.text="In view - reach cover before 100%." if guard.sensor.can_see else "Out of view - observer checks the last seen area."
-		if guard.sensor.can_see and player.position.z>=1 and guard.mode not in ["Alerted","Pursuing"]:detection_detail.text="Public intake - suspicion eases while the observer finishes checking."
+		if location=="swamp":detection_text.text="QUINN / %s / %d%%" % [guard.mode.to_upper(),roundi(guard.awareness)]
+		if location=="archive" and guard.sensor.can_see and player.position.z>=1 and guard.mode not in ["Alerted","Pursuing"]:detection_detail.text="Public intake - suspicion eases while the observer finishes checking."
 	elif location=="metro" and (social.question_pending or (social.suspicion>1 and is_instance_valid(observer) and observer.sensor.can_see)):
 		detection_panel.visible=true;detection_bar.value=social.suspicion
 		detection_text.text="DOAKES / %s / %d%%" % ["QUESTIONING" if social.question_pending else "SUSPICIOUS",roundi(social.suspicion)]
@@ -537,3 +596,43 @@ func exercise_exit() -> void:
 		show_panel("ARCHIVE INTAKE","The decoy record remains at the north archive desk. You can continue the exercise or leave at any time.",[action("Continue exercise",close_panel),action("Return to Miami Metro",change_location.bind("metro"))]);return
 	social.exercise_carried=false;social.exercise_completed=true;social.exercise_unobserved=social.exercise_unobserved or not social.exercise_seen;social.dirty=true;persist_social()
 	show_panel("EXERCISE COMPLETE","Intake logged the sealed decoy record.\n\n"+("Unobserved approach: no visual suspicion was recorded." if not social.exercise_seen else "Completed after observation. Try the other cover route for an unobserved result.")+"\n\nYour investigation and controls are unchanged.",[action("Try another approach",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])
+
+func persist_wetland() -> void:
+	if not wetland.save_to():notify("Field notes are session-only; storage write failed.")
+func travel_brief() -> void:
+	if not wetland.lead_ready(state):
+		show_panel("FIELD TRAVEL / LEAD REQUIRED","Read the field-origin supplement on the west laboratory bench, together with the custody request and independent analysis. Establish why Mile Nine relates to B-17 before taking the trip.",[action("Stay at Metro",close_panel)]);return
+	show_panel("MILE NINE / FOLLOW-UP","The field supplement links B-17's collection site to an unverified empty cooler marked R3. Check the container against the survey record; this does not overturn the custody correction at Metro.\n\nA short trip takes you to the open western trail. Quinn holds the unstable eastern bank. Use cover if you enter it unobserved; if challenged, request an escort. You can return from the service boardwalk at any time.\n\nProgress saves at travel and discoveries. Reloading resumes at the safe access point, with records intact.",[action("Travel to Mile Nine",change_location.bind("swamp")),action("Stay at Metro",close_panel)])
+func show_wetland_notebook() -> void:
+	var text="CONFIRMED RECORDS / FIELD FOLLOW-UP\n"
+	for id in wetland.evidence:text+="\n"+wetland.definition.documents[id].fact+"\n"
+	text+="\nINTERPRETATIONS / NOT AUTOMATIC FACTS\n"
+	if wetland.compared:text+="The protected R3/C9 tag and independent retrieval log identify the same container before the Q442 dispatch. Consider whether this supports a dumped sample or an unrelated survey container.\n"
+	else:text+="The empty cooler is an unresolved lead. Match independent identifiers and dates before deciding.\n"
+	if wetland.premature:text+="Earlier dumping claim corrected after additional verification.\n" if wetland.finding else "Your early dumping claim needs correction: obtain the screening note before revising the finding. Quinn will require verification of any further claim.\n"
+	if wetland.finding:text+="Supported interpretation recorded: the survey cooler does not establish removal of Q442. Return to Batista for the follow-up report.\n"
+	if wetland.completed:text+="MILE NINE FOLLOW-UP FILED. Original Missing Sample outcome preserved.\n"
+	text+="\nBank approach: "+("supervised inspection" if wetland.escorted else "observed" if wetland.seen else "unobserved so far")
+	var choices=[action("Compare cooler tag and survey log",compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland),action("Close notebook",close_panel)]
+	if location!="swamp":choices.append(action("Original Missing Sample notebook",show_notebook))
+	show_panel("MILE NINE / NOTEBOOK",text,choices,true)
+func compare_wetland() -> void:
+	if wetland.compare():persist_wetland();show_wetland_notebook()
+	else:show_panel("COMPARISON NEEDS RECORDS","Examine the protected cooler tag and the survey retrieval log. Neither a track nor an empty container supplies both identifiers and dates.",[action("Back to field notebook",show_wetland_notebook)])
+func conclude_wetland() -> void:
+	if wetland.conclude():persist_wetland();show_wetland_notebook()
+	else:show_panel("FINDING NEEDS SUPPORT","Compare the actual tag and independent survey log first. If you already made a dumping allegation, also examine the sealed screening packet to support its correction.",[action("Back to field notebook",show_wetland_notebook)])
+func premature_wetland() -> void:
+	if wetland.finding:show_wetland_notebook();return
+	wetland.premature=true;persist_wetland()
+	show_panel("UNSUPPORTED FIELD CLAIM","Quinn: An empty cooler isn't a sealed package. I need the tag checked against the retrieval log and the technician's screening note before I accept a correction. Your Metro report remains on record.\n\nYou can still investigate every clue and correct this finding.",[action("Review the field notebook",show_wetland_notebook)])
+func wetland_caught() -> void:
+	wetland.catches+=1;wetland.seen=true;wetland.escorted=true;persist_wetland()
+	office.guard.enabled=false
+	show_panel("QUINN / BANK CLOSURE","Morgan, this bank is under an erosion closure. Stay with me while you check the log. You're not under arrest, but I'm recording the unauthorized entry.\n\nThe survey log remains on the eastern field desk. No evidence is removed and your investigation stays available. You may also return to Metro and revisit later.",[action("Accept the supervised inspection",close_panel)])
+func request_wetland_escort() -> void:
+	wetland.escorted=true;persist_wetland();office.guard.enabled=false;close_panel()
+func submit_wetland() -> void:
+	if not wetland.finding or location!="metro":return
+	wetland.completed=true;persist_wetland()
+	show_panel("MILE NINE / FOLLOW-UP FILED","Batista: The R3 tag and survey log identify an earlier environmental sample. Q442's chain of custody remains inside Metro. We'll retain the field screening for confirmation. You checked the apparent contradiction rather than inventing a route.\n\nMILE NINE FOLLOW-UP COMPLETE.\nThe original Missing Sample case and any trust correction remain unchanged.",[action("End conversation",close_panel)])

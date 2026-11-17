@@ -117,9 +117,13 @@ func _ready() -> void:
 	interact("go_home","Leave for Dexter's apartment",Vector3(3.6,1.3,10.8),Vector3(1.6,2.5,.12))
 
 	# Existing work surfaces carry the new records; no new prop pack is needed.
-	for record in [["lab",Vector3(-11.8,1.02,-.5)],["transfer",Vector3(-.6,.82,3.0)],["access",Vector3(3.9,.82,3.0)],["duty",Vector3(8.4,.82,3.0)]]:
+	for record in [["lab",Vector3(-11.8,1.02,-.5)],["field_lead",Vector3(-11.8,1.02,-2.2)],["transfer",Vector3(-.6,.82,3.0)],["access",Vector3(3.9,.82,3.0)],["duty",Vector3(8.4,.82,3.0)]]:
 		box(record[1],Vector3(.35,.012,.27),paper)
 		interact(record[0],"Read "+record[0]+" record",record[1]+Vector3(0,.08,0),Vector3(.42,.18,.34))
+	box(Vector3(5.2,1.2,10.7),Vector3(.8,.6,.05),paper)
+	sign_text("FIELD TRAVEL\nMILE NINE",Vector3(5.2,1.23,10.65),16,PI)
+	interact("wetland_travel","Review Mile Nine travel",Vector3(5.2,1.3,10.6),Vector3(.9,.8,.2))
+	batch_static_boxes()
 
 func toggle_interview() -> bool:
 	var door := get_node("InterviewDoor")

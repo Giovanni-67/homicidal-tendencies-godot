@@ -7,6 +7,15 @@ func verify() -> void:
 	cast.position = Vector3(8,0,-4)
 	cast.setup("res://assets/characters/Player.glb")
 	await process_frame
+	var idle_start: float = cast.animation.current_animation_position
+	for i in range(15):cast._process(.02)
+	assert(cast.animation.current_animation_position>idle_start,"Staggered idle must advance")
+	cast.set_motion(true)
+	cast.animation.advance(0)
+	var walk_start: float = cast.animation.current_animation_position
+	cast._process(.02)
+	assert(cast.animation.current_animation_position>walk_start,"Walking must advance every frame")
+	cast.set_motion(false)
 	var low := INF
 	var high := -INF
 	for m in cast.find_children("*","MeshInstance3D",true,false):
