@@ -36,6 +36,7 @@ var social_warning := ""
 var question_announced := false
 var transitioning := false
 var wetland=preload("res://scripts/wetland_state.gd").new()
+var browser_canvas: JavaScriptObject
 func _ready() -> void:
 	office = preload("res://scripts/office.gd").new()
 	office.name="Office"
@@ -463,7 +464,10 @@ func sync_browser(dialog: String) -> void:
 		var guard=office.guard
 		identified["guard"]={"position":[guard.position.x,guard.position.y,guard.position.z],"yaw":guard.rotation.y,"mode":guard.mode,"awareness":guard.awareness,"visible":guard.sensor.can_see,"last_known":[guard.sensor.last_known_position.x,guard.sensor.last_known_position.y,guard.sensor.last_known_position.z],"rays":guard.sensor.ray_count,"paths":office.navigation.path_requests,"path_failures":guard.failures_to_path}
 	snapshot=JSON.stringify(identified)
-	JavaScriptBridge.eval("document.getElementById('canvas').setAttribute('data-game-state', " + JSON.stringify(snapshot) + "); document.getElementById('canvas').setAttribute('aria-label', " + JSON.stringify("Homicidal Tendencies: "+dialog) + ");",true)
+	# Reuse the DOM interface instead of compiling a new eval script every 100ms.
+	if browser_canvas==null:browser_canvas=JavaScriptBridge.get_interface("document").getElementById("canvas")
+	browser_canvas.setAttribute("data-game-state",snapshot)
+	browser_canvas.setAttribute("aria-label","Homicidal Tendencies: "+dialog)
 
 func hint_available() -> bool:
 	return stalled >= 60 and (search_distance > 8 or failed_interactions >= 2)
