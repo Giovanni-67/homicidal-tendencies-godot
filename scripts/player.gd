@@ -46,7 +46,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		pitch = clampf(pitch - event.relative.y * 0.002 * settings.sensitivity, -1.2, 1.2)
 	if event.is_action_pressed("camera"):
 		third_person = not third_person
-		cast.visible = third_person
+		if not third_person:cast.visible=false
 	if event.is_action_pressed("crouch"): set_crouched(not crouched)
 func set_crouched(value: bool) -> void:
 	crouch_blocked = false
@@ -106,6 +106,10 @@ func _physics_process(delta: float) -> void:
 	if third_person:
 		desired = pivot.global_basis.inverse()*safe_camera_offset(pivot.global_position,pivot.global_basis*desired)
 	camera.position = desired
+	# Keep the world sweep solid. Only the owning avatar is hidden when the
+	# shortened boom enters its head/torso; hysteresis prevents edge flicker.
+	if not third_person or desired.length()<.75:cast.visible=false
+	elif desired.length()>.9:cast.visible=true
 func focus_hit() -> Dictionary:
 	var start := camera.global_position
 	var end := start - camera.global_basis.z * 3.0

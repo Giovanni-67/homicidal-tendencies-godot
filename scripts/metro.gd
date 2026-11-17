@@ -411,6 +411,7 @@ func sync_browser(dialog: String) -> void:
 	identified["camera_position"]=[player.camera.global_position.x,player.camera.global_position.y,player.camera.global_position.z]
 	identified["crouched"]=player.crouched
 	identified["third_person"]=player.third_person
+	identified["avatar_visible"]=player.cast.visible
 	identified["lean"]=player.lean
 	identified["social"]=social.record()
 	identified["doakes_visible"]=observer.sensor.can_see if is_instance_valid(observer) else false
