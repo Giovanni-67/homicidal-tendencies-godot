@@ -5,7 +5,7 @@ const fs=require('node:fs/promises'),path=require('node:path');
  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
  const server=await require('./test-server.cjs').start();const results=[];
  try{
-  for(const scenario of [{name:'v061-metro',url:'https://giovanni-67.github.io/homicidal-tendencies-godot/'},{name:'candidate-metro',url:server.url},{name:'candidate-archive',url:server.url,archive:true}]){
+  for(const scenario of [{name:process.env.BASELINE_LABEL||'hosted-metro',url:process.env.BASELINE_URL||'https://giovanni-67.github.io/homicidal-tendencies-godot/'},{name:'candidate-metro',url:server.url},{name:'candidate-archive',url:server.url,archive:true}]){
    const context=await browser.newContext({viewport:{width:1440,height:900}});const p=await context.newPage();
    try{
     const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});

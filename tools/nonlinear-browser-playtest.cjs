@@ -40,5 +40,13 @@ let local;try{
  await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert.equal((await state()).stage,4);assert.equal((await state()).trust,wrong?1:2);await choose(0);
  await npc('batista');await pick('Submit the supported finding');assert.equal((await state()).stage,5);await shot('complete');await pick('End conversation');await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);
  await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert.equal((await state()).stage,5);assert.equal((await state()).corrected,wrong);
+ if(process.argv.includes('--exercise-roundtrip')){
+  const completed=await state();await pick('Archive stealth exercise');await pick('Enter exercise');
+  await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard,{},{timeout:30000});
+  await p.keyboard.press('Escape');await p.waitForTimeout(200);await pick('Return to Miami Metro');
+  await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).location==='metro');
+  assert.equal((await state()).stage,5);assert.deepEqual((await state()).evidence,completed.evidence);assert.equal((await state()).trust,completed.trust);
+  await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({wrong,final:await state(),errors,logs,physicalInput:true},null,2));console.log('NONLINEAR CASE PASS',wrong?'recovery':'clean');
 }catch(e){console.error({errors,logs,state:await state().catch(()=>null)});await shot('failure');throw e;}finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await c.close();await b.close();await local?.close();}})().catch(e=>{console.error(e);process.exitCode=1});
