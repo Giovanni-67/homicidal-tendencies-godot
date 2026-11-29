@@ -54,7 +54,7 @@
       "location": "metro",
       "path": "assets/cast/masuka.glb",
       "bytes": 1793368,
-      "sha256": "75893fdfee206ba574ebb3e2e0a33b7d1cf1434a3b61056b122dfaae4201b38f",
+      "sha256": "c4e9e54f82afee246f0f96c2f9a812ec785080e61ff26000a465a99464d2eda6",
       "triangles": 38297,
       "joints": 52,
       "clips": [
@@ -75,7 +75,7 @@
       "location": "metro",
       "path": "assets/cast/doakes.glb",
       "bytes": 1766224,
-      "sha256": "6f33f20f38662974e362f84dbd37ac1825a57212fb204cddede941cd1c80aba8",
+      "sha256": "149e04a88179549ae6c3d98d7532e02cfaf0c431f8f360d6d02970ff5de29b4f",
       "triangles": 37151,
       "joints": 52,
       "clips": [
@@ -281,8 +281,8 @@
     },
     {
       "path": "assets/cast/textures/doakes_skin.png",
-      "bytes": 466002,
-      "sha256": "eecd42da39d35cffcc5b1b6f18b3291c64ed6e09df11c53b76a38dd87893002d"
+      "bytes": 474601,
+      "sha256": "c24178590fad9984a2eeeb93fe8f97f1518c88a5d5bd84f115450c07d5befc25"
     },
     {
       "path": "assets/cast/textures/eyebrows-eyebrow002.png",
@@ -336,8 +336,8 @@
     },
     {
       "path": "assets/cast/textures/masuka_skin.png",
-      "bytes": 613166,
-      "sha256": "7a9b8da7df1d111d1655cd3211468ca450a13d5afd07679f129b6a74c1d22112"
+      "bytes": 619578,
+      "sha256": "3573fd562781b16c7273d73842da223a4d1c4885d1c53c537cb7a3c221e3fb64"
     },
     {
       "path": "assets/cast/textures/middleage_caucasian_male_1k.png",
