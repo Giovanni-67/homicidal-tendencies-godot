@@ -16,8 +16,8 @@ func verify() -> void:
 	var office = load("res://scripts/office.gd").new()
 	root.add_child(office)
 	var monitors := get_nodes_in_group("office_monitor")
-	if monitors.size() != 8:
-		fail("All eight desk monitors must use the reviewed complete monitor assembly")
+	if monitors.size() != 11:
+		fail("All eleven bullpen, lab and command monitors must use the reviewed complete assembly")
 		return
 	for monitor in monitors:
 		var a := bounds(monitor)

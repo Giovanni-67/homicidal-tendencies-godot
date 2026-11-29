@@ -44,6 +44,38 @@ func wall_finish() -> StandardMaterial3D:
 	m.uv1_world_triplanar=true
 	m.uv1_scale=Vector3.ONE*1.5
 	return m
+
+func batch_static_props() -> void:
+	# Only imported, stationary furniture roots. Cast rigs, moving doors and signs
+	# are excluded. Original nodes/collision bodies stay in place for interactions.
+	var groups: Dictionary={}
+	for prop in get_children():
+		if prop.get_meta("prop_source","").is_empty():continue
+		for visual in prop.find_children("*","MeshInstance3D",true,false):
+			if not visual.visible or visual.skin!=null:continue
+			var materials: Array=[];var opaque:=true
+			for surface in range(visual.mesh.get_surface_count()):
+				var mat: Material=visual.get_active_material(surface)
+				if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED:opaque=false;break
+				materials.append(mat.get_rid())
+			if not opaque:continue
+			var key:=str([visual.mesh.get_rid(),materials,visual.cast_shadow,visual.layers])
+			if not groups.has(key):groups[key]=[]
+			groups[key].append(visual)
+	for visuals in groups.values():
+		if visuals.size()<2:continue
+		var first: MeshInstance3D=visuals[0]
+		for surface in range(first.mesh.get_surface_count()):
+			var mesh:=ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,first.mesh.surface_get_arrays(surface))
+			var instances:=MultiMesh.new();instances.transform_format=MultiMesh.TRANSFORM_3D
+			instances.mesh=mesh;instances.instance_count=visuals.size()
+			var batch:=MultiMeshInstance3D.new();batch.name="StaticPropBatch"
+			batch.multimesh=instances;batch.material_override=first.get_active_material(surface)
+			batch.cast_shadow=first.cast_shadow;batch.layers=first.layers
+			batch.add_to_group("static_prop_batch");add_child(batch)
+			for i in range(visuals.size()):instances.set_instance_transform(i,global_transform.affine_inverse()*visuals[i].global_transform)
+		for visual in visuals:visual.visible=false
 func material(color: Color, emission: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -132,7 +164,7 @@ func imported(path: String, pos: Vector3, desired_width: float, desired_height: 
 	placement.position = pos
 	placement.set_meta("prop_source",path)
 	return placement
-func desk(pos: Vector3, owner: String) -> void:
+func desk(pos: Vector3, owner: String, include_chair: bool = true) -> void:
 	var table := imported("res://assets/props/metal_office_desk/metal_office_desk_1k.gltf", pos, 1.8)
 	# Fit the real desk to the authored 80cm working height; no floating overlay.
 	var size: Vector3 = table.get_meta("prop_size")
@@ -148,7 +180,7 @@ func desk(pos: Vector3, owner: String) -> void:
 	desktop_prop("office-phone",pos+Vector3(.64,.805,-.15),.26)
 	box(pos+Vector3(.53,.845,.38),Vector3(.45,.09,.035),dark)
 	sign_text(owner,pos+Vector3(.53,.845,.401),9)
-	chair(pos+Vector3(0,0,1.0), true)
+	if include_chair:chair(pos+Vector3(0,0,1.0), true)
 func actor(id: String, pos: Vector3, yaw: float = 0.0) -> void:
 	var model = load("res://scripts/cast.gd").new()
 	add_child(model)
@@ -198,6 +230,8 @@ func furnishing(id: String, pos: Vector3, width: float, yaw: float = 0.0) -> Nod
 			var old: Material=mesh.get_active_material(index)
 			var label: String=old.resource_name.to_lower()
 			var mat: Material=Surfaces.surface("oak") if "wood" in label else Surfaces.surface("linen",Color("7e8962")) if label in ["carpet","pillow"] else Surfaces.surface("enamel",Color("c6c6bc"))
+			if label=="metaldark":
+				mat=material(Color("253239"));mat.roughness=.36;mat.metallic=.2
 			mesh.set_surface_override_material(index,mat)
 	return prop
 
@@ -233,6 +267,31 @@ func notice_board(pos: Vector3, texture_name: String, identity: String, size: Ve
 	face.material_override = print_material
 	holder.add_child(face)
 	return holder
+
+func room_board(id: String, title: String, lines: String, pos: Vector3, yaw: float = 0.0) -> Node3D:
+	var board:=mounted_sign(id,title,lines,pos,Vector2(2.2,1.15),yaw)
+	board.add_to_group("purpose_board")
+	return board
+
+func mounted_sign(id: String, title: String, lines: String, pos: Vector3, size: Vector2, yaw: float = 0.0) -> Node3D:
+	var holder:=Node3D.new();holder.name=id
+	holder.position=pos;holder.rotation.y=yaw
+	holder.set_meta("title",title);holder.set_meta("content",lines)
+	holder.add_to_group("readable_sign");add_child(holder)
+	var frame:=MeshInstance3D.new();var mesh:=BoxMesh.new()
+	mesh.size=Vector3(size.x,size.y,.045);frame.mesh=mesh
+	var face:=material(Color("e9e5d5"));face.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	frame.material_override=face;holder.add_child(frame)
+	for heading in [true,false]:
+		var text:=title if heading else lines
+		if text.is_empty():continue
+		var label:=Label3D.new();label.text=text
+		label.font_size=56 if heading else 40
+		label.pixel_size=.002;label.modulate=Color("172e37")
+		label.outline_size=0;label.shaded=false
+		label.position=Vector3(0,size.y*.3 if heading and not lines.is_empty() else -.1 if not heading else 0,.026)
+		holder.add_child(label)
+	return holder
 func fan(pos: Vector3) -> void:
 	cylinder(pos,.035,.4,cream)
 	cylinder(pos-Vector3(0,.22,0),.13,.14,dark)
@@ -256,12 +315,14 @@ func glass_partition(pos: Vector3, length: float, along_z: bool = false, blinds:
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	glass.roughness=.2
 	glass.metallic=.08
-	var size := Vector3(.045,2.55,length) if along_z else Vector3(length,2.55,.045)
-	var pane := box(pos+Vector3(0,1.65,0),size,glass,true)
+	var size := Vector3(.045,2.82,length) if along_z else Vector3(length,2.82,.045)
+	var pane := box(pos+Vector3(0,1.55,0),size,glass,true)
 	# Closed blinds are cover; transparent unblinded glass blocks movement only.
 	pane.get_node("Solid").collision_layer = 17 if blinds else 1
 	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for y in [.35,2.95]:box(pos+Vector3(0,y,0),Vector3(.09,.08,length) if along_z else Vector3(length,.08,.09),dark)
+	for y in [.18,2.97]:box(pos+Vector3(0,y,0),Vector3(.09,.08,length) if along_z else Vector3(length,.08,.09),dark)
+	box(pos+Vector3(0,.075,0),Vector3(.12,.15,length) if along_z else Vector3(length,.15,.12),dark,true)
+	box(pos+Vector3(0,3.14,0),Vector3(.12,.32,length) if along_z else Vector3(length,.32,.12),cream,true)
 	var count := int(ceil(length/1.5))
 	for i in range(count+1):
 		var offset := -length/2+length*i/count
