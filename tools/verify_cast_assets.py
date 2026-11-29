@@ -46,6 +46,8 @@ for record in inventory['models']:
  assert data[:4]==b'glTF' and struct.unpack_from('<II',data,4)==(2,len(data)) and len(data)<3_000_000
  size=struct.unpack_from('<I',data,12)[0]
  g=json.loads(data[20:20+size]); binary=data[28+size:]
+ if record['id'] in ('doakes','masuka'):
+  assert not any(m['name'] in ('hair','hat') for m in g['materials']), 'Bald characters must have no scalp hair geometry'
  assert not g.get('extensionsUsed') and len(g['buffers'])==1 and 'uri' not in g['buffers'][0]
  assert len(g['skins'])==1 and len(g['skins'][0]['joints'])==52
  assert {a['name'] for a in g['animations']}=={'Idle','Walk','Work','Review','Talk'}

@@ -14,7 +14,7 @@ func _ready() -> void:
 	atmosphere.background_mode=Environment.BG_COLOR;atmosphere.background_color=Color("71847c")
 	atmosphere.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;atmosphere.ambient_light_color=Color("9da990");atmosphere.ambient_light_energy=.35
 	atmosphere.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	atmosphere.fog_enabled=true;atmosphere.fog_light_color=Color("71847c");atmosphere.fog_density=.014
+	atmosphere.fog_enabled=true;atmosphere.fog_light_color=Color("a0ada1");atmosphere.fog_density=.019
 	env.environment=atmosphere;add_child(env)
 	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-26,-38,0);sun.light_color=Color("ffe2b3");sun.light_energy=.8
 	sun.shadow_enabled=true;sun.directional_shadow_max_distance=34;add_child(sun)
@@ -31,7 +31,7 @@ void fragment(){float n=noise(world.xz*1.7)*0.7+noise(world.xz*28.0)*0.3;ALBEDO=
 	mud.shader=shader
 	box(Vector3(0,-.17,0),Vector3(28,.3,36),mud,true).name="ShallowMudBed"
 	var water:=ShaderMaterial.new();var waves:=Shader.new()
-	waves.code="shader_type spatial; varying vec3 world; void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;} void fragment(){float ripple=sin(world.x*7.0+TIME*1.2+sin(world.z*3.0))*sin(world.z*9.0-TIME); ALBEDO=vec3(0.075,0.14,0.13)+ripple*0.008;NORMAL_MAP=vec3(0.5+ripple*0.055,0.5+sin(world.x*5.0-TIME)*0.055,1.0);ROUGHNESS=0.22;METALLIC=0.15;}"
+	waves.code="shader_type spatial; varying vec3 world; void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;} void fragment(){float ripple=sin(world.x*3.0+TIME*.55+sin(world.z*1.7))*sin(world.z*4.5-TIME*.4); float grazing=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0); ALBEDO=mix(vec3(.055,.105,.075),vec3(.32,.39,.35),grazing*.55)+ripple*.007;NORMAL_MAP=vec3(.5+ripple*.035,.5+sin(world.x*4.0-TIME*.4)*.035,1.0);ROUGHNESS=.3;METALLIC=.05;}"
 	water.shader=waves
 	for x in [-8,8]:box(Vector3(x,-.005,0),Vector3(12,.012,35.8),water)
 	# Narrow raised mud trail and a low boardwalk at the service landing.
@@ -57,7 +57,9 @@ void fragment(){float n=noise(world.xz*1.7)*0.7+noise(world.xz*28.0)*0.3;ALBEDO=
 	for i in range(250):
 		var x:=rng.randf_range(-13.5,13.5);var z:=rng.randf_range(-17.5,17.5)
 		if absf(x)<7.5 and z<14 and z> -14:continue
-		grasses.append(Transform3D(Basis(Vector3.UP,rng.randf_range(-PI,PI)).scaled(Vector3(.8,1.2,.8)),Vector3(x,0,z)))
+		# Broad clumps vary in height and lean, rather than repeating one silhouette.
+		var scale_y:=rng.randf_range(.5,1.1)
+		grasses.append(Transform3D(Basis(Vector3.UP,rng.randf_range(-PI,PI)).rotated(Vector3.RIGHT,rng.randf_range(-.12,.12)).scaled(Vector3(rng.randf_range(.25,.5),scale_y,.35)),Vector3(x,0,z)))
 	for side in [-1,1]:
 		for i in range(18):
 			var pos:=Vector3(side*13,0,-17+i*2)
@@ -68,9 +70,20 @@ void fragment(){float n=noise(world.xz*1.7)*0.7+noise(world.xz*28.0)*0.3;ALBEDO=
 	# Irregular shrub islands frame both approaches to the closed survey bank.
 	for pos in [Vector3(2.5,0,-3),Vector3(5.3,0,-6.5),Vector3(8.5,0,-8.8),Vector3(-6,0,-6),Vector3(-6.8,0,2)]:
 		bushes.append(Transform3D(Basis.IDENTITY.scaled(Vector3(2.3,1.5,2.2)),pos));cover(pos,Vector3(2.0,1.2,1.9))
-	vegetation("tree_palmDetailedTall",trees)
+	var palms: Array[Transform3D]=[];var hammocks: Array[Transform3D]=[]
+	for i in range(trees.size()):
+		if i%3==0:palms.append(trees[i])
+		else:hammocks.append(trees[i])
+	vegetation("tree_palmDetailedTall",palms)
+	vegetation("tree_oak_soft",hammocks)
 	vegetation("plant_bushDetailed",bushes)
 	vegetation("grass_large",grasses)
+	var reeds: Array[Transform3D]=[]
+	for i in range(160):
+		var side: float=-1 if i%2==0 else 1
+		var pos:=Vector3(side*rng.randf_range(8.5,12.5),-.02,rng.randf_range(-16,16))
+		reeds.append(Transform3D(Basis(Vector3.UP,rng.randf_range(-PI,PI)).scaled(Vector3(.18,rng.randf_range(.85,1.7),.18)),pos))
+	vegetation("grass_leafsLarge",reeds)
 	# Evidence remains physical, numbered and reachable from navigable ground.
 	var cooler:=box(Vector3(-2,.23,-10),Vector3(.9,.42,.5),material(Color("b7c6bf")),true);cooler.name="R3Cooler"
 	box(Vector3(-2,.446,-10),Vector3(.76,.015,.38),material(Color("30382e")))
@@ -128,15 +141,25 @@ func vegetation(id: String, placements: Array[Transform3D]) -> void:
 		var relative: Transform3D=source.global_transform.affine_inverse()*mesh.global_transform
 		var a: AABB=relative*mesh.get_aabb();bounds=a if first else bounds.merge(a);first=false
 	for mesh in source.find_children("*","MeshInstance3D",true,false):
-		var batch:=MultiMeshInstance3D.new();var multi:=MultiMesh.new();multi.transform_format=MultiMesh.TRANSFORM_3D;multi.mesh=mesh.mesh;multi.instance_count=placements.size();batch.multimesh=multi
-		var relative: Transform3D=source.global_transform.affine_inverse()*mesh.global_transform
-		var normalize:=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE/bounds.size.y),-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)/bounds.size.y)
-		var source_material: Material=mesh.mesh.surface_get_material(0)
-		if source_material.resource_name=="woodBark":relative.basis=relative.basis*Basis.from_scale(Vector3(.55,1,.55))
-		for i in range(placements.size()):multi.set_instance_transform(i,placements[i]*normalize*relative)
-		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if id=="grass_large" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		batch.material_override=material(Color("65533c") if source_material.resource_name=="woodBark" else Color("3e552f") if id.begins_with("tree") else Color("57633b"))
-		batch.visibility_range_end=55;add_child(batch)
+		for surface in range(mesh.mesh.get_surface_count()):
+			# glTF can store bark and leaves as surfaces on one mesh. Preserve both.
+			var selected:=ArrayMesh.new()
+			selected.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,mesh.mesh.surface_get_arrays(surface))
+			var batch:=MultiMeshInstance3D.new();var multi:=MultiMesh.new()
+			multi.transform_format=MultiMesh.TRANSFORM_3D;multi.use_colors=true
+			multi.mesh=selected;multi.instance_count=placements.size();batch.multimesh=multi
+			var relative: Transform3D=source.global_transform.affine_inverse()*mesh.global_transform
+			var normalize:=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE/bounds.size.y),-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)/bounds.size.y)
+			var source_material: Material=mesh.mesh.surface_get_material(surface)
+			var bark: bool=source_material.resource_name.begins_with("woodBark")
+			if bark:relative.basis=relative.basis*Basis.from_scale(Vector3(.55,1,.55))
+			for i in range(placements.size()):
+				multi.set_instance_transform(i,placements[i]*normalize*relative)
+				multi.set_instance_color(i,Color(.88+sin(i*2.7)*.09,.91+cos(i*1.9)*.07,.82+sin(i*1.3)*.08))
+			batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if id.begins_with("grass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			batch.material_override=material(Color("65533c") if bark else Color("3e552f") if id.begins_with("tree") else Color("57633b"))
+			batch.material_override.vertex_color_use_as_albedo=true
+			batch.visibility_range_end=55;add_child(batch)
 	source.queue_free()
 func initialize(player: CharacterBody3D, _record: RefCounted) -> void:
 	target=player

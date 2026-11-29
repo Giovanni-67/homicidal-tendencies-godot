@@ -1,10 +1,10 @@
 extends "res://scripts/room_kit.gd"
 func _ready() -> void:
 	lighting(true)
-	var floor_mat := ShaderMaterial.new()
-	floor_mat.shader = load("res://assets/materials/planks.gdshader")
+	var floor_mat := Surfaces.surface("oak",Color("e2cda4"))
 	box(Vector3(0,-.12,0),Vector3(18,.2,14),floor_mat,true)
-	var wall := material(Color("a9aaa0"))
+	var wall := wall_finish()
+	wall.albedo_color=Color("c3c0ab")
 	for x in [-9,9]:box(Vector3(x,1.5,0),Vector3(.15,3,14),wall,true)
 	box(Vector3(0,1.5,7),Vector3(18,3,.15),wall,true)
 	# North windows are actual wall openings so the shutters cast sunlight.
@@ -32,20 +32,19 @@ func _ready() -> void:
 	# Warm lounge and furniture landmarks from the supplied photograph.
 	box(Vector3(-6,.55,-3),Vector3(2.2,1.1,.6),wood,true)
 	box(Vector3(-6,1.12,-3),Vector3(2.25,.06,.68),wood)
-	cylinder(Vector3(-6,1.35,-3),.06,.4,dark)
-	cylinder(Vector3(-6,1.68,-3),.28,.32,material(Color("f0dfaf"),true))
+	furnishing("lampRoundTable",Vector3(-6,1.15,-3),.45)
 	for i in range(2):
-		notice_board(Vector3(-7.2+i*1.4,2.1,-6.86),"coastal_print_"+str(i+1),"Framed coastal print",Vector2(.8,.95))
+		notice_board(Vector3(-8.88,2.1,-4.6+i*1.4),"coastal_print_"+str(i+1),"Framed coastal print",Vector2(.8,.95),PI/2)
 	box(Vector3(-3.5,-.005,-2.2),Vector3(4.5,.025,3.3),material(Color("c9bba1")))
-	var olive := material(Color("6f7556"))
-	box(Vector3(-2.7,.4,-4.8),Vector3(1.05,.25,.9),olive,true)
-	box(Vector3(-2.7,.85,-5.17),Vector3(1.05,.8,.15),olive)
-	for x in [-3.25,-2.15]:box(Vector3(x,.65,-4.8),Vector3(.15,.5,.95),wood)
-	for x in [-3.15,-2.25]:
-		for z in [-5.1,-4.5]:box(Vector3(x,.15,z),Vector3(.055,.3,.055),wood)
-	box(Vector3(-3.7,.43,-2.3),Vector3(2.2,.08,.85),wood,true)
-	for x in [-4.6,-2.8]:
-		for z in [-2.6,-2]:box(Vector3(x,.2,z),Vector3(.05,.4,.05),wood)
+	var seat:=furnishing("loungeChair",Vector3(-2.7,0,-4.8),1.05,PI)
+	prop_collision(seat)
+	var table:=furnishing("tableCoffee",Vector3(-3.7,0,-2.3),2.2)
+	table.scale.y=.43/table.get_meta("prop_size").y
+	prop_collision(table)
+	furnishing("books",Vector3(-3.7,.43,-2.3),.34)
+	furnishing("lampRoundFloor",Vector3(-1.6,0,-5.9),.55)
+	task_light(Vector3(-1.6,1.5,-5.9),true)
+	task_light(Vector3(-6,1.65,-3),true)
 	# Entry writing desk and chrome visitor chair.
 	box(Vector3(-5.5,.78,3),Vector3(2.2,.07,.85),wood,true)
 	for x in [-6.4,-4.6]:box(Vector3(x,.39,3),Vector3(.045,.78,.65),dark)
@@ -55,9 +54,12 @@ func _ready() -> void:
 	desktop_prop("office-phone",Vector3(-4.8,.82,3),.27)
 	interact("home_phone","Check the telephone",Vector3(-4.8,.98,3),Vector3(.35,.25,.3))
 	# Separate compact kitchen and bedroom areas, with open walking connections.
-	for z in [2.5,4.5]:
-		box(Vector3(8,.45,z),Vector3(1.5,.9,1.85),paper,true)
-		box(Vector3(8,.94,z),Vector3(1.6,.08,1.9),dark)
+	for item in [["kitchenSink",2.5],["kitchenStove",4.5]]:
+		var unit:=furnishing(item[0],Vector3(8,0,item[1]),1.45,-PI/2)
+		var unit_size: Vector3=unit.get_meta("prop_size")
+		unit.scale.y=.94/unit_size.y
+		prop_collision(unit)
+	furnishing("kitchenCoffeeMachine",Vector3(7.6,.95,2.95),.28,-PI/2)
 	box(Vector3(7.1,1.1,5.8),Vector3(1.1,2.2,.8),paper,true)
 	box(Vector3(4,1.5,-3),Vector3(.12,3,7.8),wall,true)
 	box(Vector3(6,.25,-5),Vector3(2.4,.5,3),wood,true)
@@ -67,3 +69,7 @@ func _ready() -> void:
 	interact("return_metro","Return to Miami Metro",Vector3(-7,1.4,6.8),Vector3(1.3,2.6,.1))
 
 	actor("rita",Vector3(-1.6,0,-3.2),.3)
+	# Keep all new detail on existing surfaces, out of preparation/travel routes.
+	for x in [-.3,.45,2.7,3.4]:furnishing("books",Vector3(x,1.59,.6),.35)
+	for x in [-8.88,8.88]:box(Vector3(x,.06,0),Vector3(.06,.12,13.8),paper)
+	batch_static_boxes()

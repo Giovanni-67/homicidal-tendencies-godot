@@ -46,7 +46,10 @@ func _initialize() -> void:
 					var noise := fposmod(sin(px*12.9898+py*78.233)*43758.5453,1.0)
 					if edit.bald:
 						var back := 1-smoothstep(eye.z-.09,eye.z-.04,p.z)
+						var side := smoothstep(.035,.065,absf(p.x))
+						# Clean the temples and occiput too; the former mask left a baked hair cap.
 						var hairline := eye.y+lerpf(.065,-.012,back)
+						if edit.id in ["doakes","masuka"]:hairline = eye.y+lerpf(.055,-.055,maxf(back,side))
 						var coverage := smoothstep(hairline-.008,hairline+.005,p.y)
 						var scalp := forehead*(.98+noise*.04)
 						scalp.a = 1

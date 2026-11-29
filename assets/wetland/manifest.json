@@ -75,5 +75,34 @@
     "source": "https://opengameart.org/content/park-ambiences",
     "download": "https://opengameart.org/sites/default/files/park_ambience_wind.wav",
     "modification": "First up to 8 seconds; mono 22050Hz 16-bit with fades. Adelaide field recordings used as atmospheric sound design, not claimed to be Florida recordings."
+  },
+  {
+    "file": "tree_oak_dark.glb",
+    "bytes": 14648,
+    "sha256": "f2c455bb433fe98522d1b9391d5b587e7324176ecaee29ceefe55350a7e3fd47",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/nature-kit",
+    "download": "https://opengameart.org/sites/default/files/Nature%20Kit%20%282.1%29.zip"
+  },
+  {
+    "file": "grass_leafsLarge.glb",
+    "bytes": 13988,
+    "sha256": "a68b9b3d9639afaeb4ace840d5a8e3f21ffc4e8afc1eab15566500fbb2bee3e3",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/nature-kit",
+    "download": "https://opengameart.org/sites/default/files/Nature%20Kit%20%282.1%29.zip"
+  },
+  {
+    "file": "tree_oak_soft.glb",
+    "bytes": 37956,
+    "sha256": "07a02df1021df755820d5844c608f1426f81c623487b2e49b4af7a7930aad2e3",
+    "creator": "Kenney; authored leaf subdivision",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/nature-kit",
+    "derivedFrom": "tree_oak_dark.glb",
+    "sourceSha256": "f2c455bb433fe98522d1b9391d5b587e7324176ecaee29ceefe55350a7e3fd47",
+    "generator": "tools/soften_foliage.py"
   }
 ]

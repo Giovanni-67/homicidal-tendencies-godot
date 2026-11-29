@@ -3,7 +3,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 // A test-owned, loopback-only server; exposes only flat Godot export files.
 exports.start=async function(){
- const root=path.resolve(__dirname,'../exports/web');
+ const root=process.env.TEST_WEB_ROOT?path.resolve(process.env.TEST_WEB_ROOT):path.resolve(__dirname,'../exports/web');
  const files=new Set((await fs.readdir(root)).filter(n=>!n.endsWith('.import')));
  const types={'.html':'text/html','.js':'text/javascript','.wasm':'application/wasm','.pck':'application/octet-stream','.png':'image/png'};
  const server=http.createServer(async(req,res)=>{

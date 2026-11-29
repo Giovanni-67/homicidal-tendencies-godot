@@ -1,0 +1,97 @@
+{
+  "release": "v0.11.0-environment-polish",
+  "nativeSuites": 12,
+  "sourceVerifiers": 5,
+  "physicalInput": true,
+  "campaignReplay": false,
+  "baselineMetro": {
+    "medianMs": 4.19999999999709,
+    "p95Ms": 8.30000000000291,
+    "frames": 1092,
+    "walkingSamples": 9,
+    "samples": 18
+  },
+  "candidateMetro": {
+    "medianMs": 4.19999999999709,
+    "p95Ms": 8.30000000000291,
+    "frames": 1103
+  },
+  "locations": {
+    "apartment": {
+      "before": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 4.299999999995634,
+        "frames": 1200
+      },
+      "after": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 4.30000000000291,
+        "frames": 1200
+      }
+    },
+    "everglades": {
+      "before": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 4.299999999995634,
+        "frames": 1200
+      },
+      "after": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 4.299999999995634,
+        "frames": 1200
+      }
+    }
+  },
+  "artifacts": {
+    "m6-browser-site-0.11.0.zip": {
+      "bytes": 49803042,
+      "sha256": "d4cd775a43360275f8e88114c8bf54d890fce7d99ebf1693b43081d3e10ade3c"
+    },
+    "index.pck": {
+      "bytes": 40032416,
+      "sha256": "29e163d5fa5f4bdbd874c0d0f991a74385121b5aec597a78b145146d7a666add"
+    }
+  },
+  "storage": {
+    "timestamp_utc": "2026-11-29T08:20:44.394594+00:00",
+    "label": "m6-release-candidate",
+    "project": {
+      "bytes": 367626367,
+      "errors": [],
+      "skipped_links": []
+    },
+    "builds": [
+      {
+        "bytes": 79868712,
+        "errors": [],
+        "skipped_links": []
+      }
+    ],
+    "caches": [
+      {
+        "bytes": 55714952,
+        "errors": [],
+        "skipped_links": []
+      }
+    ],
+    "compressed_archives": [
+      {
+        "bytes": 49803042,
+        "errors": [],
+        "skipped_links": []
+      }
+    ],
+    "disk_free_bytes": 827232808960,
+    "project_growth_bytes": null,
+    "disk_consumed_since_previous_bytes": null,
+    "warnings": [],
+    "note": "Logical bytes; build/cache sizes inside the project are subsets. Disk consumption includes other running applications. Links are excluded; external caches must be passed explicitly."
+  },
+  "growthFromMilestone5Bytes": 11066029,
+  "extraRetainedOutsideProject": {
+    "officialFurnitureArchiveBytes": 5130729,
+    "temporaryBaselineWebBytes": 79627664,
+    "note": "Removal of baseline staging was blocked by automatic approval review; no deletion was retried."
+  },
+  "hostedVerification": "See release notes after Pages deployment; local tested archive identified by digest above."
+}
