@@ -1,0 +1,116 @@
+{
+  "date": "2026-11-28",
+  "milestone": 4,
+  "release": "v0.9.0-second-signature",
+  "native": {
+    "suites": 11,
+    "result": "passed",
+    "asset_verifiers": 4,
+    "ci_first_checkpoint": 46216480095,
+    "focused_story_regression": "passed"
+  },
+  "browser": {
+    "primary": "Fresh Missing Sample and unseen Mile Nine completed, then continuation and ending completed from real checkpoints after harness routing corrections. No direct mission setters.",
+    "private_branch": "Actual preparation checkpoint; private interview, spoken accusation/withdrawal, leverage decision, scrutiny, late handover and home ending.",
+    "routes": {
+      "record": {
+        "ended": true,
+        "story": {
+          "approach": "witnessed",
+          "beat": 3,
+          "compared": true,
+          "ended": true,
+          "evidence": [
+            "callback",
+            "quinn_account",
+            "trace_review",
+            "voicemail"
+          ],
+          "misjudged": true,
+          "outcome": "record",
+          "rash": false,
+          "reactions": [
+            "batista",
+            "rita"
+          ],
+          "repaired": false,
+          "reviewed": true,
+          "version": 1
+        },
+        "original_stage": 5,
+        "original_trust": 2,
+        "field_complete": true,
+        "page_errors": [],
+        "console_errors": [],
+        "physical_input": true
+      },
+      "leverage": {
+        "ended": true,
+        "story": {
+          "approach": "private",
+          "beat": 3,
+          "compared": true,
+          "ended": true,
+          "evidence": [
+            "callback",
+            "quinn_account",
+            "trace_review",
+            "voicemail"
+          ],
+          "misjudged": true,
+          "outcome": "leverage",
+          "rash": true,
+          "reactions": [
+            "batista",
+            "rita"
+          ],
+          "repaired": true,
+          "reviewed": true,
+          "version": 1
+        },
+        "original_stage": 5,
+        "original_trust": 2,
+        "field_complete": true,
+        "page_errors": [],
+        "console_errors": [],
+        "physical_input": true
+      }
+    },
+    "harness_corrections": [
+      "Aim beside the solid apartment chair",
+      "Walk around the writing desk on the route to Rita",
+      "Use the established corridor from the Metro desk after reload"
+    ],
+    "checkpoint_origin_remapping": "Only test origin/port changes; localStorage game values were captured from actual input and were not fabricated.",
+    "hosted_evidence": "Final focused hosted check and timed performance sample will be recorded in the release notes; no second full investigation replay."
+  },
+  "artifacts": {
+    "m4-browser-site-0.9.0.zip": {
+      "bytes": 48453777,
+      "sha256": "0262fabd9511b90fdf01dd5f5c51441637566127f5bbd6bf5394696e8477ce3d"
+    },
+    "index.pck": {
+      "bytes": 38668824,
+      "sha256": "7864b1ac3142a57f3b469d09ad8dc477eae6fb72ffd3bace4e5402b822ba7385"
+    }
+  },
+  "storage": {
+    "project_bytes": 338260318,
+    "project_start_bytes": 338136559,
+    "project_growth_bytes": 123759,
+    "web_bytes": 78505120,
+    "web_growth_bytes": 21376,
+    "cache_bytes": 54479275,
+    "assets_bytes": 56529917,
+    "new_asset_bytes": 0,
+    "free_disk_bytes": 831818559488,
+    "drive_free_change_bytes": -1466867712,
+    "note": "Measured before the final verification-document commit. Project includes Git/cache/export (overlapping subsets). The ZIP is separate. Drive changes include unrelated system/application activity; do not attribute them to these small source changes."
+  },
+  "limitations": [
+    "Human 20-30 minute pacing not independently validated",
+    "Text dialogue and existing idle animations; no voiced/edited cutscenes",
+    "No fresh cross-browser, physical low-end hardware, accessibility certification or endurance test",
+    "No new schedules, environments or graphical overhaul"
+  ]
+}

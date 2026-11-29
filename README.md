@@ -1,10 +1,10 @@
 # Homicidal Tendencies — Miami Metro
 
-**[Play the browser foundation](https://giovanni-67.github.io/homicidal-tendencies-godot/)**
+**[Play the browser game](https://giovanni-67.github.io/homicidal-tendencies-godot/)**
 
 A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore records and witness accounts in different orders, compare contradictions, weigh competing hypotheses and submit a supported finding. An unsupported allegation damages trust but can be corrected.
 
-**Status:** playable investigation foundation with the Mile Nine marsh follow-up. The nine-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. The Second Signature continues both completed reports through apartment preparation, a staged Quinn interview and two persistent narrative outcomes. NPC schedules remain pending. Harry remains optional text hints. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
+**Status:** playable first story loop, from Missing Sample through Mile Nine and The Second Signature. The nine-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. The Second Signature continues both completed reports through apartment preparation, a staged Quinn interview and two persistent narrative outcomes. NPC schedules remain pending. Harry remains optional text hints. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
 
 ## Available now
 

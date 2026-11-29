@@ -49,6 +49,7 @@ func verify() -> void:
 	check([original.stage,original.trust,original.evidence,original.comparisons]==preserved,"Story never mutates prior findings/trust")
 	var game=load("res://scripts/metro.gd").new();root.add_child(game)
 	await physics_frame
+	game.story=Story.new();game.story_flow=load("res://scripts/story_flow.gd").new(game,game.story)
 	game.state.stage=5;game.wetland.completed=true
 	game.story.collect("callback")
 	for id in ["trace_review","voicemail","quinn_account"]:game.story.collect(id)
@@ -66,5 +67,9 @@ func verify() -> void:
 	for node in game.office.get_children():
 		if node.get_meta("cast_id","")=="quinn":check(node.position.is_equal_approx(Vector3(4.5,0,-1.5)),"Reset restores bullpen cast position")
 	game.close_panel(false)
+	var apartment=load("res://scripts/apartment.gd").new();root.add_child(apartment);apartment.position=Vector3(50,0,0)
+	game.player.position=Vector3(43,0,3.1);game.player.yaw=-PI/2;game.player.pitch=-.43
+	for i in range(5):await physics_frame
+	check(game.player.focus_hit().get("id")=="home_notes","Apartment notes reachable from beside solid chair")
 	print("STORY PASS / failures ",failures)
 	quit(0 if failures==0 else 1)

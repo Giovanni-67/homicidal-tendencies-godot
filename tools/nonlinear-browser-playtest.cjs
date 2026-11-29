@@ -4,11 +4,14 @@ const fs=require('node:fs/promises');const path=require('node:path');const asser
 const state=()=>p.locator('canvas').getAttribute('data-game-state').then(JSON.parse);const shot=async n=>{await p.waitForTimeout(200);await p.screenshot({path:path.join(out,n+'.png')});};const choose=async n=>{for(let i=0;i<n;i++)await p.keyboard.press('Tab');await p.keyboard.press('Enter');await p.waitForTimeout(300)};const walk=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k);await p.waitForTimeout(100)};
 async function go(axis,target){
  console.log('GO',axis,target);
+ let previousDistance=Infinity,blocked=0;
  for(let i=0;i<100;i++){
   const current=await state();
   if(current.dialog==='QUINN / BANK CLOSURE')return;
   const distance=target-current.position[axis];
   if(Math.abs(distance)<.1)return;
+  blocked=Math.abs(distance-previousDistance)<.005?blocked+1:0;previousDistance=distance;
+  if(blocked>=6)throw Error(`Movement blocked toward ${axis}:${target} at ${current.position}; ${current.last_blocker}`);
   const yaw=current.yaw;
   const directions={w:[-Math.sin(yaw),-Math.cos(yaw)],s:[Math.sin(yaw),Math.cos(yaw)],d:[Math.cos(yaw),-Math.sin(yaw)],a:[-Math.cos(yaw),Math.sin(yaw)]};
   const component=axis===0?0:1;
@@ -16,7 +19,7 @@ async function go(axis,target){
   await walk(key,Math.min(500,Math.max(20,Math.abs(distance)*(current.crouched?500:220))));
   await p.waitForTimeout(150);
  }
- throw Error('Navigation failed '+axis+' -> '+target+' '+JSON.stringify(await state()));
+ throw Error('Navigation failed '+axis+' -> '+target);
 }
 let mx=0,my=0;async function turn(yaw,pitch){for(let attempt=0;attempt<3;attempt++){await p.waitForTimeout(150);const v=await state();if(Math.abs(v.yaw-yaw)<0.025&&Math.abs(v.pitch-pitch)<0.025)return;mx+=(v.yaw-yaw)/0.002;my+=(v.pitch-pitch)/0.002;await Promise.race([p.mouse.move(mx,my),new Promise((_,reject)=>setTimeout(()=>reject(Error("Mouse event timed out")),5000))]);await p.waitForTimeout(200);}const got=await state();assert(Math.abs(got.yaw-yaw)<0.05,'Mouse yaw failed '+JSON.stringify(got));}
 async function pick(label){await p.waitForFunction(label=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).choices.includes(label),label);const labels=(await state()).choices;const i=labels.indexOf(label);assert(i>=0,'Missing choice '+label+' '+JSON.stringify(labels));await choose(i);}
@@ -146,4 +149,4 @@ let local;try{
   await memorySession.detach();
  }
  assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({wrong,final:await state(),errors,logs,profiles,travelCycles,physicalInput:true},null,2));console.log('NONLINEAR CASE PASS',wrong?'recovery':'clean');
-}catch(e){console.error({errors,logs,state:await state().catch(()=>null)});await shot('failure');throw e;}finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await c.close();await b?.close();await local?.close();}})().catch(e=>{console.error(e);process.exitCode=1});
+}catch(e){await c.storageState({path:path.join(out,'failure-checkpoint.json')}).catch(()=>{});console.error({errors,logs,state:await state().catch(()=>null)});await shot('failure');throw e;}finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await c.close();await b?.close();await local?.close();}})().catch(e=>{console.error(e);process.exitCode=1});

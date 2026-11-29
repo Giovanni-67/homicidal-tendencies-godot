@@ -79,7 +79,7 @@ func conversation(id: String) -> bool:
 		panel(id.to_upper()+" / THE EVENING",lines[id],choices);return true
 	return false
 func encounter() -> void:
-	var setting="Lundy sits across the room, listening." if state.approach=="witnessed" else "The other chair is empty. The door stays unlocked."
+	var setting="Lundy waits across the room, listening." if state.approach=="witnessed" else "The other chair is empty. The door stays unlocked."
 	if state.beat==0:
 		panel("INTERVIEW / THE ENVELOPE",setting+"\n\nQuinn rests a sealed envelope beside the table. 'You think I made her disappear. I took her name off a copy. That's what I did. There's a difference.'\n\nDEXTER: There is always a difference. Tonight I have to decide whether I care about it.",[choice("Place the duplicate and callback beside the envelope",encounter_next),choice("Leave the meeting open",host.close_panel)])
 	elif state.beat==1:
