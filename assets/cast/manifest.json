@@ -200,9 +200,9 @@
       "cast_group": "supporting",
       "location": "memory",
       "path": "assets/cast/harry.glb",
-      "bytes": 1835324,
-      "sha256": "934a76018b64195ce4897afe083a8739d9b2141e6d51691cfd57a073041bb9fa",
-      "triangles": 38826,
+      "bytes": 1835528,
+      "sha256": "4c0ada7fe6fd84aee787172bca298d8db52313eca36227e541bd75d7ecaee97d",
+      "triangles": 38834,
       "joints": 52,
       "clips": [
         "Idle",

@@ -1,8 +1,9 @@
 extends Node3D
+const Surfaces=preload("res://scripts/surface_palette.gd")
 var cream := material(Color("c6c9bb"))
 var teal := material(Color("788d8b"))
 var dark := material(Color("303b3b"))
-var wood := material(Color("795b3f"))
+var wood := Surfaces.surface("oak",Color("cbb693"))
 var paper := material(Color("e2decb"))
 var screen := material(Color("244d53"), true)
 var actors: Array = []
@@ -185,6 +186,27 @@ func desktop_prop(id: String, pos: Vector3, width: float) -> Node3D:
 	prop.add_to_group("desktop_prop")
 	return prop
 
+func furnishing(id: String, pos: Vector3, width: float, yaw: float = 0.0) -> Node3D:
+	var prop := imported("res://assets/props/furniture/"+id+".glb",pos,width)
+	prop.name=id
+	prop.rotation.y=yaw
+	for mesh in prop.find_children("*","MeshInstance3D",true,false):
+		for index in range(mesh.mesh.get_surface_count()):
+			var old: Material=mesh.get_active_material(index)
+			var label: String=old.resource_name.to_lower()
+			var mat: Material=Surfaces.surface("oak") if "wood" in label else Surfaces.surface("linen",Color("7e8962")) if label in ["carpet","pillow"] else Surfaces.surface("enamel",Color("c6c6bc"))
+			mesh.set_surface_override_material(index,mat)
+	return prop
+
+func task_light(pos: Vector3, warm: bool = false) -> void:
+	var lamp:=OmniLight3D.new()
+	lamp.position=pos
+	lamp.light_color=Color("ffce8c") if warm else Color("dbe9ed")
+	lamp.light_energy=.32
+	lamp.omni_range=2.6
+	lamp.shadow_enabled=false
+	add_child(lamp)
+
 func notice_board(pos: Vector3, texture_name: String, identity: String, size: Vector2, yaw: float = 0) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = identity.to_pascal_case()
@@ -229,6 +251,8 @@ func glass_partition(pos: Vector3, length: float, along_z: bool = false, blinds:
 	var glass := material(Color(.68,.79,.78,.12))
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.roughness=.2
+	glass.metallic=.08
 	var size := Vector3(.045,2.55,length) if along_z else Vector3(length,2.55,.045)
 	var pane := box(pos+Vector3(0,1.65,0),size,glass,true)
 	# Closed blinds are cover; transparent unblinded glass blocks movement only.
@@ -250,14 +274,14 @@ func lighting(warm: bool = false) -> void:
 	e.background_color = Color("b8cbd2")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("eee6d2") if warm else Color("e5ece9")
-	e.ambient_light_energy = .4
+	e.ambient_light_energy = .3 if warm else .32
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-34,175,0)
 	sun.light_color = Color("ffe1aa") if warm else Color("eeeadd")
-	sun.light_energy = .85
+	sun.light_energy = .72 if warm else .65
 	sun.shadow_enabled = true
 	add_child(sun)
 	for x in [-8,5]:
@@ -265,13 +289,13 @@ func lighting(warm: bool = false) -> void:
 			var light := OmniLight3D.new()
 			light.position = Vector3(x,2.65,z)
 			light.light_color = Color("fff0d5") if warm else Color("edf5ec")
-			light.light_energy = .45
-			light.omni_range = 10
+			light.light_energy = .4 if warm else .52
+			light.omni_range = 8
 			light.shadow_enabled = z == -4
 			add_child(light)
 func ceiling(extent: Vector2, center: Vector3 = Vector3.ZERO) -> void:
 	var beam := material(Color("829b9e"))
-	box(center+Vector3(0,3.3,0),Vector3(extent.x,.12,extent.y),cream,true)
+	box(center+Vector3(0,3.3,0),Vector3(extent.x,.12,extent.y),Surfaces.surface("ceiling"),true)
 	for x in range(int(-extent.x/2),int(extent.x/2),2):
 		box(center+Vector3(x,3.2,0),Vector3(.025,.03,extent.y),material(Color("aeb6b1")))
 	for z in range(int(-extent.y/2),int(extent.y/2),2):

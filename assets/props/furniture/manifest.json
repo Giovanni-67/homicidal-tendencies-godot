@@ -1,0 +1,83 @@
+[
+  {
+    "file": "loungeChair.glb",
+    "bytes": 9648,
+    "sha256": "ddfe6bc4b3451bca61666d7b614552d6ed2a03d82fc76244b72ae3155874dc6c",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "archiveMember": "Models/GLTF format/loungeChair.glb"
+  },
+  {
+    "file": "tableCoffee.glb",
+    "bytes": 8256,
+    "sha256": "e38bea760fbd514efbb75528d09b4752c91af44677bbb97e6d4386c263525179",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "archiveMember": "Models/GLTF format/tableCoffee.glb"
+  },
+  {
+    "file": "lampRoundFloor.glb",
+    "bytes": 6600,
+    "sha256": "50fe1b5b588edf15bfa9cc880f71a02a4fda6036350b24733d0ef4de5cc5e908",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "archiveMember": "Models/GLTF format/lampRoundFloor.glb"
+  },
+  {
+    "file": "lampRoundTable.glb",
+    "bytes": 6604,
+    "sha256": "75bb644caaa3da003b4fcad7a931722dd61cd2858aab70cf660021d5061fa1b2",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "archiveMember": "Models/GLTF format/lampRoundTable.glb"
+  },
+  {
+    "file": "bookcaseOpen.glb",
+    "bytes": 18020,
+    "sha256": "750702218d68c062b15dfef6ab06a4014d1cfa8bd05f02e57c53b7e13bec157c",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "archiveMember": "Models/GLTF format/bookcaseOpen.glb"
+  },
+  {
+    "file": "books.glb",
+    "bytes": 6864,
+    "sha256": "b8dc56e5d29f6fc1f4727fccb1b9642627fee9942c48060a00034e98df02701c",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "archiveMember": "Models/GLTF format/books.glb"
+  },
+  {
+    "file": "kitchenSink.glb",
+    "bytes": 23480,
+    "sha256": "7b9610277d71f00dcf1bba49cf4d98d77ce5177e84bf76c7da2f8893e542f743",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "archiveMember": "Models/GLTF format/kitchenSink.glb"
+  },
+  {
+    "file": "kitchenStove.glb",
+    "bytes": 54324,
+    "sha256": "3239edb36295dfca9530a9b9a6ad0aff98ce62e7cf8d13ca2a5a1a6b2a904656",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "archiveMember": "Models/GLTF format/kitchenStove.glb"
+  },
+  {
+    "file": "kitchenCoffeeMachine.glb",
+    "bytes": 13332,
+    "sha256": "063f582c6fa0f00a9f24e3393dac2295491c4becdaf5513c893ab1a2826b6ec3",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "archiveMember": "Models/GLTF format/kitchenCoffeeMachine.glb"
+  }
+]

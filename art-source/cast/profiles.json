@@ -371,7 +371,7 @@
     "skin": "middleage_caucasian_male_1k",
     "outfit": "male_casualsuit01",
     "hair": "short04",
-    "hairColor": "#6d675a",
+    "hairColor": "#99978b",
     "browColor": "#6c6255",
     "hairShape": [
       1.01,
@@ -385,7 +385,7 @@
     "morphs": {
       "macro/sexM": 1,
       "macro/caucasianM": 1,
-      "macro/ageOldM": 0.42,
+      "macro/ageOldM": 0.68,
       "macro/weightDownM": 0.1,
       "head/head-scale-vert-incr": 0.14,
       "head/head-square": 0.17,

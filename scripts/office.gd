@@ -3,9 +3,9 @@ func _ready() -> void:
 	set_meta("reference_layout",true)
 	lighting()
 	cream = wall_finish()
-	var floor_mat := material(Color("c6c8b9"))
+	var floor_mat := Surfaces.surface("terrazzo",Color("91a79d"))
 	box(Vector3(0,-.12,0),Vector3(26,.2,22),floor_mat,true)
-	box(Vector3(4,-.014,0),Vector3(15,.015,15.2),material(Color("deded0")))
+	box(Vector3(4,-.014,0),Vector3(15,.015,15.2),Surfaces.surface("terrazzo",Color("e3dfcb")))
 	# Continuous circulation border frames the lighter bullpen floor.
 	for z in [-8,8]:box(Vector3(4,-.005,z),Vector3(17,.018,.26),material(Color("939f96")))
 	for x in [-13,13]:box(Vector3(x,1.65,0),Vector3(.18,3.3,22),cream,true)
@@ -36,8 +36,8 @@ func _ready() -> void:
 	box(Vector3(-.2,1.23,8.7),Vector3(5.6,.09,1),dark,true)
 	sign_text("MIAMI METRO / HOMICIDE",Vector3(-.2,.82,9.14),21)
 	# Blue lab benches and yellow rear cabinetry, inferred from the photo set.
-	var blue := material(Color("27758f"))
-	var yellow := material(Color("b9a14a"))
+	var blue := Surfaces.surface("enamel",Color("39869c"))
+	var yellow := Surfaces.surface("enamel",Color("c9ae58"))
 	var bench := box(Vector3(-12.15,.46,-1),Vector3(1.35,.92,13),blue,true)
 	bench.name = "LabBenchWest"
 	box(Vector3(-12.15,.96,-1),Vector3(1.45,.08,13.15),paper,true)
@@ -123,6 +123,29 @@ func _ready() -> void:
 	box(Vector3(5.2,1.2,10.7),Vector3(.8,.6,.05),paper)
 	sign_text("FIELD TRAVEL\nMILE NINE",Vector3(5.2,1.23,10.65),16,PI)
 	interact("wetland_travel","Review Mile Nine travel",Vector3(5.2,1.3,10.6),Vector3(.9,.8,.2))
+	# Storage stays at the perimeter, clear of authored work points and evidence.
+	for z in [-4.6,-2.8]:
+		var storage:=furnishing("bookcaseOpen",Vector3(12.35,0,z),1.05,PI/2)
+		prop_collision(storage)
+		for y in [.45,.9,1.35]:
+			var books:=furnishing("books",Vector3(12.25,y,z),.55,PI/2)
+			books.name="DepartmentBinders"
+	notice_board(Vector3(12.85,2.2,.8),"case_review","Duty and case assignments",Vector2(1.4,.9),-PI/2)
+	# Real lamp models and small labelled specimens dress the existing lab bench.
+	for z in [-3.5,1.65]:
+		furnishing("lampRoundTable",Vector3(-12.35,1.01,z),.3)
+		task_light(Vector3(-12.1,1.5,z))
+	box(Vector3(-12,1.015,-6),Vector3(.48,.03,.32),dark)
+	var glass_sample:=material(Color("95b9ae"))
+	for x in range(4):
+		for z in range(2):
+			cylinder(Vector3(-12.16+x*.105,1.1,-6.07+z*.14),.027,.14,glass_sample)
+			cylinder(Vector3(-12.16+x*.105,1.18,-6.07+z*.14),.031,.025,blue)
+	for z in [-5.4,-2.7,.1,2.8]:
+		box(Vector3(-12.68,2.15,z),Vector3(.44,.7,1.8),blue,true)
+		box(Vector3(-12.44,2.15,z),Vector3(.035,.025,.5),dark)
+	# A dark skirting rail grounds walls without adding obstacles.
+	for x in [-12.85,12.85]:box(Vector3(x,.065,0),Vector3(.04,.13,21.7),dark)
 	batch_static_boxes()
 
 func toggle_interview() -> bool:
