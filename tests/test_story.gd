@@ -63,6 +63,12 @@ func verify() -> void:
 			colliders+=1;check(node.position.is_equal_approx(Vector3(10.3,.95,7.5)),"Quinn collider follows visual")
 	check(actors==1 and colliders==1,"No duplicated cast or interaction bodies")
 	game.story_flow.encounter();check(game.visible_choices.has("Place the duplicate and callback beside the envelope"),"Existing panel presents encounter")
+	game.story.advance();game.story.advance();game.story.decide("record")
+	game.story_flow.aftermath("doakes")
+	check(game.visible_choices.has("Discuss Doakes's concerns"),"Aftermath preserves the existing professional scrutiny conversation")
+	game.state.collect("file")
+	game.discuss_doakes()
+	check(game.visible_choices.has("Explain the recorded case work"),"Recorded work remains available as a response after story completion")
 	game.story.approach="";game.story_flow.stage_meeting()
 	for node in game.office.get_children():
 		if node.get_meta("cast_id","")=="quinn":check(node.position.is_equal_approx(Vector3(4.5,0,-1.5)),"Reset restores bullpen cast position")
