@@ -4,20 +4,21 @@
 
 A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore records and witness accounts in different orders, compare contradictions, weigh competing hypotheses and submit a supported finding. An unsupported allegation damages trust but can be corrected.
 
-**Status:** playable first story loop, from Missing Sample through Mile Nine and The Second Signature. The nine-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. The Second Signature continues both completed reports through apartment preparation, a staged Quinn interview and two persistent narrative outcomes. NPC schedules remain pending. Harry remains optional text hints. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
+**Status:** playable first story loop, from Missing Sample through Mile Nine and The Second Signature. The ten-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. The Second Signature continues both completed reports through apartment preparation, a staged Quinn interview and two persistent narrative outcomes. Four priority colleagues have lightweight work routines and remembered reactions. Harry appears as an optional, nonblocking memory with contextual subtitles; comprehensive schedules remain outside this slice. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
 
 ## Available now
 
 - First- and third-person movement, crouch view, collision-limited corner peeking and camera obstruction checks.
 - Reach- and occlusion-checked contextual interactions and a readable two-page case file.
-- Dexter as the playable character; Debra, Masuka, Doakes, Batista, Matthews, Quinn and Lundy in the precinct, with Rita at home. Main-menu primary/supporting galleries show all nine profiles.
+- Dexter as the playable character; Debra, Masuka, Doakes, Batista, Matthews, Quinn and Lundy in the precinct, with Rita at home. Main-menu primary/supporting galleries show all ten profiles.
 - Lundy fills the planned investigative authority role; Matthews remains department command. Maria LaGuerta is excluded.
 - Contextual conversations, evidence comparison, notebook deductions and recoverable wrong accusations.
 - The Second Signature: compare an omitted witness signature and conflicting accounts, prepare at home, choose a witnessed or private Quinn interview, and return to Batista and Rita. Put testimony on record or retain private leverage; a late correction can repair harm without erasing the decision.
 - Separate case/settings persistence, conflict-checked remapping, text-size controls and sensitivity.
 - An evidence-gated trip to Mile Nine: examine a cooler tag, survey log and optional field observations, compare records, recover from an unsupported field claim, and report back to Batista. The original case outcome stays intact.
 - A closed-bank patrol encounter with actual shrub cover, an unobserved approach or a recoverable supervised inspection. Compressed ambient sound has a saved volume/mute setting.
-- Optional tiered Harry text hints after stalled investigation with searching or unsuccessful interactions; standing still alone does not trigger them.
+- Optional tiered Harry guidance on request: a physical, fading memory beside Dexter with contextual subtitles, safe placement and no blocking collider.
+- Batista, Debra, Doakes and Masuka walk between work points, review documents, work at equipment, face Dexter in conversations and occasionally exchange a line. Saved rapport and optional initiated conversations extend existing case/story reactions.
 - Reference-led bullpen/lab architecture, an opening interview door, precinct exit travel, apartment shelving/shutters, telephone and notebook interactions.
 - Reviewed lightweight office/lab props with complete source records: monitors with integrated stands, chairs, phones, keyboards, microscopes and stools. CC BY credits are available under About; no Unreal runtime required.
 
@@ -45,3 +46,5 @@ The optional **Archive stealth exercise** adds a patrolling observer, real cover
 `tools/stealth-browser-playtest.cjs` supports `--serve-local` with `--collision-only`, `--stealth`, `--social` or `--storage-failure`. `tools/performance-probe.cjs` runs serial desktop Chrome samples against the currently hosted baseline and local candidate. Both reuse the existing Playwright setup and close their test-owned sessions.
 
 Story progress uses a separate validated checkpoint; older completed investigations unlock it without restarting. See [Milestone 4 scope and verification](docs/MILESTONE-4.md).
+
+See [Milestone 5 routines, cast, source records and verification](docs/MILESTONE-5.md).

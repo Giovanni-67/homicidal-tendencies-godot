@@ -41,7 +41,7 @@ func verify() -> void:
   if not require("walk" in actor.animation.current_animation.to_lower(),record.id+" needs reusable locomotion"): return
   actor.free()
  identities.sort()
- if not require(identities==["batista","debra","dexter","doakes","lundy","masuka","matthews","quinn","rita"],"Exactly the intended nine reference cast profiles"): return
+ if not require(identities==["batista","debra","dexter","doakes","harry","lundy","masuka","matthews","quinn","rita"],"The intended ten reference cast profiles, including memory-only Harry"): return
  var office = load("res://scripts/office.gd").new()
  root.add_child(office)
  var placed: Array[String] = []

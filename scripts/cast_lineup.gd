@@ -21,7 +21,7 @@ func _ready() -> void:
   var actor=load("res://scripts/cast.gd").new()
   add_child(actor)
   var group_start:=0 if records[i].cast_group=="primary" else 5
-  var count:=5 if group_start==0 else 4
+  var count:=5
   actor.position.x=(i-group_start-(count-1)*.5)*1.06
   actor.setup_identity(records[i].id)
   actors.append(actor)

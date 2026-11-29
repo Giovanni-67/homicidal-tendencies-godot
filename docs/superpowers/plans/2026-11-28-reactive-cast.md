@@ -1,0 +1,13 @@
+# Milestone 5 implementation and verification budget
+
+Extend the current Godot cast/navigation/dialogue. No new engine, dependencies, environment overhaul or campaign replay. Preserve untracked audits.
+
+1. Add a shared Metro navigation grid and four small work-routine FSMs. Replace each actor's stationary interaction body with a moving capsule; cache paths, stagger decisions, yield to people, stop near Dexter, freeze during panels and turn the speaker. Keep Quinn/Lundy story staging intact. Standing work, document review and short coworker exchanges satisfy this slice; no scheduling simulation.
+2. Derive contextual memories from the existing case, social and story records. Save only new rapport, unique responses and optional initiated-conversation offers in a separate validated record. Reuse conversation panels and preserve every existing option, including Doakes scrutiny.
+3. Tune the five priority authored profiles against the supplied photos; reuse pinned CC0 inputs. Add Harry using the same rig/skin/hair family and the official Showtime portrait as reference only. Add bounded work/review/talk poses without changing staggered idle optimization. Update hashes/license inventories and cast checks for ten identities, excluding LaGuerta.
+4. H summons a physical Harry at a collision/visibility-checked nearby spot, with brief fades, no physics or interaction body, existing contextual subtitles and explicit dismissal. Remove him on travel or panel exit.
+5. Targeted native: routine paths/physical movement/yield/recovery/facing, dialogue context/unique consequences/atomic saves/legacy absence, Harry placement/nonblocking/dismissal, existing cast/lineup/collision/story/stealth checks affected by changes. Test new save failures and preserve legacy outcome fields.
+6. One candidate export and one focused browser acceptance: observe all four moving, use physical controls to approach/interact/read documents, see an initiated exchange, answer/reload a relationship, summon/dismiss Harry, check completed-story/scrutiny access from a real checkpoint. Capture representative gameplay and gallery screenshots; take one short timed performance sample against retained v0.9.1 desktop evidence. Scoped retests only for failures.
+7. Review, commit/push/PR/checks/merge, publish one verified v0.10 release and focused hosted smoke. Measure project/assets/cache/export/archive/free disk. Final cursor check after closing owned browser sessions. Stop after M5.
+
+Reference photos are visual references only, not textures or redistributable art. No external asset scripts/installers. Likeness remains a stylized approximation, evaluated at normal game distance rather than claimed as an actor scan.

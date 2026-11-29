@@ -13,7 +13,7 @@ $archiveOutput = & python (Join-Path $PSScriptRoot 'tools/archive_cast_textures.
 if($LASTEXITCODE -ne 0){throw 'Cast texture archiving failed'}
 $archived = $archiveOutput | ConvertFrom-Json
 if($archived.moved -gt 0){Run-Godot @('--editor','--import')}
-foreach ($test in @('test_rules','test_persistence','test_cast','test_environment','test_props','test_lineup','test_collision','test_stealth','test_wetland','test_batching','test_story')) { Run-Godot @('--script',"res://tests/$test.gd") }
+foreach ($test in @('test_rules','test_persistence','test_cast','test_environment','test_props','test_lineup','test_collision','test_stealth','test_wetland','test_batching','test_story','test_reactive')) { Run-Godot @('--script',"res://tests/$test.gd") }
 python (Join-Path $PSScriptRoot 'tools/verify_assets.py')
 if($LASTEXITCODE -ne 0){throw 'Asset verification failed'}
 python (Join-Path $PSScriptRoot 'tools/verify_prop_assets.py')

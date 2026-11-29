@@ -134,7 +134,7 @@ function makeRig(p){
   const local=world.map((m,i)=>meta.bones[i].parent<0?m.clone():world[meta.bones[i].parent].clone().invert().multiply(m));
   return {world,local};
 }
-function poses(rig,profile,time,walk=false){
+function poses(rig,profile,time,walk=false,activity="Idle"){
   const wave=Math.sin(time*Math.PI*2),breath=Math.sin(time*Math.PI/2+profile.phase);
   return meta.bones.map((b,i)=>{
     const pos=V(),q=new T.Quaternion(),scale=V();rig.local[i].decompose(pos,q,scale);
@@ -143,6 +143,9 @@ function poses(rig,profile,time,walk=false){
     if(/:(Left|Right)ForeArm$/.test(b.name)){axis=V(1,0,0);angle=profile.elbow+(walk?Math.max(0,wave*side)*.3:breath*.015);}
     if(walk&&/:(Left|Right)UpLeg$/.test(b.name)){axis=V(1,0,0);angle=side*wave*.40;}
     if(walk&&/:(Left|Right)Leg$/.test(b.name)){axis=V(1,0,0);angle=-Math.max(0,side*wave)*.50;}
+    if(activity==="Review"&&/:(Left|Right)ForeArm$/.test(b.name)){axis=V(1,0,0);angle=-1.08+breath*.025;}
+    if(activity==="Work"&&/:(Left|Right)ForeArm$/.test(b.name)){axis=V(1,0,0);angle=-.85+wave*.045;}
+    if(activity==="Talk"&&/:(Left|Right)ForeArm$/.test(b.name)){axis=V(1,0,0);angle=-.25+(side===1?breath*.1:0);}
     if(axis){
       const parentQ=new T.Quaternion();if(b.parent>=0)rig.world[b.parent].decompose(V(),parentQ,V());
       const extra=parentQ.clone().invert().multiply(new T.Quaternion().setFromAxisAngle(axis,angle)).multiply(parentQ);
@@ -168,12 +171,12 @@ function generate(profile){
   const paintSkin=profile.beard||profile.scalpClean||profile.id==='doakes'||profile.id==='masuka';
   parts.push(part(pos,bodyUV,bodyJ,bodyW,visible,material('skin',(paintSkin?profile.id+'_skin':profile.skin)+'.webp',profile.skinTint||'#ffffff')));
   if(profile.suit||profile.dress){
-    parts.push(part(outfit.pos,profile.pattern?fabricUV(outfit):outfit.uv,outfit.j,outfit.w,outfit.indices,material(profile.suit?'formal-suit':'dress',profile.pattern?profile.pattern+'.webp':outfit.record.texture,'#ffffff')));
+    parts.push(part(outfit.pos,profile.pattern?fabricUV(outfit):outfit.uv,outfit.j,outfit.w,outfit.indices,material(profile.suit?'formal-suit':'dress',profile.pattern?profile.pattern+'.webp':profile.whiteTop?outfit.record.texture.replace('.webp','_white.webp'):outfit.record.texture,'#ffffff')));
   }else{
     const waist=profile.height*.56;
     const top=clipGarment(outfit,[[1,waist-.015,1],...(profile.shortSleeve?[[0,-sleeveEnd,1],[0,sleeveEnd,-1]]:[])]);
     const pants=clipGarment(lower,[[1,waist,-1]]);
-    parts.push(part(top.pos,profile.pattern?fabricUV(top):top.uv,top.j,top.w,top.indices,material('shirt',profile.pattern?profile.pattern+'.webp':outfit.record.texture,profile.pattern?'#ffffff':profile.shirt)));
+    parts.push(part(top.pos,profile.pattern?fabricUV(top):top.uv,top.j,top.w,top.indices,material('shirt',profile.pattern?profile.pattern+'.webp':profile.whiteTop?outfit.record.texture.replace('.webp','_white.webp'):outfit.record.texture,profile.pattern?'#ffffff':profile.shirt)));
     parts.push(part(pants.pos,profile.pantsLight?fabricUV(pants):pants.uv,pants.j,pants.w,pants.indices,material('trousers',profile.pantsLight?'fabric_stone.webp':lower.record.texture,profile.pants)));
   }
   const attach=(id,mat)=>{const q=fitted(id,p);parts.push(part(q.pos,q.uv,q.j,q.w,q.indices,mat||material(id,q.record.texture,'#ffffff',q.record.transparent)));return q;};
@@ -183,10 +186,11 @@ function generate(profile){
   attach(profile.shoes||'shoes02',material('shoes',shoes.record.texture,'#55504b'));
   if(profile.hair){
     const hair=fitted(profile.hair,p);let index=hair.indices;
+    if(profile.hairShape)for(let i=0;i<hair.pos.length;i+=3){hair.pos[i]*=profile.hairShape[0];hair.pos[i+1]=profile.height*.94+(hair.pos[i+1]-profile.height*.94)*profile.hairShape[1];hair.pos[i+2]*=profile.hairShape[2];}
     if(profile.recedingHair){const kept=[];for(let i=0;i<index.length;i+=3){const ids=[index[i],index[i+1],index[i+2]],x=ids.reduce((s,v)=>s+Math.abs(hair.pos[v*3]),0)/3,y=ids.reduce((s,v)=>s+hair.pos[v*3+1],0)/3,z=ids.reduce((s,v)=>s+hair.pos[v*3+2],0)/3;if(!(x<.045&&z>.10&&y<profile.height-.08))kept.push(...ids);}index=new Float32Array(kept);}
     parts.push(part(hair.pos,hair.uv,hair.j,hair.w,index,material('hair',hair.record.texture,profile.hairColor,true)));
   }
-  if(profile.hat)attach(profile.hat,material('hat',proxy(profile.hat).record.texture,profile.hatColor||'#ffffff'));
+  if(profile.hat){const hat=fitted(profile.hat,p);if(profile.hatShape)for(let i=0;i<hat.pos.length;i+=3){hat.pos[i]*=profile.hatShape[0];hat.pos[i+2]*=profile.hatShape[2];}parts.push(part(hat.pos,hat.uv,hat.j,hat.w,hat.indices,material('hat',hat.record.texture,profile.hatColor||'#ffffff')));}
   const head=meta.bones.findIndex(b=>b.name.endsWith(':Head')),chest=meta.bones.findIndex(b=>b.name.endsWith(':Spine2'));
   const eyecenter=V();let en=0;for(let i=0;i<eye.pos.length;i+=3){eyecenter.add(V(eye.pos[i],eye.pos[i+1],eye.pos[i+2]));en++;}eyecenter.multiplyScalar(1/en);
   if(paintSkin){
@@ -197,7 +201,7 @@ function generate(profile){
   const face=[];for(let i=0;i<pos.length;i+=3)if(pos[i+1]>eyecenter.y-.19&&pos[i+1]<eyecenter.y+.10&&pos[i+2]>eyecenter.z-.02)face.push(V(pos[i],pos[i+1],pos[i+2]));
   function front(x,y){let best=Infinity,z=eyecenter.z;for(const v of face){const d=(v.x-x)**2+(v.y-y)**2;if(d<best){best=d;z=v.z;}}return z+.002;}
   if(profile.glasses){
-    const dark=material('glasses-frame',null,'#39332c');dark.pbrMetallicRoughness.metallicFactor=.55;
+    const dark=material('glasses-frame',null,profile.glassesColor||'#39332c');dark.pbrMetallicRoughness.metallicFactor=.55;
     const z=front(.035,eyecenter.y)+.012;
     for(const sign of [-1,1]){
       parts.push(rigidGeometry(new T.TorusGeometry(1,.05,6,32),matrix(V(sign*.034,eyecenter.y,z),V(.031,.020,.016).multiplyScalar(profile.glassesScale||1)),head,dark));
@@ -259,22 +263,23 @@ function write(profile,parts,rig){
   const inverse=new Float32Array(meta.bones.length*16);rig.world.forEach((m,i)=>inverse.set(m.clone().invert().elements,i*16));
   const skins=[{name:'Shared-Metro-Rig',joints:meta.bones.map((_,i)=>i),skeleton:0,inverseBindMatrices:acc(inverse,'MAT4')}];
   const animations=[];
-  for(const walk of [false,true]){
+  for(const activity of ["Idle","Walk","Work","Review","Talk"]){
+    const walk=activity==="Walk";
     const frames=walk?17:9,duration=walk?1:4,times=Float32Array.from({length:frames},(_,i)=>i*duration/(frames-1));
     const samplers=[],channels=[];
     for(let bi=0;bi<meta.bones.length;bi++){
       const name=meta.bones[bi].name;if(!/:(Head|Spine1|LeftArm|RightArm|LeftForeArm|RightForeArm|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg)$/.test(name))continue;
-      const values=new Float32Array(frames*4);for(let f=0;f<frames;f++)values.set(poses(rig,profile,times[f],walk)[bi].rotation,f*4);
+      const values=new Float32Array(frames*4);for(let f=0;f<frames;f++)values.set(poses(rig,profile,times[f],walk,activity)[bi].rotation,f*4);
       samplers.push({input:acc(times,'SCALAR'),output:acc(values,'VEC4'),interpolation:'LINEAR'});channels.push({sampler:samplers.length-1,target:{node:bi,path:'rotation'}});
     }
-    animations.push({name:walk?'Walk':'Idle',samplers,channels});
+    animations.push({name:activity,samplers,channels});
   }
   nodes.push({name:profile.name,children:[0,...parts.map((_,i)=>meta.bones.length+i)]});
   if(!prepareOnly)for(const image of images)fs.copyFileSync(path.join(source,'prepared-textures',path.basename(image.uri)),path.join(output,image.uri));
   const bin=Buffer.concat(chunks),doc={asset:{version:'2.0',generator:'Homicidal Tendencies CC0 cast authoring',copyright:'MakeHuman/MPFB core assets CC0; authored cast styling and animation'},extras:{textureHashes:prepareOnly?{}:Object.fromEntries(images.map(i=>[i.uri,sha(fs.readFileSync(path.join(output,i.uri)))]))},scene:0,scenes:[{nodes:[nodes.length-1]}],nodes,meshes,skins,materials,images,textures,samplers:[{magFilter:9729,minFilter:9987,wrapS:10497,wrapT:10497}],animations,accessors,bufferViews:views,buffers:[{byteLength:bin.length}]};
   let json=Buffer.from(JSON.stringify(doc));json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);const data=Buffer.concat([bin,Buffer.alloc((4-bin.length%4)%4)]),header=Buffer.alloc(20),binHeader=Buffer.alloc(8);header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(28+json.length+data.length,8);header.writeUInt32LE(json.length,12);header.writeUInt32LE(0x4e4f534a,16);binHeader.writeUInt32LE(data.length);binHeader.writeUInt32LE(0x004e4942,4);
   const out=Buffer.concat([header,json,binHeader,data]);if(!prepareOnly)fs.writeFileSync(path.join(output,profile.id+'.glb'),out);
-  return {id:profile.id,name:profile.name,height:profile.height,role:profile.role,story_role:profile.story_role,cast_group:profile.cast_group,location:profile.location,path:'assets/cast/'+profile.id+'.glb',bytes:out.length,sha256:sha(out),triangles:parts.reduce((s,p)=>s+p.index.length/3,0),joints:meta.bones.length,clips:['Idle','Walk']};
+  return {id:profile.id,name:profile.name,height:profile.height,role:profile.role,story_role:profile.story_role,cast_group:profile.cast_group,location:profile.location,path:'assets/cast/'+profile.id+'.glb',bytes:out.length,sha256:sha(out),triangles:parts.reduce((s,p)=>s+p.index.length/3,0),joints:meta.bones.length,clips:['Idle','Walk','Work','Review','Talk']};
 }
 const results=profiles.map(generate);
 fs.writeFileSync(path.join(source,'skin-edits.json'),JSON.stringify(skinEdits));
