@@ -50,6 +50,11 @@ func verify() -> void:
 	for node_name in ["LivingSofa","LivingMediaCabinet","loungeChair","tableCoffee"]:
 		check(home.get_node(node_name).get_meta("prop_source").begins_with("res://assets/props/interiors/"),"Hero furniture retains its reviewed PBR source")
 	var coffee=home.get_node("tableCoffee")
+	var book_colors: Dictionary={}
+	for visual in home.get_node("books").find_children("*","MeshInstance3D",true,false):
+		for surface in range(visual.mesh.get_surface_count()):
+			book_colors[visual.get_active_material(surface).albedo_color]=true
+	check(book_colors.size()>=3,"Books retain distinct covers and pages rather than a shared white override")
 	for node_name in ["LivingSofa","loungeChair"]:
 		var seating=home.get_node(node_name)
 		check(seating.global_basis.z.normalized().dot((coffee.global_position-seating.global_position).normalized())>.7,"Living seating faces into the conversation group")

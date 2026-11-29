@@ -263,6 +263,8 @@ func furnishing(id: String, pos: Vector3, width: float, yaw: float = 0.0) -> Nod
 	for mesh in prop.find_children("*","MeshInstance3D",true,false):
 		for index in range(mesh.mesh.get_surface_count()):
 			var old: Material=mesh.get_active_material(index)
+			# Preserve the books' distinct cover/page colors instead of flat enamel.
+			if id=="books":continue
 			var label: String=old.resource_name.to_lower()
 			var mat: Material=Surfaces.surface("oak") if "wood" in label else Surfaces.surface("linen",Color("7e8962")) if label in ["carpet","pillow"] else Surfaces.surface("enamel",Color("c6c6bc"))
 			if label=="metaldark":
