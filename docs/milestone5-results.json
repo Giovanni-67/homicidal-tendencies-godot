@@ -1,0 +1,101 @@
+{
+  "date": "2026-11-28",
+  "milestone": 5,
+  "release": "v0.10.0-reactive-metro",
+  "native": {
+    "suites": 12,
+    "result": "passed",
+    "source_verifiers": 4,
+    "final_targeted_reactive": "passed: 31 navigation requests across the 40 simulated-second movement fixture (includes 12 station reachability probes)",
+    "final_lineup_source_check": "passed after Harry hair/shirt correction",
+    "final_story_check": "passed after completed-ending hint adjustment"
+  },
+  "browser": {
+    "primary": "Physical keyboard/mouse pass exercised all four colleagues moving, actual coworker exchange, initiated conversation, facing, all four contextual entries, Doakes recorded-work response, a physical custody document and Harry appearance/dismissal. A stale test expectation was corrected after another legitimate offer was saved.",
+    "targeted_retest": "Exact relationship record survives reload; original completed case/trust/field/story outcome retained; corrected Harry model appears and dismisses.",
+    "legacy_public_outcome": "record",
+    "legacy_ended": true,
+    "legacy_stage": 5,
+    "legacy_trust": 2,
+    "field_completed": true,
+    "relationships": {
+      "offered": [
+        "debra:signature_record",
+        "batista:signature_record"
+      ],
+      "pending": "batista:signature_record",
+      "rapport": {
+        "batista": 0,
+        "debra": 1,
+        "doakes": 0,
+        "masuka": 0
+      },
+      "responses": [
+        "debra:signature_record"
+      ],
+      "version": 1
+    },
+    "private_outcome_hosted_check": "Performed after publication and recorded in release notes. Fixture values come unchanged from actual v0.9.1 browser-play snapshots; only test origin differs. No campaign stage setters.",
+    "screenshots": [
+      "docs/screenshots/m5-routines.png",
+      "docs/screenshots/m5-harry.png",
+      "docs/screenshots/m5-primary-cast.png"
+    ]
+  },
+  "performance": {
+    "conditions": "Serial headless Chrome 158.0.8127.88, 1440x900, same central Metro camera and completed legacy save, 3-second warmup, five-second samples. Desktop laboratory evidence, not physical low-end or endurance coverage.",
+    "baseline": {
+      "engine_fps_at_end": 220,
+      "timing": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 8.30000000000291,
+        "frames": 1104,
+        "walkingSamples": 0,
+        "samples": 18
+      }
+    },
+    "candidate": {
+      "engine_fps_at_end": 223,
+      "timing": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 8.299999999999272,
+        "frames": 1122,
+        "walkingSamples": 9,
+        "samples": 18
+      }
+    },
+    "interpretation": "No material regression in this matched sample; the 3-FPS difference is not claimed as a speedup. Walking was present in 9 of 18 sampled observations. No unchanged campaign replay or repeated optimization sweep."
+  },
+  "storage": {
+    "measured_before_screenshot_verification_commit": true,
+    "project_bytes": 353306347,
+    "project_start_bytes": 338325282,
+    "project_growth_bytes": 14981065,
+    "cache_bytes": 55491316,
+    "web_bytes": 79627152,
+    "assets_bytes": 58646501,
+    "asset_growth_bytes": 2116584,
+    "compressed_export_bytes": 49569318,
+    "free_disk_bytes": 833386283008,
+    "note": "Project includes Git/cache/export as overlapping subsets. The one new ZIP is separate. Final postpublication metrics are recorded in release notes. Drive free-space changes include unrelated applications."
+  },
+  "artifacts": {
+    "m5-browser-site-0.10.0.zip": {
+      "bytes": 49569318,
+      "sha256": "040ffd00f211aeb2b41fae1924b58d5068152c2aa1de26e0c6281872e5a1015d"
+    },
+    "index.pck": {
+      "bytes": 39790856,
+      "sha256": "2b8e85d6b9c1257720c6d3da5c8109d041aa991d4bb9cbe2a349aef64f35572c"
+    }
+  },
+  "asset_sources": "Pinned CC0 MakeHuman/MPFB inputs through the existing selected-inputs.json record. No new external 3D files or code. Official Showtime Harry photograph is visual reference only, 128293 bytes outside the game; not redistributed.",
+  "limitations": [
+    "Authored stylized likeness, not actor scans or independent recognition certification",
+    "Standing work and simple gestures; no seated work, hand/foot IK or facial performance",
+    "Secondary cast largely retains prior styling",
+    "No comprehensive schedule, environment overhaul, new engine or dependency",
+    "One optional initiated offer at a time; ignored offers do not gate progression",
+    "No physical low-end, cross-browser or crowd-endurance certification"
+  ]
+}

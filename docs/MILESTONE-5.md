@@ -33,3 +33,15 @@ Native coverage includes station reachability, real physical movement for all fo
 Browser acceptance uses keyboard/mouse input and read-only canvas observations. Completed v0.9.1 fixtures use unchanged records captured from actual earlier browser play; no campaign stages are advanced through test APIs. The primary pass exercised routines, coworker exchange, initiated conversation, response memory, all four conversations, Doakes's existing explanation and a physical case document. A test expectation incorrectly compared against a relationship snapshot taken before another legitimate saved offer; it was corrected to compare the full current record before reload. The scoped retest checked exact persistence, completed outcome retention and Harry appearance/dismissal, without replaying the campaign. See `milestone5-results.json` and the release notes for measured performance, storage and hosted verification.
 
 The visual check found a hair-trimming hole in Harry's first candidate; it was removed before release and his hair/shirt were checked again. Likeness remains an authored stylized approximation, not an actor scan or independently certified recognition result. There is no voice acting, lip sync, full seating, comprehensive schedule, crowd simulation or new environment work. Physical lower-end hardware, additional browsers and long-duration crowd endurance remain unverified.
+
+## Representative views
+
+![Coworkers meeting during Metro routines](screenshots/m5-routines.png)
+
+![Physical Harry with contextual guidance](screenshots/m5-harry.png)
+
+![The priority cast at ordinary viewing distance](screenshots/m5-primary-cast.png)
+
+Matched five-second desktop samples: engine FPS at sample end 220 before / 223 candidate; median frame interval 4.2 ms and p95 8.3 ms in both. Walking was present in 9 of 18 sampled candidate observations. This is no material regression in the tested view, not a claimed speedup or low-end guarantee.
+
+Storage before the screenshot/verification commit: project 353,306,347 bytes (+14,981,065 from start), assets 58,646,501, cache 55,491,316, raw web export 79,627,152 and one new compressed export 49,569,318 bytes. No external 3D asset downloads or new dependencies. Final hosted/private-save verification and postpublication storage appear in the [release notes](https://github.com/Giovanni-67/homicidal-tendencies-godot/releases/tag/v0.10.0-reactive-metro).
