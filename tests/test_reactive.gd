@@ -18,6 +18,14 @@ func verify() -> void:
 	check(saved.respond("batista:correction",true) and not saved.respond("batista:correction",true),"No repeat rapport farming")
 	check(saved.pending.is_empty() and saved.rapport.batista==1,"Response remembers a candid answer")
 	check(saved.save_to("user://relationships-test.json"),"Relationship save writes")
+	var manual=Saved.new()
+	check(manual.respond("batista:signature_private",true) and not manual.offer("batista:signature_private"),"Manually answered topic cannot be offered again")
+	var legacy=manual.record().duplicate(true);legacy.offered=["batista:signature_private"];legacy.pending="batista:signature_private"
+	var recovered=Saved.new()
+	check(recovered.restore(legacy) and recovered.rapport.batista==1 and recovered.responses==manual.responses and recovered.pending.is_empty(),"Known v0.10.0 stale offer preserves rapport and response history")
+	check(recovered.save_to("user://relationships-recovered-test.json"),"Recovered record can be resaved")
+	var verified=Saved.new()
+	check(verified.load_from("user://relationships-recovered-test.json") and verified.record()==recovered.record(),"Corrected checkpoint survives another reload")
 	var restored=Saved.new()
 	check(restored.load_from("user://relationships-test.json") and restored.record()==saved.record(),"Relationship reload exact")
 	var original=restored.record().duplicate(true);var corrupt=original.duplicate(true);corrupt.rapport.doakes=999
