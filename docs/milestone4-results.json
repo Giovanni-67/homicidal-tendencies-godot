@@ -1,7 +1,7 @@
 {
   "date": "2026-11-28",
   "milestone": 4,
-  "release": "v0.9.0-second-signature",
+  "release": "v0.9.1-second-signature",
   "native": {
     "suites": 11,
     "result": "passed",
@@ -82,16 +82,38 @@
       "Use the established corridor from the Metro desk after reload"
     ],
     "checkpoint_origin_remapping": "Only test origin/port changes; localStorage game values were captured from actual input and were not fabricated.",
-    "hosted_evidence": "Final focused hosted check and timed performance sample will be recorded in the release notes; no second full investigation replay."
+    "hosted_evidence": "Final focused hosted check and timed performance sample will be recorded in the release notes; no second full investigation replay.",
+    "hosted_v090": {
+      "ended": true,
+      "outcome": "record",
+      "page_errors": [],
+      "console_errors": [],
+      "package_hash_verified": true,
+      "performance": {
+        "version": "v0.9.0",
+        "timing": {
+          "medianMs": 4.199999999999818,
+          "p95Ms": 4.200000000000728,
+          "frames": 1200
+        },
+        "engine_fps": 240,
+        "browser": "158.0.8127.88",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "note": "Single warmed five-second hosted apartment sample; rendering unchanged by scrutiny-dialogue patch. Not a physical low-end or endurance result."
+      }
+    }
   },
   "artifacts": {
-    "m4-browser-site-0.9.0.zip": {
-      "bytes": 48453777,
-      "sha256": "0262fabd9511b90fdf01dd5f5c51441637566127f5bbd6bf5394696e8477ce3d"
+    "m4-browser-site-0.9.1.zip": {
+      "bytes": 48453626,
+      "sha256": "2d379acb696659a675841fa83edcafd3ea5c73b3ec32cd5cc1754c8f2dc2cb94"
     },
     "index.pck": {
-      "bytes": 38668824,
-      "sha256": "7864b1ac3142a57f3b469d09ad8dc477eae6fb72ffd3bace4e5402b822ba7385"
+      "bytes": 38668936,
+      "sha256": "dcc8f30285489a4259fba65a97f6c8e5ec92ce3811ad6b45fd15ac8002b3c610"
     }
   },
   "storage": {
@@ -112,5 +134,16 @@
     "Text dialogue and existing idle animations; no voiced/edited cutscenes",
     "No fresh cross-browser, physical low-end hardware, accessibility certification or endurance test",
     "No new schedules, environments or graphical overhaul"
-  ]
+  ],
+  "initial_artifacts": {
+    "m4-browser-site-0.9.0.zip": {
+      "bytes": 48453777,
+      "sha256": "0262fabd9511b90fdf01dd5f5c51441637566127f5bbd6bf5394696e8477ce3d"
+    },
+    "index.pck": {
+      "bytes": 38668824,
+      "sha256": "7864b1ac3142a57f3b469d09ad8dc477eae6fb72ffd3bace4e5402b822ba7385"
+    }
+  },
+  "corrective_patch": "Doakes aftermath initially hid the existing professional scrutiny response. A dedicated action preserves it; native regression passed. Final hosted verification will exercise the response."
 }

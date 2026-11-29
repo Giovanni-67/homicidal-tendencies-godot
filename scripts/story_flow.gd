@@ -110,6 +110,7 @@ func aftermath(id: String) -> void:
 	if state.rash:text+="\n\nThe withdrawn accusation remains part of the evening. Quinn cooperated, but did not forget it."
 	var choices=[]
 	if id=="batista" and state.outcome=="leverage" and not state.repaired:choices.append(choice("Hand over the retained copy and acknowledge the omission",repair))
+	if id=="doakes":choices.append(choice("Discuss Doakes's concerns",host.discuss_doakes))
 	choices.append(choice("End conversation",host.close_panel))
 	panel(id.to_upper()+" / AFTER THE INTERVIEW",text,choices)
 func repair() -> void:
