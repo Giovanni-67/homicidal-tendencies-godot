@@ -1,0 +1,98 @@
+{
+  "release": "v0.11.2-layout-corrections",
+  "physicalBrowserInput": true,
+  "newAssetBytes": 93844,
+  "newDownloads": 0,
+  "swampChanged": false,
+  "performance": {
+    "bullpen": {
+      "before": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 8.400000000001455,
+        "frames": 1041
+      },
+      "after": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 8.30000000000291,
+        "frames": 1091
+      },
+      "drawCallsBefore": 2172,
+      "drawCallsAfter": 1815
+    },
+    "living": {
+      "before": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 4.2000000000116415,
+        "frames": 1200
+      },
+      "after": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 4.30000000000291,
+        "frames": 1200
+      },
+      "drawCallsBefore": 350,
+      "drawCallsAfter": 464
+    },
+    "kitchen": {
+      "before": {
+        "medianMs": 4.19999999999709,
+        "p95Ms": 4.2000000000116415,
+        "frames": 1200
+      },
+      "after": {
+        "medianMs": 4.199999999982538,
+        "p95Ms": 4.2999999999883585,
+        "frames": 1200
+      },
+      "drawCallsBefore": 118,
+      "drawCallsAfter": 264
+    }
+  },
+  "artifacts": {
+    "m62-browser-site-0.11.2.zip": {
+      "bytes": 49853875,
+      "sha256": "cecea5578cf9c43a30166638a3aedbe3ce414cca932f0c0b7fd404caed37e501"
+    },
+    "index.pck": {
+      "bytes": 40088068,
+      "sha256": "680771a18e3da7c51a9097f3e563bd78b6148aec85422c375f8def038298648b"
+    }
+  },
+  "storage": {
+    "timestamp_utc": "2026-11-29T20:44:37.139093+00:00",
+    "label": "m62-candidate",
+    "project": {
+      "bytes": 384758383,
+      "errors": [],
+      "skipped_links": []
+    },
+    "builds": [
+      {
+        "bytes": 79924364,
+        "errors": [],
+        "skipped_links": []
+      }
+    ],
+    "caches": [
+      {
+        "bytes": 55760574,
+        "errors": [],
+        "skipped_links": []
+      }
+    ],
+    "compressed_archives": [
+      {
+        "bytes": 49853875,
+        "errors": [],
+        "skipped_links": []
+      }
+    ],
+    "disk_free_bytes": 826889646080,
+    "project_growth_bytes": null,
+    "disk_consumed_since_previous_bytes": null,
+    "warnings": [],
+    "note": "Logical bytes; build/cache sizes inside the project are subsets. Disk consumption includes other running applications. Links are excluded; external caches must be passed explicitly."
+  },
+  "growthFromCompletedM6Bytes": 11081197,
+  "hostedVerification": "See release notes after deployment."
+}

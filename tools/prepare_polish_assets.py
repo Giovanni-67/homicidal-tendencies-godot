@@ -6,6 +6,7 @@ archive=ROOT/'../../work/m6-kenney-furniture.zip'
 target=ROOT/'assets/props/furniture'
 target.mkdir(parents=True,exist_ok=True)
 selected=['loungeChair','tableCoffee','lampRoundFloor','lampRoundTable','bookcaseOpen','books','kitchenSink','kitchenStove','kitchenCoffeeMachine']
+selected+=['loungeSofaLong','cabinetTelevisionDoors','televisionModern','tableRound','chairModernCushion','kitchenCabinetDrawer','kitchenFridge','kitchenCabinetUpper']
 records=[]
 with zipfile.ZipFile(archive) as z:
  for member in z.infolist():

@@ -1,0 +1,7 @@
+# Milestone 6.2 design and test budget
+
+Complete the current Metro/apartment structures and role-based layouts. Retain the two north offices, finish their room boundaries and door openings, add desks/documents and three distinct command/federal/case-routing boards. Replace low-contrast identity labels with mounted matte signs and concise, independently authored board content. Fill unused perimeter/cabinet areas with records storage; preserve main NPC work points and circulation.
+
+Apartment: close ceiling/window/divider seams; form a conversation group with sofa/armchair/coffee table and media cabinet, a compact dining group south of the shelf divider, and contiguous sink/preparation/stove units plus refrigerator and upper cabinets. Keep notes/phone/Rita/travel coordinates and two clear aisles. Reuse the reviewed on-disk CC0 archive and selected current props. No swamp edits, character changes, mission changes, installs or new downloads.
+
+Verification: record before views at fixed coordinates; targeted environment, props, collision, routines, story and new boundary/sign tests; source/license verifiers. One focused candidate browser route for the four changed areas, command conversations, lab record, Rita/Harry, travel and save reload. A failed check warrants only an affected retest. Compare matched five-second views and storage, then publish one candidate and perform a focused hosted check. Stop after 6.2.

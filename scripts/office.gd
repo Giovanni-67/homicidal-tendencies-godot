@@ -18,11 +18,25 @@ func _ready() -> void:
 	var divider := glass_partition(Vector3(-3.5,0,-7.1),7.8,true)
 	divider.name = "MainLabDivider"
 	glass_partition(Vector3(-3.5,0,6.1),9.8,true)
+	box(Vector3(-3.5,3.14,-1),Vector3(.12,.32,4.4),cream,true)
+	mounted_sign("ForensicsLabel","FORENSICS / RECORDS","",Vector3(-3.41,2.35,2.6),Vector2(2.6,.32),PI/2)
 	# Office fronts: dark glazing and real door gaps, not opaque slabs.
 	for x in [0,4.5,9]:
 		glass_partition(Vector3(x,0,-8.2),3.25,false,true)
-		notice_board(Vector3(x,1.8,-10.7),"case_review","Case review notice",Vector2(2.2,1.1))
-		sign_text("MATTHEWS" if x==0 else "LUNDY / CASE REVIEW" if x==4.5 else "CASE REVIEW",Vector3(x,2.55,-8.14),16)
+		var title: String="MATTHEWS / COMMAND" if x==0 else "LUNDY / FEDERAL REVIEW" if x==4.5 else "CASE COORDINATION"
+		mounted_sign("OfficeLabel"+str(int(x)),title,"",Vector3(x,2.45,-8.11),Vector2(2.8,.32))
+	# Finish the existing suite, retaining its two open circulation doorways.
+	for x in [-1.7,2.875,7.375]:box(Vector3(x,1.65,-9.6),Vector3(.12,3.3,2.8),cream,true)
+	box(Vector3(5.6,3.14,-8.2),Vector3(14.5,.32,.14),cream,true)
+	for door_x in [2.25,6.75]:
+		for edge in [-.59,.59]:box(Vector3(door_x+edge,1.37,-8.2),Vector3(.07,2.74,.15),dark,true)
+		box(Vector3(door_x,3.0,-8.2),Vector3(1.25,.6,.15),cream,true)
+	for x in [0,4.5,9]:
+		desk(Vector3(x,0,-10.35),"COMMAND APPROVALS" if x==0 else "FEDERAL LIAISON" if x==4.5 else "CASE ROUTING",false)
+		chair(Vector3(x+1.15,0,-9.35),false,-PI/2)
+	room_board("CommandBoard","COMMAND / OVERSIGHT","Shift reports for review\nTransfer approvals\nBook interviews at reception",Vector3(0,1.95,-10.88))
+	room_board("FederalBoard","FEDERAL / LIAISON","Witness interview requests\nRetain signed receipt copies\nInteragency follow-up",Vector3(4.5,1.95,-10.88))
+	room_board("RoutingBoard","CASE / COORDINATION","Pending laboratory routing\nSeal and receipt checks\nFollow-up dates to confirm",Vector3(9,1.95,-10.88))
 	for x in [0,4.5,9]:
 		for z in [-4.3,3.0]:desk(Vector3(x,0,z),"BATISTA" if x==0 and z==-4.3 else "HOMICIDE")
 	# Low acoustic workstation dividers. Unsupported floating returns were removed.
@@ -34,7 +48,7 @@ func _ready() -> void:
 	var reception := box(Vector3(-.2,.6,8.7),Vector3(5.4,1.2,.85),material(Color("b18b45")),true)
 	reception.name = "Reception"
 	box(Vector3(-.2,1.23,8.7),Vector3(5.6,.09,1),dark,true)
-	sign_text("MIAMI METRO / HOMICIDE",Vector3(-.2,.82,9.14),21)
+	mounted_sign("ReceptionIdentity","MIAMI METRO / HOMICIDE","",Vector3(-.2,.78,9.16),Vector2(3.0,.34))
 	# Blue lab benches and yellow rear cabinetry, inferred from the photo set.
 	var blue := Surfaces.surface("enamel",Color("39869c"))
 	var yellow := Surfaces.surface("enamel",Color("c9ae58"))
@@ -49,8 +63,10 @@ func _ready() -> void:
 	for x in [-11,-9,-7,-5]:
 		box(Vector3(x,.46,-10),Vector3(1.8,.92,1.2),yellow,true)
 		box(Vector3(x,.96,-10),Vector3(1.9,.08,1.3),paper,true)
-		var notices := ["custody","lab_safety","instrument_log","storage"]
-		var notice := notice_board(Vector3(x,2,-10.75),notices[int((x+11)/2)],"Lab department notice",Vector2(1.4,.7))
+		var titles := ["CUSTODY","LAB SAFETY","INSTRUMENTS","STORAGE"]
+		var content := ["Signed intake\nSeal check","Clean bench\nSeparate samples","Calibration log\nService requests","Return originals\nLabel duplicates"]
+		var index:=int((x+11)/2)
+		var notice := mounted_sign("LabNotice"+str(index),titles[index],content[index],Vector3(x,2.0,-10.88),Vector2(1.65,.95))
 		notice.add_to_group("lab_notice")
 	desk(Vector3(-8,0,3),"DEXTER MORGAN")
 	desk(Vector3(-8,0,-6),"VINCE MASUKA")
@@ -58,7 +74,11 @@ func _ready() -> void:
 	interact("file","Read chain-of-custody file",Vector3(-8.5,.85,3.2),Vector3(.5,.12,.4))
 	box(Vector3(-7.35,.802,-5.8),Vector3(.4,.004,.35),paper)
 	interact("sample","Examine dispatch and lab receipt",Vector3(-7.35,.87,-5.8),Vector3(.5,.28,.4))
-	actor("batista",Vector3(1.3,0,-1.5))
+	# A shared case table anchors the central space without closing either aisle.
+	var shared_case:=furnishing("tableRound",Vector3(1.5,0,-1.1),1.2)
+	shared_case.name="SharedCaseTable";shared_case.scale.y=.82/shared_case.get_meta("prop_size").y;prop_collision(shared_case)
+	for i in range(3):box(Vector3(1.45+i*.025,.827+i*.006,-1.1),Vector3(.32,.006,.24),paper)
+	actor("batista",Vector3(.3,0,-1.5))
 	actor("masuka",Vector3(-6,0,-4))
 	actor("debra",Vector3(6.5,0,1.2),-.35)
 	actor("doakes",Vector3(9,0,-1),-PI/2)
@@ -84,6 +104,9 @@ func _ready() -> void:
 	chair(Vector3(9,0,9.8))
 	# Reception sits outside the interview room; move its counter to avoid overlap.
 	box(Vector3(12.35,1.65,6.3),Vector3(.3,3.3,.12),cream,true)
+	box(Vector3(11.55,3.0,6.3),Vector3(1.3,.6,.12),cream,true)
+	box(Vector3(12.14,1.35,6.3),Vector3(.12,2.7,.14),dark,true)
+	mounted_sign("InterviewIdentity","INTERVIEW / 01","",Vector3(8.2,2.65,6.21),Vector2(2.0,.32),PI)
 	# Door and observation window are represented on the room's front-facing wall.
 	var hinge := Node3D.new()
 	hinge.name = "InterviewDoor"
@@ -112,7 +135,7 @@ func _ready() -> void:
 	box(Vector3(3.6,1.35,10.86),Vector3(1.25,2.7,.06),wood)
 	for x in [2.91,4.29]:box(Vector3(x,1.4,10.8),Vector3(.08,2.8,.12),dark)
 	box(Vector3(3.6,2.85,10.75),Vector3(1.45,.25,.08),dark)
-	sign_text("EXIT",Vector3(3.6,2.85,10.69),20,PI)
+	mounted_sign("ExitIdentity","EXIT / APARTMENT","",Vector3(3.6,2.85,10.69),Vector2(1.65,.3),PI)
 	box(Vector3(4.07,1.25,10.74),Vector3(.1,.045,.1),cream)
 	interact("go_home","Leave for Dexter's apartment",Vector3(3.6,1.3,10.8),Vector3(1.6,2.5,.12))
 
@@ -120,8 +143,7 @@ func _ready() -> void:
 	for record in [["lab",Vector3(-11.8,1.02,-.5)],["field_lead",Vector3(-11.8,1.02,-2.2)],["transfer",Vector3(-.6,.82,3.0)],["access",Vector3(3.9,.82,3.0)],["duty",Vector3(8.4,.82,3.0)]]:
 		box(record[1],Vector3(.35,.012,.27),paper)
 		interact(record[0],"Read "+record[0]+" record",record[1]+Vector3(0,.08,0),Vector3(.42,.18,.34))
-	box(Vector3(5.2,1.2,10.7),Vector3(.8,.6,.05),paper)
-	sign_text("FIELD TRAVEL\nMILE NINE",Vector3(5.2,1.23,10.65),16,PI)
+	mounted_sign("FieldTravelIdentity","FIELD TRAVEL","MILE NINE",Vector3(4.95,1.35,10.85),Vector2(.95,.7),PI)
 	interact("wetland_travel","Review Mile Nine travel",Vector3(5.2,1.3,10.6),Vector3(.9,.8,.2))
 	# Storage stays at the perimeter, clear of authored work points and evidence.
 	for z in [-4.6,-2.8]:
@@ -130,7 +152,17 @@ func _ready() -> void:
 		for y in [.45,.9,1.35]:
 			var books:=furnishing("books",Vector3(12.25,y,z),.55,PI/2)
 			books.name="DepartmentBinders"
-	notice_board(Vector3(12.85,2.2,.8),"case_review","Duty and case assignments",Vector2(1.4,.9),-PI/2)
+	room_board("ShiftBoard","HOMICIDE / SHIFT","Statements to follow up\nCompare notes at shared desks\nPrivate interviews: room 01",Vector3(12.88,2.0,.8),-PI/2)
+	for x in [0,4.5,9]:
+		var files:=furnishing("cabinetTelevisionDoors",Vector3(x,0,-5.45),1.6)
+		files.name="CaseFileCredenza"+str(int(x));files.scale.y=.85/files.get_meta("prop_size").y
+		prop_collision(files)
+		furnishing("books",Vector3(x+.4,.85,-5.45),.4)
+	for x in [-9.4,-7.8]:
+		var records:=furnishing("bookcaseOpen",Vector3(x,0,10.35),1.05)
+		records.scale.y=2.1/records.get_meta("prop_size").y;prop_collision(records)
+		for y in [.4,.92,1.44]:furnishing("books",Vector3(x,y,10.35),.45)
+	mounted_sign("RecordsIdentity","RECORDS / ROUTING","",Vector3(-8.6,2.7,10.88),Vector2(3.4,.32),PI)
 	# Real lamp models and small labelled specimens dress the existing lab bench.
 	for z in [-3.5,1.65]:
 		furnishing("lampRoundTable",Vector3(-12.35,1.01,z),.3)
@@ -147,6 +179,7 @@ func _ready() -> void:
 	# A dark skirting rail grounds walls without adding obstacles.
 	for x in [-12.85,12.85]:box(Vector3(x,.065,0),Vector3(.04,.13,21.7),dark)
 	batch_static_boxes()
+	batch_static_props()
 
 func toggle_interview() -> bool:
 	var door := get_node("InterviewDoor")

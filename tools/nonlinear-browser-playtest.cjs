@@ -116,6 +116,7 @@ let local;try{
   await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);
  }
  if(process.argv.includes('--finish-wetland')){await npc('batista');await pick('Submit Mile Nine follow-up finding');assert((await state()).wetland.completed);await shot('wetland-complete');await pick('End conversation');await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);}
+ if(process.argv.includes('--layout'))await require('./layout-browser-route.cjs')({p,c,state,pick,go,turn,shot,out});
  if(process.argv.includes('--polish'))await require('./polish-browser-route.cjs')({p,c,state,pick,go,turn,shot,out,doc});
  if(process.argv.includes('--reactive'))await require('./reactive-browser-route.cjs')({p,c,state,choose,pick,go,turn,shot,out});
  if(process.argv.includes('--story'))await require('./story-browser-route.cjs')({p,c,state,choose,pick,go,turn,npc,doc,shot,out});

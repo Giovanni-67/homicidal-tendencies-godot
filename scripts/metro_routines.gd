@@ -11,7 +11,7 @@ var exchange_elapsed := 0.0
 var exchanging := false
 var exchanges := 0
 const STATIONS={
-	"batista":[[Vector3(1.3,0,-1.5),"Reviewing documents",Vector3(0,1,-4.3)],[Vector3(1.5,0,-2.6),"Working",Vector3(0,1,-4.3)],[Vector3(4.2,0,.3),"Coworker exchange",Vector3(5.2,1,.5)]],
+	"batista":[[Vector3(.3,0,-1.5),"Reviewing documents",Vector3(1.5,1,-1.1)],[Vector3(1.5,0,-2.6),"Working",Vector3(0,1,-4.3)],[Vector3(4.2,0,.3),"Coworker exchange",Vector3(5.2,1,.5)]],
 	"debra":[[Vector3(6.5,0,1.2),"Reviewing documents",Vector3(8.4,1,3)],[Vector3(7.7,0,1.2),"Working",Vector3(9,1,3)],[Vector3(5.2,0,.5),"Coworker exchange",Vector3(4.2,1,.3)]],
 	"doakes":[[Vector3(9,0,-1),"Working",Vector3(6,1,-1)],[Vector3(10.3,0,-2.2),"Reviewing documents",Vector3(9,1,-4.3)],[Vector3(8.2,0,.2),"Working",Vector3(4.5,1,0)]],
 	"masuka":[[Vector3(-6,0,-4),"Reviewing documents",Vector3(-8,1,-6)],[Vector3(-9.6,0,-1.5),"Working",Vector3(-12,1,-2)],[Vector3(-9.4,0,1.4),"Working",Vector3(-12,1,1)]]}
