@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 module.exports=async({p,c,state,pick,go,turn,shot,out})=>{
- const before=await state(),baseline=process.argv.includes('--layout-before'),samples={};
+ const before=await state(),baseline=process.argv.includes('--layout-before'),hosted=process.argv.includes('--layout-hosted'),samples={};
  const use=async()=>{await p.keyboard.press('e');await p.waitForTimeout(250)};
  const at=async name=>p.waitForFunction(name=>{const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.location===name&&s.player_active},name);
- async function view(name,yaw,pitch=-.05){await turn(yaw,pitch);await p.waitForTimeout(1800);await shot(name);if(['bullpen','living','kitchen'].includes(name)){
+ async function view(name,yaw,pitch=-.05){await turn(yaw,pitch);await p.waitForTimeout(1800);await shot(name);if(!hosted&&['bullpen','living','kitchen'].includes(name)){
   samples[name]=await p.evaluate(()=>new Promise(resolve=>{let start=performance.now(),last=start,a=[];function tick(t){a.push(t-last);last=t;if(t-start<5000)requestAnimationFrame(tick);else{a.shift();a.sort((a,b)=>a-b);resolve({medianMs:a[Math.floor(a.length*.5)],p95Ms:a[Math.floor(a.length*.95)],frames:a.length,state:JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'))})}}requestAnimationFrame(tick)}));
   await fs.writeFile(path.join(out,'performance.json'),JSON.stringify({samples,browser:c.browser().version()},null,2));}}
  assert.equal(before.location,'metro');assert.equal(before.stage,5);
@@ -14,7 +14,7 @@ module.exports=async({p,c,state,pick,go,turn,shot,out})=>{
  await turn(0,-.1);await go(0,3.05);await go(2,-6.6);await go(0,2.25);await view('offices',0,.02);
  if(!baseline){
   for(const [id,x,door] of [['matthews',0,2.25],['lundy',4.5,6.75]]){
-   await turn(0,-.1);await go(0,door);await go(2,-8.8);await go(0,x);await turn(0,0);await use();assert((await state()).dialog.toLowerCase().includes(id));await shot(id+'-workspace');await pick('End conversation');await go(0,door);await go(2,-6.6);
+   await turn(0,-.1);await go(0,door);await go(2,-8.8);await go(0,x);await turn(0,0);await use();assert((await state()).dialog.toLowerCase().includes(id));await shot(id+'-workspace');await pick('End conversation');if(hosted){await go(0,x-.7);await turn(-.337,.15);await shot(id+'-interior');await turn(0,-.1);}await go(0,door);await go(2,-6.6);
   }
   await turn(0,-.1);await go(0,3.05);await go(2,0);await go(0,-5.3);await go(0,-10);await go(2,-.5);await turn(Math.PI/2,-.28);await use();if((await state()).dialog==='LABORATORY / RETAINED RECORDS')await pick('Read original laboratory analysis');assert.match((await state()).dialog,/PAGE 1/);await shot('lab-record-access');while((await state()).choices.includes('Next page'))await pick('Next page');await pick('Record document and close');await go(0,-5.3);
  }

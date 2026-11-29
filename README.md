@@ -22,6 +22,7 @@ A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore record
 - Reference-led bullpen/lab architecture, an opening interview door, precinct exit travel, apartment shelving/shutters, telephone and notebook interactions.
 - Reviewed lightweight office/lab props with complete source records: monitors with integrated stands, chairs, phones, keyboards, microscopes and stools. CC BY credits are available under About; no Unreal runtime required.
 - Environmental polish: textured institutional floors and ceilings, dressed lab benches, modeled apartment seating/kitchen fixtures, warm lighting, and mixed marsh vegetation with rounded canopies. Doakes and Masuka have clean scalps; Harry has a greyer, older profile. [Milestone 6 comparisons and verification](docs/MILESTONE-6.md).
+- Layout corrections: finished glazing/room boundaries, purposeful command and federal workspaces, distinct readable boards, a shared case table, and apartment living/dining/work zones with a continuous kitchen. [Milestone 6.2 comparisons](docs/MILESTONE-6-2.md).
 
 ## Development
 
