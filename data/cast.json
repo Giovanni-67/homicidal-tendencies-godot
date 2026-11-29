@@ -88,5 +88,15 @@
     "cast_group": "supporting",
     "location": "metro",
     "model": "res://assets/cast/lundy.glb"
+  },
+  {
+    "id": "harry",
+    "name": "Harry Morgan",
+    "height": 1.79,
+    "role": "Memory / optional guidance",
+    "story_role": "memory_mentor",
+    "cast_group": "supporting",
+    "location": "memory",
+    "model": "res://assets/cast/harry.glb"
   }
 ]

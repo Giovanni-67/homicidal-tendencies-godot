@@ -11,13 +11,16 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/dexter.glb",
-      "bytes": 1523160,
-      "sha256": "5015c1cd6b7d2976626f53d9c687a2c14052aac2fb289c5411cd680cb22e1c77",
-      "triangles": 28997,
+      "bytes": 1534300,
+      "sha256": "1be8344a8d3b5811f3187380c6241df55bc9cec2354b67ad1326937a6febdf91",
+      "triangles": 28995,
       "joints": 52,
       "clips": [
         "Idle",
-        "Walk"
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
       ]
     },
     {
@@ -29,13 +32,16 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/debra.glb",
-      "bytes": 1583816,
-      "sha256": "3c8b4c3a91a70672a736b00fb3ae1866a3ba30a16cc90365bbd4ad2600d74dcd",
-      "triangles": 30790,
+      "bytes": 1594996,
+      "sha256": "c878a9d3be5dd8f59731b9ecb32273eef71345c503eb3071edceca0a384973c6",
+      "triangles": 30794,
       "joints": 52,
       "clips": [
         "Idle",
-        "Walk"
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
       ]
     },
     {
@@ -47,13 +53,16 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/masuka.glb",
-      "bytes": 1782228,
-      "sha256": "623d234656b30ffd7e41d244463aab06f42570c23cadb8aad5a07674dbb0ddb0",
-      "triangles": 38300,
+      "bytes": 1793368,
+      "sha256": "75893fdfee206ba574ebb3e2e0a33b7d1cf1434a3b61056b122dfaae4201b38f",
+      "triangles": 38297,
       "joints": 52,
       "clips": [
         "Idle",
-        "Walk"
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
       ]
     },
     {
@@ -65,13 +74,16 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/doakes.glb",
-      "bytes": 1754760,
-      "sha256": "84842f1d1516994c71a49d897074a3341a769eac95ff9ea82c7a2ccd4595dd4e",
-      "triangles": 37145,
+      "bytes": 1766224,
+      "sha256": "6f33f20f38662974e362f84dbd37ac1825a57212fb204cddede941cd1c80aba8",
+      "triangles": 37151,
       "joints": 52,
       "clips": [
         "Idle",
-        "Walk"
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
       ]
     },
     {
@@ -83,13 +95,16 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/batista.glb",
-      "bytes": 1385808,
-      "sha256": "5895129b4419e7a8a5ad2191d2ad1fb1783883ed232b1ca1f956a986abf2e60c",
-      "triangles": 27034,
+      "bytes": 1397160,
+      "sha256": "c6a654fb94c1779ca15d73d33762c66fbe6abe8c8bf236cb9afd28f274926095",
+      "triangles": 27040,
       "joints": 52,
       "clips": [
         "Idle",
-        "Walk"
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
       ]
     },
     {
@@ -101,13 +116,16 @@
       "cast_group": "supporting",
       "location": "metro",
       "path": "assets/cast/matthews.glb",
-      "bytes": 1790804,
-      "sha256": "64f03fe2e31327e000df467208e74cf72a7ebad8653046e2f207e3e2f2e11d64",
+      "bytes": 1802300,
+      "sha256": "524289b4484d276aa2e0a716a1a47b49337a92ddb0deb68df41568d7d26017f0",
       "triangles": 37005,
       "joints": 52,
       "clips": [
         "Idle",
-        "Walk"
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
       ]
     },
     {
@@ -119,13 +137,16 @@
       "cast_group": "supporting",
       "location": "metro",
       "path": "assets/cast/quinn.glb",
-      "bytes": 1568856,
-      "sha256": "3d541409d6fa22f5a4d998f3eb9a867425960cb336fbdc4e98221ea47d108da4",
+      "bytes": 1580320,
+      "sha256": "8b440e1074159c16385890b14f66dc00731115bd62132311f6d1e4285d1dee41",
       "triangles": 29763,
       "joints": 52,
       "clips": [
         "Idle",
-        "Walk"
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
       ]
     },
     {
@@ -137,13 +158,16 @@
       "cast_group": "supporting",
       "location": "apartment",
       "path": "assets/cast/rita.glb",
-      "bytes": 1939748,
-      "sha256": "b9d111aacea16db87ce19a0af19dee236a782165336e8dc758ed6e1d39d32468",
+      "bytes": 1951204,
+      "sha256": "a9196599d3b0605759799460b3886f0719c966c5cbeef5a635052e380bf7849f",
       "triangles": 43026,
       "joints": 52,
       "clips": [
         "Idle",
-        "Walk"
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
       ]
     },
     {
@@ -155,21 +179,45 @@
       "cast_group": "supporting",
       "location": "metro",
       "path": "assets/cast/lundy.glb",
-      "bytes": 1777912,
-      "sha256": "b623cf7a1d78569502f5d0ba0b217dd28d9d9f4a48d0d24958489411fd3e72ed",
+      "bytes": 1789368,
+      "sha256": "9b38fd80133cc80affbd75b810c4226c0ac7f51c298904ccb1b485460ce500a3",
       "triangles": 36798,
       "joints": 52,
       "clips": [
         "Idle",
-        "Walk"
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
+      ]
+    },
+    {
+      "id": "harry",
+      "name": "Harry Morgan",
+      "height": 1.79,
+      "role": "Memory / optional guidance",
+      "story_role": "memory_mentor",
+      "cast_group": "supporting",
+      "location": "memory",
+      "path": "assets/cast/harry.glb",
+      "bytes": 1835324,
+      "sha256": "934a76018b64195ce4897afe083a8739d9b2141e6d51691cfd57a073041bb9fa",
+      "triangles": 38826,
+      "joints": 52,
+      "clips": [
+        "Idle",
+        "Walk",
+        "Work",
+        "Review",
+        "Talk"
       ]
     }
   ],
   "textures": [
     {
       "path": "assets/cast/textures/batista_skin.png",
-      "bytes": 635355,
-      "sha256": "93e40509b158bc4df73e7aa2d3c440ef216c78d907583137ae4cc3f02aa83b7a"
+      "bytes": 634950,
+      "sha256": "7ee790ec2c008b8ab05ba3e6ba0e094a9315634268bff6d83b6576331fc6e4fd"
     },
     {
       "path": "assets/cast/textures/blue.png",
@@ -195,6 +243,11 @@
       "path": "assets/cast/textures/clothes-male_casualsuit01.png",
       "bytes": 339349,
       "sha256": "409f409bbe321a210f12c48c1d5a518b3f9cbc36a8646f31329d5502920b902b"
+    },
+    {
+      "path": "assets/cast/textures/clothes-male_casualsuit01_white.png",
+      "bytes": 174135,
+      "sha256": "c6f6239cb18a5384c09a7a72d3daef990dd252006e39f0f316d42fd360a9e333"
     },
     {
       "path": "assets/cast/textures/clothes-male_casualsuit03.png",
@@ -228,8 +281,8 @@
     },
     {
       "path": "assets/cast/textures/doakes_skin.png",
-      "bytes": 463579,
-      "sha256": "a2fdbfb0f568f2416270a75b91e7c7d06bcb3173b429f6b67985150060587501"
+      "bytes": 466002,
+      "sha256": "eecd42da39d35cffcc5b1b6f18b3291c64ed6e09df11c53b76a38dd87893002d"
     },
     {
       "path": "assets/cast/textures/eyebrows-eyebrow002.png",
@@ -283,8 +336,8 @@
     },
     {
       "path": "assets/cast/textures/masuka_skin.png",
-      "bytes": 613212,
-      "sha256": "05dc4ec5c365c6b36a23a0009338cf33b60846eb6db20fc2601f3e9b770f1212"
+      "bytes": 613166,
+      "sha256": "7a9b8da7df1d111d1655cd3211468ca450a13d5afd07679f129b6a74c1d22112"
     },
     {
       "path": "assets/cast/textures/middleage_caucasian_male_1k.png",

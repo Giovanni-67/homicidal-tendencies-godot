@@ -39,6 +39,11 @@ var wetland=preload("res://scripts/wetland_state.gd").new()
 var browser_canvas: JavaScriptObject
 var story=preload("res://scripts/story_state.gd").new()
 var story_flow: RefCounted
+var routines: Node
+var relationships=preload("res://scripts/relationship_state.gd").new()
+var reactions: RefCounted
+var harry: Node3D
+var offer_elapsed := 0.0
 func _ready() -> void:
 	office = preload("res://scripts/office.gd").new()
 	office.name="Office"
@@ -60,8 +65,11 @@ func _ready() -> void:
 	wetland.load_from()
 	social.load_from()
 	story.load_from()
+	relationships.load_from()
+	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships)
 	story_flow=preload("res://scripts/story_flow.gd").new(self,story)
 	story_flow.stage_meeting()
+	setup_routines()
 	setup_detection()
 	setup_observer()
 	apply_profiling_flags()
@@ -92,9 +100,20 @@ func label_at(pos: Vector2, size: Vector2, font_size: int) -> Label:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(node)
 	return node
+func setup_routines() -> void:
+	if location!="metro":return
+	routines=preload("res://scripts/metro_routines.gd").new();add_child(routines)
+	routines.ambient_line.connect(notify)
+	routines.initialize(office,player)
+func conversation_panel(id: String, title: String, body: String, choices: Array) -> void:
+	if is_instance_valid(routines):routines.face_speaker(id)
+	var extended=choices.duplicate()
+	if id in relationships.IDS:extended.append(action("Talk about how work is going",reactions.discuss.bind(id)))
+	show_panel(title,body+reactions.summary(id),extended)
 func action(label: String, fn: Callable) -> Dictionary:
 	return {"label":label,"call":fn}
 func show_panel(title: String, body: String, choices: Array, document: bool = false) -> void:
+	if is_instance_valid(harry) and not title.begins_with("HARRY"):harry.dismiss()
 	visible_choices=choices.map(func(c): return c.label)
 	visible_body=body
 	player.active = false
@@ -151,6 +170,8 @@ func fit_panel(target: PanelContainer, column: VBoxContainer) -> void:
 	target.size.y = clampf(column.get_combined_minimum_size().y+52,180,700)
 	target.position.y = (900-target.size.y)*0.5
 func close_panel(resume_game: bool = true) -> void:
+	if is_instance_valid(harry):harry.dismiss()
+	if is_instance_valid(routines):routines.speaker=""
 	if is_instance_valid(modal):
 		canvas.remove_child(modal)
 		modal.queue_free()
@@ -190,7 +211,7 @@ func start_case() -> void:
 	close_panel()
 	notify("Click the game if mouse capture is blocked. Esc releases the mouse. J opens your notebook.")
 func show_about() -> void:
-	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Nine authored stylized cast interpretations share a CC0 human asset family. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\nWASD move / mouse look / E interact / C crouch / Z,X peek / V camera / J notebook / H hints / Esc pause",[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
+	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten authored stylized cast interpretations share a CC0 human asset family. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\nWASD move / mouse look / E interact / C crouch / Z,X peek / V camera / J notebook / H hints / Esc pause",[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
 func show_asset_credits() -> void:
 	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans. Complete source links, licenses and hashes are recorded in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
 func show_settings() -> void:
@@ -338,7 +359,7 @@ func talk(id: String) -> void:
 	if state.has("access"): choices.append(action("Question the corridor access",access_question.bind(id)))
 	if state.has("lab") and state.has("transfer"): choices.append(action("Question the intact seal and route",custody_question.bind(id)))
 	choices.append(action("End conversation",close_panel))
-	show_panel(names[id],text,choices)
+	conversation_panel(id,names[id],text,choices)
 func access_question(id: String) -> void:
 	show_panel("CORRIDOR ACCESS", "Doakes observed the escort; the facilities duty sheet can independently explain why the corridor was opened. A credential event is not a package movement." if id!="doakes" else state.definition.statements.doakes.text,[action("Back to conversation",talk.bind(id))])
 func custody_question(id: String) -> void:
@@ -357,6 +378,8 @@ func restart_case() -> void:
 	wetland=preload("res://scripts/wetland_state.gd").new();persist_wetland()
 	story=preload("res://scripts/story_state.gd").new()
 	story_flow=preload("res://scripts/story_flow.gd").new(self,story);story_flow.save()
+	relationships=preload("res://scripts/relationship_state.gd").new()
+	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships);reactions.persist()
 	story_flow.stage_meeting()
 	if location!="metro":await change_location("metro")
 	player.position=Vector3(-8.5,.1,5.5);player.velocity=Vector3.ZERO;player.yaw=0;player.pitch=-.32
@@ -366,6 +389,7 @@ func restart_case() -> void:
 	stalled=0;search_distance=0;hint_tier=0
 	show_main_menu()
 func interact(id: String) -> void:
+	if is_instance_valid(routines):routines.face_speaker(id)
 	if id in ["batista","debra","masuka","doakes","quinn","rita"] and story_flow.conversation(id):return
 	if "callback" in story.evidence:
 		if id=="lab":story_flow.laboratory();return
@@ -404,13 +428,15 @@ func persist_case() -> void:
 	save_warning = "" if state.save_to("user://case.json") else "Progress is session-only; storage write failed."
 func show_hint() -> void:
 	if not settings.hints_enabled: notify("Harry hints are disabled in Settings.");return
+	if is_instance_valid(harry):remove_child(harry);harry.queue_free()
+	harry=preload("res://scripts/harry_memory.gd").new();add_child(harry)
+	if not harry.appear(player):remove_child(harry);harry.queue_free();harry=null;notify("Step into a clear space for Harry to appear. His guidance is still available.")
 	if story_flow.available() and location not in ["swamp","archive"]:
 		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
 	if location=="swamp":
 		var hints=["Harry: Record what the cooler actually says. An empty container isn't a route for a sealed package.","Harry: The survey log is on the eastern platform. Observe Quinn and use the shrubs, or accept an escort if challenged.","Harry: Compare the protected tag with the independently dated retrieval entry. If you rushed an allegation, check the screening packet too."]
 		show_panel("HARRY / MARSH REVIEW",hints[hint_tier],[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if location=="archive":notify("Use real cover and the observer's facing. If he loses sight, he searches the last seen area.");return
-	if not hint_available(): notify("Harry guidance becomes available after stalled progress.");return
+	if location=="archive":show_panel("HARRY / COVER","Use real cover and the observer's facing. If he loses sight, he searches the last seen area.",[action("Thanks, Dad",close_panel)]);return
 	show_panel("HARRY MORGAN / MEMORY",state.hint(hint_tier),[action("Thanks, Dad",close_panel)])
 	hint_tier = mini(hint_tier+1,2)
 func notify(message: String) -> void:
@@ -479,6 +505,9 @@ func sync_browser(dialog: String) -> void:
 	identified["social"]=social.record()
 	identified["wetland"]=wetland.record()
 	identified["story"]=story.record()
+	identified["relationships"]=relationships.record()
+	identified["routines"]=routines.snapshot() if is_instance_valid(routines) else {}
+	identified["harry"]={"visible":is_instance_valid(harry) and not harry.dismissing,"opacity":harry.opacity if is_instance_valid(harry) else 0,"position":[harry.global_position.x,harry.global_position.y,harry.global_position.z] if is_instance_valid(harry) else []}
 	identified["live_nodes"]=get_tree().get_node_count()
 	identified["last_blocker"]=player.get_meta("last_blocker","")
 	identified["player_active"]=player.active
@@ -501,6 +530,8 @@ func change_location(destination: String) -> void:
 	if destination=="swamp" and not wetland.lead_ready(state):return
 	if transitioning:return
 	transitioning=true;player.active=false
+	if is_instance_valid(harry):remove_child(harry);harry.queue_free();harry=null
+	if is_instance_valid(routines):remove_child(routines);routines.queue_free();routines=null
 	close_panel(false)
 	notify("Travelling to Mile Nine..." if destination=="swamp" else "Returning to "+destination.capitalize()+"...")
 	if is_instance_valid(observer):remove_child(observer);observer.queue_free();observer=null
@@ -523,6 +554,7 @@ func change_location(destination: String) -> void:
 		if is_instance_valid(office) and location=="swamp":office.guard.caught.connect(wetland_caught)
 	else:
 		story_flow.stage_meeting()
+		setup_routines()
 		setup_observer()
 	if destination!="archive":wetland.location=destination;persist_wetland()
 	transitioning=false
@@ -555,6 +587,11 @@ func _physics_process(delta: float) -> void:
 		if location=="metro":social.suspicion=maxf(social.suspicion,10.0 if story.repaired else 30.0)
 	if player==null:return
 	var active: bool=playing and player.active and not is_instance_valid(modal) and not is_instance_valid(cast_review)
+	if is_instance_valid(routines):
+		routines.enabled=active
+		offer_elapsed+=delta if active else 0
+		if offer_elapsed>=12 and routines.ready_for_work:
+			offer_elapsed=0;reactions.offer_nearby()
 	if is_instance_valid(observer):observer.enabled=active
 	if location=="archive" and office.initialized:
 		office.guard.enabled=active and not social.exercise_caught

@@ -7,34 +7,34 @@
     "skin": "middleage_caucasian_male_1k",
     "outfit": "male_casualsuit02",
     "hair": "short01",
-    "hairColor": "#493125",
+    "hairColor": "#493023",
     "shirt": "#526044",
-    "pants": "#737458",
+    "pants": "#444b34",
     "morphs": {
       "macro/sexM": 1,
       "macro/caucasianM": 1,
       "macro/muscleUpM": 0.22,
       "macro/weightDownM": 0.12,
-      "chin/chin-width-incr": 0.28,
+      "chin/chin-width-incr": 0.4,
       "cheek/l-cheek-volume-decr": 0.15,
       "cheek/r-cheek-volume-decr": 0.15,
       "nose/nose-width1-decr": 0.1,
-      "head/head-square": 0.16,
-      "cheek/l-cheek-bones-incr": 0.18,
-      "cheek/r-cheek-bones-incr": 0.18,
-      "mouth/mouth-upperlip-volume-decr": 0.22,
+      "head/head-square": 0.34,
+      "cheek/l-cheek-bones-incr": 0.34,
+      "cheek/r-cheek-bones-incr": 0.34,
+      "mouth/mouth-upperlip-volume-decr": 0.32,
       "mouth/mouth-lowerlip-volume-decr": 0.13,
       "head/head-scale-horiz-incr": 0.08,
       "macro/ageOldM": 0.1,
-      "eyes/l-eye-height2-decr": 0.2,
-      "eyes/r-eye-height2-decr": 0.2,
-      "eyebrows/eyebrows-trans-down": 0.08
+      "eyes/l-eye-height2-decr": 0.3,
+      "eyes/r-eye-height2-decr": 0.3,
+      "eyebrows/eyebrows-trans-down": 0.16
     },
     "arm": 0.57,
     "elbow": 0.1,
     "phase": 0,
     "badge": "none",
-    "browColor": "#66513d",
+    "browColor": "#513a29",
     "pattern": "fabric_olive",
     "pantsLight": true,
     "henley": true,
@@ -42,7 +42,12 @@
     "location": "metro",
     "cast_group": "primary",
     "shoes": "shoes02",
-    "eyes": "bluegreen"
+    "eyes": "bluegreen",
+    "hairShape": [
+      1.025,
+      1.08,
+      1.025
+    ]
   },
   {
     "id": "debra",
@@ -52,7 +57,7 @@
     "skin": "young_caucasian_female2_1k",
     "outfit": "male_casualsuit03",
     "hair": "long01",
-    "hairColor": "#3b281e",
+    "hairColor": "#4a3426",
     "shirt": "#ffffff",
     "pants": "#465567",
     "morphs": {
@@ -61,18 +66,19 @@
       "macro/weightDownF": 0.22,
       "macro/cupDownF": 0.3,
       "head/head-scale-horiz-decr": 0.12,
-      "chin/chin-width-decr": 0.18,
-      "cheek/l-cheek-bones-incr": 0.15,
-      "cheek/r-cheek-bones-incr": 0.15,
+      "chin/chin-width-decr": 0.25,
+      "cheek/l-cheek-bones-incr": 0.26,
+      "cheek/r-cheek-bones-incr": 0.26,
       "head/head-oval": 0.2,
       "nose/nose-scale-vert-incr": 0.12,
-      "head/head-scale-vert-incr": 0.1,
-      "mouth/mouth-scale-horiz-incr": 0.13,
+      "head/head-scale-vert-incr": 0.18,
+      "mouth/mouth-scale-horiz-incr": 0.2,
       "mouth/mouth-upperlip-volume-decr": 0.13,
       "eyes/l-eye-height2-decr": 0.12,
       "eyes/r-eye-height2-decr": 0.12,
       "cheek/l-cheek-volume-decr": 0.12,
-      "cheek/r-cheek-volume-decr": 0.12
+      "cheek/r-cheek-volume-decr": 0.12,
+      "nose/nose-scale-depth-incr": 0.13
     },
     "arm": 0.48,
     "elbow": 0.18,
@@ -80,12 +86,17 @@
     "badge": "detective",
     "originalOutfitTexture": false,
     "lowerOutfit": "male_casualsuit06",
-    "browColor": "#594333",
+    "browColor": "#50392c",
     "pattern": "plaid_blue",
     "story_role": "homicide_detective",
     "location": "metro",
     "cast_group": "primary",
-    "shoes": "shoes02"
+    "shoes": "shoes02",
+    "hairShape": [
+      1.06,
+      1.025,
+      1.01
+    ]
   },
   {
     "id": "masuka",
@@ -101,11 +112,11 @@
       "macro/asianM": 1,
       "macro/muscleDownM": 0.18,
       "macro/ageOldM": 0.12,
-      "head/head-round": 0.2,
-      "macro/weightUpM": 0.35,
-      "cheek/l-cheek-volume-incr": 0.17,
-      "cheek/r-cheek-volume-incr": 0.17,
-      "chin/chin-width-incr": 0.12
+      "head/head-round": 0.32,
+      "macro/weightUpM": 0.46,
+      "cheek/l-cheek-volume-incr": 0.24,
+      "cheek/r-cheek-volume-incr": 0.24,
+      "chin/chin-width-incr": 0.19
     },
     "arm": 0.54,
     "elbow": 0.32,
@@ -115,11 +126,12 @@
     "pattern": "plaid_ochre",
     "pantsLight": true,
     "shortSleeve": 0.205,
-    "glassesScale": 0.82,
+    "glassesScale": 0.9,
     "story_role": "forensics",
     "location": "metro",
     "cast_group": "primary",
-    "shoes": "shoes02"
+    "shoes": "shoes02",
+    "glassesColor": "#4a4740"
   },
   {
     "id": "doakes",
@@ -135,12 +147,13 @@
       "macro/africanM": 1,
       "macro/muscleUpM": 0.95,
       "macro/weightUpM": 0.12,
-      "chin/chin-width-incr": 0.4,
-      "eyebrows/eyebrows-angle-down": 0.12,
-      "head/head-scale-horiz-incr": 0.16,
-      "head/head-scale-vert-decr": 0.12,
-      "cheek/l-cheek-volume-incr": 0.15,
-      "cheek/r-cheek-volume-incr": 0.15
+      "chin/chin-width-incr": 0.48,
+      "eyebrows/eyebrows-angle-down": 0.2,
+      "head/head-scale-horiz-incr": 0.23,
+      "head/head-scale-vert-decr": 0.16,
+      "cheek/l-cheek-volume-incr": 0.08,
+      "cheek/r-cheek-volume-incr": 0.08,
+      "nose/nose-width1-incr": 0.15
     },
     "arm": 0.42,
     "elbow": 0.15,
@@ -169,14 +182,15 @@
     "morphs": {
       "macro/sexM": 1,
       "macro/caucasianM": 0.7,
-      "macro/weightUpM": 0.72,
+      "macro/weightUpM": 0.82,
       "macro/muscleDownM": 0.15,
       "macro/ageOldM": 0.17,
-      "head/head-round": 0.22,
-      "cheek/l-cheek-volume-incr": 0.38,
-      "cheek/r-cheek-volume-incr": 0.38,
+      "head/head-round": 0.29,
+      "cheek/l-cheek-volume-incr": 0.44,
+      "cheek/r-cheek-volume-incr": 0.44,
       "head/head-scale-horiz-incr": 0.12,
-      "nose/nose-width1-incr": 0.12
+      "nose/nose-width1-incr": 0.22,
+      "chin/chin-width-incr": 0.24
     },
     "arm": 0.48,
     "elbow": 0.22,
@@ -190,7 +204,12 @@
     "story_role": "homicide_detective",
     "location": "metro",
     "cast_group": "primary",
-    "shoes": "shoes02"
+    "shoes": "shoes02",
+    "hatShape": [
+      1.08,
+      1,
+      1.06
+    ]
   },
   {
     "id": "matthews",
@@ -338,5 +357,51 @@
     "location": "metro",
     "shoes": "shoes01",
     "eyes": "blue"
+  },
+  {
+    "id": "harry",
+    "name": "Harry Morgan",
+    "height": 1.79,
+    "role": "Memory / optional guidance",
+    "story_role": "memory_mentor",
+    "cast_group": "supporting",
+    "location": "memory",
+    "skin": "middleage_caucasian_male_1k",
+    "outfit": "male_casualsuit01",
+    "hair": "short04",
+    "hairColor": "#6d675a",
+    "browColor": "#6c6255",
+    "hairShape": [
+      1.01,
+      1.02,
+      1.01
+    ],
+    "recedingHair": false,
+    "shirt": "#9a9e9f",
+    "pants": "#414447",
+    "pantsLight": true,
+    "morphs": {
+      "macro/sexM": 1,
+      "macro/caucasianM": 1,
+      "macro/ageOldM": 0.42,
+      "macro/weightDownM": 0.1,
+      "head/head-scale-vert-incr": 0.14,
+      "head/head-square": 0.17,
+      "chin/chin-width-incr": 0.22,
+      "cheek/l-cheek-volume-decr": 0.28,
+      "cheek/r-cheek-volume-decr": 0.28,
+      "nose/nose-scale-depth-incr": 0.12,
+      "mouth/mouth-upperlip-volume-decr": 0.3,
+      "eyes/l-eye-height2-decr": 0.15,
+      "eyes/r-eye-height2-decr": 0.15,
+      "mouth/mouth-angles-up": 0.12
+    },
+    "arm": 0.52,
+    "elbow": 0.17,
+    "phase": 1.2,
+    "badge": "none",
+    "shoes": "shoes02",
+    "eyes": "blue",
+    "whiteTop": true
   }
 ]

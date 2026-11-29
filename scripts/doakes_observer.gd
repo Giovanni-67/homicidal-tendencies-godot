@@ -16,7 +16,7 @@ func _physics_process(delta: float) -> void:
 	var pending_before: bool=record.question_pending
 	var allegation_before: bool=record.allegation_noted
 	observation_time+=delta
-	actor.rotation.y=-PI/2+sin(observation_time*.45)*.28
+	if not actor.get_meta("routine_controlled",false):actor.rotation.y=-PI/2+sin(observation_time*.45)*.28
 	sensor.tick(delta,actor.get_world_3d().direct_space_state,actor.global_position+Vector3(0,1.65,0),actor.global_basis.z,target)
 	var unusual: bool=target.crouched or target.last_peek
 	if target.suspicious_actions!=previous_serial:
@@ -29,5 +29,5 @@ func _physics_process(delta: float) -> void:
 	record.tick(delta,sensor.can_see and not unusual,case_state.accused and not case_state.corrected)
 	if record.question_pending and sensor.can_see:
 		var direction: Vector3=sensor.last_known_position-actor.global_position
-		actor.rotation.y=atan2(direction.x,direction.z)
+		actor.global_rotation.y=atan2(direction.x,direction.z)
 	if noteworthy or pending_before!=record.question_pending or allegation_before!=record.allegation_noted:changed.emit()

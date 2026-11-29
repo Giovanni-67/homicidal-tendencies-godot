@@ -64,7 +64,7 @@ func conversation(id: String) -> bool:
 	if not available():return false
 	if not state.outcome.is_empty() and id in ["batista","debra","doakes","rita"]:aftermath(id);return true
 	if id=="batista" and state.evidence.is_empty():
-		panel("BATISTA / A SECOND SIGNATURE","The cooler wasn't our missing sample. That part is settled. But the survey witness called. Quinn has a signed copy that isn't in the file. This callback is addressed to you. Keep it separate from the custody correction.",[choice("Read the sealed callback",host.open_document.bind("callback")),choice("End conversation",host.close_panel)]);return true
+		host.conversation_panel("batista","BATISTA / A SECOND SIGNATURE","The cooler wasn't our missing sample. That part is settled. But the survey witness called. Quinn has a signed copy that isn't in the file. This callback is addressed to you. Keep it separate from the custody correction.",[choice("Read the sealed callback",host.open_document.bind("callback")),choice("End conversation",host.close_panel)]);return true
 	if "callback" not in state.evidence:return false
 	if id=="quinn":
 		if not state.outcome.is_empty():
@@ -76,7 +76,7 @@ func conversation(id: String) -> bool:
 		var lines={"masuka":"The retained duplicate is on the west analysis bench. It can authenticate a signature, not a motive.","debra":"Quinn should have told Batista about the witness. But protecting a source and hurting one are different accusations. Ask him with the evidence in front of you.","doakes":"Morgan, when you stop doing your job and start choosing what other people get to know, I notice. Keep the interview on record.","batista":"The callback is separate from your completed report. Compare the lab copy with the message and Quinn's account. The interview room is available when you're ready.","rita":"Someone called for you. She sounded scared. You don't have to tell me her story, Dexter. Just tell me whether you're coming back tonight."}
 		var choices=[choice("Story notebook",notebook),choice("End conversation",host.close_panel)]
 		if id in ["batista","debra","doakes","masuka"]:choices.insert(0,choice("Discuss the original investigation",host.talk.bind(id)))
-		panel(id.to_upper()+" / THE EVENING",lines[id],choices);return true
+		host.conversation_panel(id,id.to_upper()+" / THE EVENING",lines[id],choices);return true
 	return false
 func encounter() -> void:
 	var setting="Lundy waits across the room, listening." if state.approach=="witnessed" else "The other chair is empty. The door stays unlocked."
@@ -112,7 +112,7 @@ func aftermath(id: String) -> void:
 	if id=="batista" and state.outcome=="leverage" and not state.repaired:choices.append(choice("Hand over the retained copy and acknowledge the omission",repair))
 	if id=="doakes":choices.append(choice("Discuss Doakes's concerns",host.discuss_doakes))
 	choices.append(choice("End conversation",host.close_panel))
-	panel(id.to_upper()+" / AFTER THE INTERVIEW",text,choices)
+	host.conversation_panel(id,id.to_upper()+" / AFTER THE INTERVIEW",text,choices)
 func repair() -> void:
 	state.repaired=true;save()
 	panel("BATISTA / LATE RECEIPT","The statement is logged with a late receipt. Cruz gets the witnessed interview she requested. Batista accepts the correction, but the delay and your decision remain on record. Doakes still has questions. Repair is possible; erasure isn't.",[choice("End conversation",host.close_panel)])
@@ -126,6 +126,9 @@ func reflection() -> void:
 	text+="\n\nFIRST STORY LOOP COMPLETE\nMissing Sample and Mile Nine remain resolved. Your decision, preparation and reactions are saved on this browser/device. You may revisit characters; a fresh investigation resets the story."
 	panel("EPILOGUE / "+ending_title(),text,[choice("Close the notebook for tonight",host.close_panel),choice("Review story evidence",notebook)])
 func hint(tier: int) -> String:
+	if state.ended:
+		if state.outcome=="record":return "Harry: You put the statement where it could be checked, then came home. The Code includes knowing when to stop. Tonight is finished."
+		return "Harry: Handing the copy over late repaired the witness's access. It did not erase your choice. You can remember that tomorrow; tonight is finished." if state.repaired else "Harry: The private debt is still yours to answer for. You can still return the signed copy to Batista. The evening is over, but the choice remains."
 	if state.evidence.is_empty():return "Harry: Batista has a separate callback after the two reports. Closing one question doesn't make every other question disappear."
 	if not state.compared:return ["Harry: Paper tells one part of this. People tell the rest.","Harry: Quinn's wording, the retained lab copy and the message at home concern the same omitted name.","Harry: Record Batista's callback, the lab review, Quinn's account and Cruz's voicemail, then compare them in the story notebook."][tier]
 	if state.approach.is_empty():return ["Harry: Consider what this evidence can justify before you arrange anything.","Harry: Your private notes at home are where you draw that line.","Harry: Compare the accounts, assess them in your apartment notes, and choose who should witness the interview."][tier]

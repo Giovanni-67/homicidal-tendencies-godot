@@ -37,7 +37,7 @@ for record in sources['files']:
   assert p.suffix in {'.webp','.json'}
 inventory=json.loads((ROOT/'assets/cast/manifest.json').read_text())
 roster=json.loads((ROOT/'data/cast.json').read_text())
-assert [r['id'] for r in roster]==['dexter','debra','masuka','doakes','batista','matthews','quinn','rita','lundy'], 'Nine named cast profiles must follow the user reference order, with no LaGuerta'
+assert [r['id'] for r in roster]==['dexter','debra','masuka','doakes','batista','matthews','quinn','rita','lundy','harry'], 'Ten named cast profiles must follow the user reference order, with no LaGuerta'
 assert next(r for r in roster if r['id']=='lundy')['story_role']=='investigation_authority'
 assert next(r for r in roster if r['id']=='matthews')['story_role']=='department_command'
 used=set()
@@ -48,7 +48,7 @@ for record in inventory['models']:
  g=json.loads(data[20:20+size]); binary=data[28+size:]
  assert not g.get('extensionsUsed') and len(g['buffers'])==1 and 'uri' not in g['buffers'][0]
  assert len(g['skins'])==1 and len(g['skins'][0]['joints'])==52
- assert {a['name'] for a in g['animations']}=={'Idle','Walk'}
+ assert {a['name'] for a in g['animations']}=={'Idle','Walk','Work','Review','Talk'}
  for view in g['bufferViews']:
   assert view.get('byteOffset',0)+view['byteLength']<=len(binary)
  for mesh in g['meshes']:

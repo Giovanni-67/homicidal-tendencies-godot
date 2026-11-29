@@ -3,10 +3,16 @@ var animation: AnimationPlayer
 var moving := false
 var root_model: Node3D
 var idle_elapsed := 0.0
+var activity := "Idle"
+var movement_interval := 0.0
+var movement_elapsed := 0.0
+var review_paper: MeshInstance3D
 func _process(delta: float) -> void:
 	if animation==null:return
 	if moving:
-		animation.advance(delta)
+		movement_elapsed+=delta
+		if movement_elapsed>=movement_interval:
+			animation.advance(movement_elapsed);movement_elapsed=0
 		return
 	idle_elapsed+=delta
 	if idle_elapsed>=.1:
@@ -22,6 +28,11 @@ func setup_identity(id: String) -> void:
 	var record := profile(id)
 	set_meta("cast_id",id)
 	setup(record.model,record.height)
+	if id in ["batista","debra","masuka","doakes"]:
+		review_paper=MeshInstance3D.new();var sheet=BoxMesh.new();sheet.size=Vector3(.22,.012,.3)
+		var paper=StandardMaterial3D.new();paper.albedo_color=Color("ddd5bb")
+		review_paper.mesh=sheet;review_paper.material_override=paper;review_paper.position=Vector3(0,1.12,.27)
+		review_paper.visible=false;add_child(review_paper)
 func setup(path: String, height: float = 1.78) -> void:
 	root_model = load(path).instantiate()
 	add_child(root_model)
@@ -43,9 +54,13 @@ func setup(path: String, height: float = 1.78) -> void:
 		idle_elapsed=-float(get_instance_id()%7)*(.1/7)
 	set_motion(false)
 func set_motion(walking: bool) -> void:
-	moving=walking
+	set_activity("Walk" if walking else "Idle")
+func set_activity(value: String) -> void:
+	if value==activity and animation!=null and not animation.current_animation.is_empty():return
+	activity=value;moving=value=="Walk"
+	if is_instance_valid(review_paper):review_paper.visible=value=="Review"
 	if animation == null: return
-	var wanted := "walk" if walking else "idle"
+	var wanted := value.to_lower()
 	for name in animation.get_animation_list():
 		if wanted in name.to_lower():
 			animation.get_animation(name).loop_mode = Animation.LOOP_LINEAR
