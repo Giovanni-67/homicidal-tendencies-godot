@@ -4,7 +4,7 @@
 
 A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore records and witness accounts in different orders, compare contradictions, weigh competing hypotheses and submit a supported finding. An unsupported allegation damages trust but can be corrected.
 
-**Status:** playable investigation foundation with the Mile Nine marsh follow-up. The nine-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. NPC schedules and apartment story missions remain pending. Harry remains optional text hints. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
+**Status:** playable investigation foundation with the Mile Nine marsh follow-up. The nine-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. The Second Signature continues both completed reports through apartment preparation, a staged Quinn interview and two persistent narrative outcomes. NPC schedules remain pending. Harry remains optional text hints. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
 
 ## Available now
 
@@ -12,7 +12,8 @@ A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore record
 - Reach- and occlusion-checked contextual interactions and a readable two-page case file.
 - Dexter as the playable character; Debra, Masuka, Doakes, Batista, Matthews, Quinn and Lundy in the precinct, with Rita at home. Main-menu primary/supporting galleries show all nine profiles.
 - Lundy fills the planned investigative authority role; Matthews remains department command. Maria LaGuerta is excluded.
-- Batista and Masuka dialogue, evidence comparison, notebook deductions, wrong-accusation consequences and a report-back ending.
+- Contextual conversations, evidence comparison, notebook deductions and recoverable wrong accusations.
+- The Second Signature: compare an omitted witness signature and conflicting accounts, prepare at home, choose a witnessed or private Quinn interview, and return to Batista and Rita. Put testimony on record or retain private leverage; a late correction can repair harm without erasing the decision.
 - Separate case/settings persistence, conflict-checked remapping, text-size controls and sensitivity.
 - An evidence-gated trip to Mile Nine: examine a cooler tag, survey log and optional field observations, compare records, recover from an unsupported field claim, and report back to Batista. The original case outcome stays intact.
 - A closed-bank patrol encounter with actual shrub cover, an unobserved approach or a recoverable supervised inspection. Compressed ambient sound has a saved volume/mute setting.
@@ -42,3 +43,5 @@ The expanded case uses validated version 2 saves. Existing completed cases remai
 The optional **Archive stealth exercise** adds a patrolling observer, real cover, a contextual detection meter, last-sighting searches and a recoverable caught outcome. Retrieve and return the decoy record; it does not gate the investigation. In Metro, Doakes notices repeated unusual behavior and can question Dexter; legitimate case work and dialogue influence his professional scrutiny. Exercise/social records use a separate local save. See [collision and stealth verification](docs/STEALTH-AND-COLLISIONS.md) for scope, tests and limitations.
 
 `tools/stealth-browser-playtest.cjs` supports `--serve-local` with `--collision-only`, `--stealth`, `--social` or `--storage-failure`. `tools/performance-probe.cjs` runs serial desktop Chrome samples against the currently hosted baseline and local candidate. Both reuse the existing Playwright setup and close their test-owned sessions.
+
+Story progress uses a separate validated checkpoint; older completed investigations unlock it without restarting. See [Milestone 4 scope and verification](docs/MILESTONE-4.md).

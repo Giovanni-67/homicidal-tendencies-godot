@@ -37,6 +37,8 @@ var question_announced := false
 var transitioning := false
 var wetland=preload("res://scripts/wetland_state.gd").new()
 var browser_canvas: JavaScriptObject
+var story=preload("res://scripts/story_state.gd").new()
+var story_flow: RefCounted
 func _ready() -> void:
 	office = preload("res://scripts/office.gd").new()
 	office.name="Office"
@@ -57,6 +59,9 @@ func _ready() -> void:
 	state.load_from("user://case.json")
 	wetland.load_from()
 	social.load_from()
+	story.load_from()
+	story_flow=preload("res://scripts/story_flow.gd").new(self,story)
+	story_flow.stage_meeting()
 	setup_detection()
 	setup_observer()
 	apply_profiling_flags()
@@ -181,6 +186,7 @@ func start_case() -> void:
 	playing = true
 	if wetland.location=="swamp" and wetland.lead_ready(state) and location!="swamp":change_location("swamp")
 	if location=="archive":change_location("metro")
+	if wetland.location=="apartment" and location!="apartment":change_location("apartment")
 	close_panel()
 	notify("Click the game if mouse capture is blocked. Esc releases the mouse. J opens your notebook.")
 func show_about() -> void:
@@ -248,6 +254,7 @@ func show_notebook() -> void:
 		choices.append(action("Hypothesis: clerical error and authorized rerouting",conclude.bind("deduce_transfer")))
 		choices.append(action("File allegation: Voss deliberately diverted the sample",conclude.bind("deduce_voss")))
 	if not wetland.evidence.is_empty():choices.append(action("Mile Nine field follow-up",show_wetland_notebook))
+	if story_flow.available():choices.append(action("The Second Signature",story_flow.notebook))
 	choices.append(action("Close notebook",close_panel))
 	show_panel("CASE NOTEBOOK",text+"\n\n"+save_warning,choices,true)
 func record_comparison(id: String) -> void:
@@ -286,12 +293,15 @@ func finish_document() -> void:
 		page+=1
 		show_document()
 		return
-	if wetland.definition.documents.has(document_id):
+	if story.definition.documents.has(document_id):
+		if story_flow.available() and story.collect(document_id):story_flow.save()
+	elif wetland.definition.documents.has(document_id):
 		if wetland.collect(document_id):persist_wetland()
 	else:
 		if state.collect(document_id): evidence_changed()
 	close_panel()
 func document_definition() -> Dictionary:
+	if story.definition.documents.has(document_id):return story.definition.documents[document_id]
 	return wetland.definition.documents[document_id] if wetland.definition.documents.has(document_id) else state.definition.documents[document_id]
 func evidence_changed() -> void:
 	stalled=0;search_distance=0;hint_tier=0;failed_interactions=0
@@ -345,6 +355,9 @@ func confirm_restart() -> void:
 func restart_case() -> void:
 	state=preload("res://scripts/case_state.gd").new()
 	wetland=preload("res://scripts/wetland_state.gd").new();persist_wetland()
+	story=preload("res://scripts/story_state.gd").new()
+	story_flow=preload("res://scripts/story_flow.gd").new(self,story);story_flow.save()
+	story_flow.stage_meeting()
 	if location!="metro":await change_location("metro")
 	player.position=Vector3(-8.5,.1,5.5);player.velocity=Vector3.ZERO;player.yaw=0;player.pitch=-.32
 	player.set_crouched(false)
@@ -353,6 +366,11 @@ func restart_case() -> void:
 	stalled=0;search_distance=0;hint_tier=0
 	show_main_menu()
 func interact(id: String) -> void:
+	if id in ["batista","debra","masuka","doakes","quinn","rita"] and story_flow.conversation(id):return
+	if "callback" in story.evidence:
+		if id=="lab":story_flow.laboratory();return
+		if id=="home_phone":story_flow.telephone();return
+		if id=="home_notes":story_flow.personal_notes();return
 	if wetland.definition.documents.has(id):open_document(id);return
 	match id:
 		"wetland_travel":travel_brief()
@@ -386,6 +404,8 @@ func persist_case() -> void:
 	save_warning = "" if state.save_to("user://case.json") else "Progress is session-only; storage write failed."
 func show_hint() -> void:
 	if not settings.hints_enabled: notify("Harry hints are disabled in Settings.");return
+	if story_flow.available() and location not in ["swamp","archive"]:
+		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
 	if location=="swamp":
 		var hints=["Harry: Record what the cooler actually says. An empty container isn't a route for a sealed package.","Harry: The survey log is on the eastern platform. Observe Quinn and use the shrubs, or accept an escort if challenged.","Harry: Compare the protected tag with the independently dated retrieval entry. If you rushed an allegation, check the screening packet too."]
 		show_panel("HARRY / MARSH REVIEW",hints[hint_tier],[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
@@ -458,6 +478,7 @@ func sync_browser(dialog: String) -> void:
 	identified["lean"]=player.lean
 	identified["social"]=social.record()
 	identified["wetland"]=wetland.record()
+	identified["story"]=story.record()
 	identified["live_nodes"]=get_tree().get_node_count()
 	identified["last_blocker"]=player.get_meta("last_blocker","")
 	identified["player_active"]=player.active
@@ -500,7 +521,9 @@ func change_location(destination: String) -> void:
 		await office.initialize(player,social)
 		if is_instance_valid(office) and location=="archive":office.guard.caught.connect(exercise_caught)
 		if is_instance_valid(office) and location=="swamp":office.guard.caught.connect(wetland_caught)
-	else:setup_observer()
+	else:
+		story_flow.stage_meeting()
+		setup_observer()
 	if destination!="archive":wetland.location=destination;persist_wetland()
 	transitioning=false
 	close_panel()
@@ -525,6 +548,11 @@ func setup_detection() -> void:
 	detection_detail=Label.new();detection_detail.add_theme_font_size_override("font_size",16);detection_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;column.add_child(detection_detail)
 	detection_panel.visible=false
 func _physics_process(delta: float) -> void:
+	# A persisted narrative decision establishes scrutiny without replaying one-off penalties.
+	if story.rash:social.scrutiny=maxf(social.scrutiny,.5)
+	if story.outcome=="leverage":
+		social.scrutiny=maxf(social.scrutiny,1.0 if story.repaired else 2.0)
+		if location=="metro":social.suspicion=maxf(social.suspicion,10.0 if story.repaired else 30.0)
 	if player==null:return
 	var active: bool=playing and player.active and not is_instance_valid(modal) and not is_instance_valid(cast_review)
 	if is_instance_valid(observer):observer.enabled=active
@@ -638,4 +666,4 @@ func request_wetland_escort() -> void:
 func submit_wetland() -> void:
 	if not wetland.finding or location!="metro":return
 	wetland.completed=true;persist_wetland()
-	show_panel("MILE NINE / FOLLOW-UP FILED","Batista: The R3 tag and survey log identify an earlier environmental sample. This cooler does not establish a route for Q442; keep this comparison with the original custody review. We'll retain the field screening for confirmation. You checked the apparent contradiction rather than inventing a route.\n\nMILE NINE FOLLOW-UP COMPLETE.\nThe original Missing Sample case and any trust correction remain unchanged.",[action("End conversation",close_panel)])
+	show_panel("MILE NINE / FOLLOW-UP FILED","Batista: The R3 tag and survey log identify an earlier environmental sample. This cooler does not establish a route for Q442; keep this comparison with the original custody review. We'll retain the field screening for confirmation. You checked the apparent contradiction rather than inventing a route.\n\nMILE NINE FOLLOW-UP COMPLETE.\nThe original Missing Sample case and any trust correction remain unchanged.\n\nBatista: There is a separate callback about a second signature. Speak to me when your custody report is also closed.",[action("End conversation",close_panel)])
