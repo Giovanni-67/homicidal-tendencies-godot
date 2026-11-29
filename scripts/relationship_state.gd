@@ -10,7 +10,7 @@ func valid_event(event: String) -> bool:
 	var parts=event.split(":")
 	return parts.size()==2 and parts[0] in IDS and parts[1] in TOPICS
 func offer(event: String) -> bool:
-	if not valid_event(event) or event in offered or not pending.is_empty():return false
+	if not valid_event(event) or event in offered or event in responses or not pending.is_empty():return false
 	offered.append(event);pending=event;return true
 func respond(event: String, candid: bool) -> bool:
 	if not valid_event(event) or event in responses:return false
@@ -34,9 +34,12 @@ func restore(d: Variant) -> bool:
 			if not event is String or not valid_event(event) or event in seen:return false
 			seen.append(event)
 	if not d.get("pending") is String:return false
-	if not d.pending.is_empty() and (d.pending not in d.offered or d.pending in d.responses):return false
+	if not d.pending.is_empty() and d.pending not in d.offered:return false
+	# v0.10.0 could offer a manually answered topic later. Preserve all valid
+	# rapport/history and clear only that redundant pending offer.
+	var restored_pending="" if d.pending in d.responses else d.pending
 	for id in IDS:rapport[id]=int(d.rapport[id])
-	responses.assign(d.responses);offered.assign(d.offered);pending=d.pending
+	responses.assign(d.responses);offered.assign(d.offered);pending=restored_pending
 	return true
 func save_to(path: String="user://relationships.json") -> bool:
 	var s=JSON.stringify(record())

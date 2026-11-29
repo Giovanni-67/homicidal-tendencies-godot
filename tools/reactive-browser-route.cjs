@@ -7,16 +7,23 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
   await corridor();
   for(let attempt=0;attempt<3;attempt++){
    const a=(await state()).routines.actors[id].position;
-   await go(0,a[0]+(a[0]<-5?1.65:-1.65));await go(2,Math.min(0,Math.max(-2,a[2]+1.25)));
+   await go(0,a[0]+(a[0]<-5?1.65:-1.65)*(attempt%2?-1:1));await go(2,Math.min(0,Math.max(-2,a[2]+1.25)));
    await p.waitForTimeout(300);const s=await state(),b=s.routines.actors[id].position;
    const dx=b[0]-s.position[0],dz=b[2]-s.position[2];
    await turn(Math.atan2(-dx,-dz),Math.atan2(1.15-s.camera_position[1],Math.hypot(dx,dz)));await use();
-   if((await state()).dialog)return;
+   const dialog=(await state()).dialog;if(dialog.toLowerCase().includes(id))return;
+   if(dialog){assert((await state()).choices.includes('End conversation'),'Unexpected interaction '+dialog);await pick('End conversation');}
   }
   throw Error('Unable to interact with '+id);
  }
  async function waitState(fn,arg,timeout=15000){await p.waitForFunction(fn,arg,{timeout,polling:200});}
  const before=await state();assert.equal(before.stage,5);assert(before.story.ended);assert(before.wetland.completed);
+ if(process.argv.includes('--conversations-only')){
+  assert.equal(before.relationships.rapport.batista,1);
+  await waitState(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).routines.ready,null,30000);
+  for(const id of ['batista','debra','masuka','doakes']){await approach(id);assert((await state()).dialog.toLowerCase().includes(id));assert.match((await state()).body,/custody report stands/);await shot('verified-'+id);await pick('End conversation');}
+  await p.keyboard.press('Escape');const durable=(await state()).relationships;await p.reload();await waitState(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,60000);assert.deepEqual((await state()).relationships,durable);assert.equal((await state()).relationships.rapport.batista,1);assert((await state()).story.ended);await fs.writeFile(path.join(out,'reactive-results.json'),JSON.stringify({recoveryAndExactIdentities:true,physicalInput:true,final:await state()},null,2));console.log('EXACT NPC IDENTITIES AND RECOVERED RAPPORT PASS');return;
+ }
  if(process.argv.includes('--hosted-reactive-smoke')){
   if((await state()).location==='apartment'){await turn(0,-.1);await go(0,-7);await go(2,5.4);await turn(Math.PI,-.1);await use();}
   await waitState(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).routines.ready,null,30000);

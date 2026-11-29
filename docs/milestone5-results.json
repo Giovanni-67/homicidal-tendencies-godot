@@ -1,7 +1,7 @@
 {
   "date": "2026-11-28",
   "milestone": 5,
-  "release": "v0.10.0-reactive-metro",
+  "release": "v0.10.1-reactive-metro",
   "native": {
     "suites": 12,
     "result": "passed",
@@ -80,13 +80,13 @@
     "note": "Project includes Git/cache/export as overlapping subsets. The one new ZIP is separate. Final postpublication metrics are recorded in release notes. Drive free-space changes include unrelated applications."
   },
   "artifacts": {
-    "m5-browser-site-0.10.0.zip": {
-      "bytes": 49569318,
-      "sha256": "040ffd00f211aeb2b41fae1924b58d5068152c2aa1de26e0c6281872e5a1015d"
+    "m5-browser-site-0.10.1.zip": {
+      "bytes": 49569578,
+      "sha256": "2e369a70225c87d0a160ba70c05f90bda1a0cd57c5da8ded91b746511afcf595"
     },
     "index.pck": {
-      "bytes": 39790856,
-      "sha256": "2b8e85d6b9c1257720c6d3da5c8109d041aa991d4bb9cbe2a349aef64f35572c"
+      "bytes": 39791368,
+      "sha256": "5c48490a0262874c3bd7940e226dc68409d53b75ef812cf13887f3aea8d4be03"
     }
   },
   "asset_sources": "Pinned CC0 MakeHuman/MPFB inputs through the existing selected-inputs.json record. No new external 3D files or code. Official Showtime Harry photograph is visual reference only, 128293 bytes outside the game; not redistributed.",
@@ -97,5 +97,24 @@
     "No comprehensive schedule, environment overhaul, new engine or dependency",
     "One optional initiated offer at a time; ignored offers do not gate progression",
     "No physical low-end, cross-browser or crowd-endurance certification"
-  ]
+  ],
+  "initial_artifacts": {
+    "m5-browser-site-0.10.0.zip": {
+      "bytes": 49569318,
+      "sha256": "040ffd00f211aeb2b41fae1924b58d5068152c2aa1de26e0c6281872e5a1015d"
+    },
+    "index.pck": {
+      "bytes": 39790856,
+      "sha256": "2b8e85d6b9c1257720c6d3da5c8109d041aa991d4bb9cbe2a349aef64f35572c"
+    }
+  },
+  "checkpoint_patch": {
+    "cause": "A manually answered topic could be offered later, creating pending in responses; strict v1 loading rejected it. Confirmed in actual hosted saved data.",
+    "fix": "Skip offered or answered events; normalize only known stale pending entries while retaining valid rapport/history.",
+    "native_regression": "passed, including recovery and exact resave/reload",
+    "browser_regression": "passed using actual affected checkpoint, with exact identity assertions for Batista, Debra, Masuka and Doakes; rapport and original completed private outcome retained.",
+    "original_case_social_story": "unaffected",
+    "performance": "rendering unchanged; prior matched measurements reused",
+    "hosted_final": "recorded in release notes after publication"
+  }
 }
