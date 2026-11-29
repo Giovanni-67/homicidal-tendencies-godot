@@ -32,16 +32,16 @@ func _ready() -> void:
 	# Warm lounge and furniture landmarks from the supplied photograph.
 	box(Vector3(-6,.55,-3),Vector3(2.2,1.1,.6),wood,true)
 	box(Vector3(-6,1.12,-3),Vector3(2.25,.06,.68),wood)
-	cylinder(Vector3(-6,1.35,-3),.06,.4,dark)
-	cylinder(Vector3(-6,1.68,-3),.28,.32,material(Color("f0dfaf"),true))
+	furnishing("lampRoundTable",Vector3(-6,1.15,-3),.45)
 	for i in range(2):
-		notice_board(Vector3(-7.2+i*1.4,2.1,-6.86),"coastal_print_"+str(i+1),"Framed coastal print",Vector2(.8,.95))
+		notice_board(Vector3(-8.88,2.1,-4.6+i*1.4),"coastal_print_"+str(i+1),"Framed coastal print",Vector2(.8,.95),PI/2)
 	box(Vector3(-3.5,-.005,-2.2),Vector3(4.5,.025,3.3),material(Color("c9bba1")))
 	var seat:=furnishing("loungeChair",Vector3(-2.7,0,-4.8),1.05,PI)
 	prop_collision(seat)
 	var table:=furnishing("tableCoffee",Vector3(-3.7,0,-2.3),2.2)
+	table.scale.y=.43/table.get_meta("prop_size").y
 	prop_collision(table)
-	furnishing("books",Vector3(-3.7,table.get_meta("prop_size").y,-2.3),.34)
+	furnishing("books",Vector3(-3.7,.43,-2.3),.34)
 	furnishing("lampRoundFloor",Vector3(-1.6,0,-5.9),.55)
 	task_light(Vector3(-1.6,1.5,-5.9),true)
 	task_light(Vector3(-6,1.65,-3),true)

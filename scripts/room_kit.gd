@@ -40,6 +40,9 @@ func wall_finish() -> StandardMaterial3D:
 	var m := material(Color("bdc2b8"))
 	m.albedo_texture = load("res://assets/materials/PaintedPlaster017_1K-JPG_Color.jpg")
 	m.uv1_scale = Vector3(3,2,1)
+	m.uv1_triplanar=true
+	m.uv1_world_triplanar=true
+	m.uv1_scale=Vector3.ONE*1.5
 	return m
 func material(color: Color, emission: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

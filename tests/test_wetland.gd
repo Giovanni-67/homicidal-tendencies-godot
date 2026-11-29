@@ -27,6 +27,14 @@ func verify() -> void:
 	var swamp=load("res://scripts/wetland.gd").new();root.add_child(swamp)
 	await physics_frame;await physics_frame
 	var space=swamp.get_world_3d().direct_space_state
+	var bark_batches:=0
+	var leaf_batches:=0
+	for child in swamp.get_children():
+		if child is MultiMeshInstance3D:
+			var color: Color=child.material_override.albedo_color
+			if color==Color("65533c"):bark_batches+=1
+			if color==Color("3e552f"):leaf_batches+=1
+	check(bark_batches>=2 and leaf_batches>=2,"Bark and leaves retain separate surface materials in both tree families")
 	var ground=PhysicsRayQueryParameters3D.create(Vector3(0,2,12),Vector3(0,-1,12),1)
 	check(not space.intersect_ray(ground).is_empty(),"Arrival boardwalk has solid collision")
 	var cover=PhysicsRayQueryParameters3D.create(Vector3(5.3,.8,-4),Vector3(5.3,.8,-9),16)

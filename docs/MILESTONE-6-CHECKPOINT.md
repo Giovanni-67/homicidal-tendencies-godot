@@ -1,6 +1,6 @@
 # Milestone 6 checkpoint: scalp corrections
 
-Status: IN PROGRESS. Not an accepted milestone or published release.
+Historical character-only checkpoint. Superseded by MILESTONE-6.md and milestone6-results.json; retain this record for the original diagnostic findings.
 
 Implemented: explicit clean-scalp profiles for Doakes and Masuka; expanded source-texture cleanup at the temples and back of scalp. No hair meshes existed. Doakes facial hair retained. All other cast output remains unchanged. Added a source verifier rejecting hair/hat materials on these characters.
 

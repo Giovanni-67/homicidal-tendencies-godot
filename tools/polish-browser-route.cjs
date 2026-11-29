@@ -5,6 +5,7 @@ module.exports=async({p,c,state,pick,go,turn,shot,out,doc})=>{
  const use=async()=>{await p.keyboard.press('e');await p.waitForTimeout(300)};
  const wait=async name=>p.waitForFunction(name=>{const g=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return g.location===name&&g.player_active},name);
  async function view(name,yaw,pitch){await turn(yaw,pitch);await p.waitForTimeout(3000);await shot(name);measurements[name]=await p.evaluate(()=>new Promise(resolve=>{let start=performance.now(),last=start,a=[];function tick(t){a.push(t-last);last=t;if(t-start<5000)requestAnimationFrame(tick);else{a.shift();a.sort((x,y)=>x-y);resolve({medianMs:a[Math.floor(a.length*.5)],p95Ms:a[Math.floor(a.length*.95)],frames:a.length,state:JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'))})}}requestAnimationFrame(tick)}));await fs.writeFile(path.join(out,name+'-measurement.json'),JSON.stringify(measurements[name],null,2));}
+ if(!process.argv.includes('--polish-swamp')){
  if(!process.argv.includes('--polish-home')){
  if(!process.argv.includes('--polish-lab')){
  if(original.location==='apartment'){await turn(0,-.1);await go(0,-7);await go(2,5.4);await turn(Math.PI,-.1);await use();await wait('metro');}
@@ -23,10 +24,12 @@ module.exports=async({p,c,state,pick,go,turn,shot,out,doc})=>{
  await turn(0,-.1);await go(0,-7);await go(2,0);await go(0,-5.5);await view('apartment',.2,-.03);
  if(!process.argv.includes('--views-only')){await p.keyboard.press('h');await p.waitForFunction(()=>{const g=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return g.harry.visible&&g.harry.opacity>.99});await shot('harry');await pick('Thanks, Dad');}
  await turn(0,-.1);await go(0,-7);await go(2,5.4);await turn(Math.PI,-.1);await use();await wait('metro');
- await turn(0,-.1);await go(0,3.05);await go(2,9.5);await go(0,5.2);await turn(Math.PI,0);await use();await pick('Travel to Mile Nine');await wait('swamp');
+ }
+ await turn(0,-.1);if((await state()).position[0]<0){await go(0,-5.3);await go(2,0);}await go(0,3.05);await go(2,9.5);await go(0,5.2);await turn(Math.PI,0);await use();await pick('Travel to Mile Nine');await wait('swamp');
  await go(2,12);await view('everglades',0,-.05);
  await turn(0,-.1);await go(2,13.1);await turn(Math.PI,-.2);await use();await pick('Return to Miami Metro');await wait('metro');
  assert.equal((await state()).story.outcome,original.story.outcome);assert.equal((await state()).stage,original.stage);assert((await state()).wetland.completed);
  await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);const durable=(await state());await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,{timeout:60000});assert.deepEqual((await state()).relationships,durable.relationships);assert.deepEqual((await state()).story,durable.story);
+ await c.storageState({path:path.join(out,'completed-checkpoint.json')});
  await fs.writeFile(path.join(out,'polish-results.json'),JSON.stringify({physicalInput:true,measurements,browser:c.browser().version(),viewport:p.viewportSize(),final:await state()},null,2));console.log('POLISH LOCATIONS, MOVEMENT AND SAVE PASS');
 };
