@@ -15,6 +15,7 @@ jobs:
       - run: python tools/verify_cast_assets.py
       - run: python tools/verify_wetland_assets.py
       - run: python tools/verify_polish_assets.py
+      - run: python tools/verify_interior_assets.py
       - name: Download checksum-verified official editor
         run: |
           mkdir -p /tmp/godot
