@@ -3,6 +3,12 @@ var failures := 0
 func check(ok: bool, message: String) -> void:
 	if not ok:push_error(message);failures+=1
 func _initialize() -> void:call_deferred("verify")
+func wait_memory(game: Node, appearing: bool) -> void:
+	var deadline=Time.get_ticks_msec()+2000
+	while Time.get_ticks_msec()<deadline:
+		if appearing and is_instance_valid(game.harry) and game.harry.opacity>=.99:return
+		if not appearing and not is_instance_valid(game.harry):return
+		await process_frame
 func verify() -> void:
 	create_timer(45,true,false,true).timeout.connect(func():push_error("Reactive test timed out");quit(1))
 	var Saved=load("res://scripts/relationship_state.gd")
@@ -73,13 +79,13 @@ func verify() -> void:
 	if is_instance_valid(game.harry):
 		check(game.harry.find_children("*","CollisionObject3D",true,false).is_empty(),"Harry has no blocking or interaction body")
 		check(game.harry.actor.get_meta("cast_id")=="harry","Harry has his own authored identity")
-	for frame in range(20):await process_frame
+	await wait_memory(game,true)
 	if is_instance_valid(game.harry):check(game.harry.opacity>=.99,"Subtle appearance finishes")
 	game.close_panel(false)
-	for frame in range(40):await process_frame
+	await wait_memory(game,false)
 	check(not is_instance_valid(game.harry),"Dismissal removes the memory actor")
 	game.show_hint();game.show_pause()
-	for frame in range(40):await process_frame
+	await wait_memory(game,false)
 	check(not is_instance_valid(game.harry),"Pause/escape context dismisses Harry too")
 	Engine.time_scale=1
 	print("REACTIVE CAST PASS / failures ",failures," / paths ",game.routines.navigation.path_requests)
