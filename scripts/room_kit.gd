@@ -120,6 +120,41 @@ func prop_collision(prop: Node3D) -> void:
 	collision.shape = shape
 	body.add_child(collision)
 	prop.set_meta("collision_body",body)
+
+func interior(id: String, pos: Vector3, width: float, yaw: float=0.0, height: float=0.0) -> Node3D:
+	# Keep the reviewed model's UVs, normal maps and roughness; no generic override.
+	var resolution: String="2k" if id in ["sofa_02","modern_arm_chair_01","modern_coffee_table_01","modern_wooden_cabinet"] else "1k"
+	var prop:=imported("res://assets/props/interiors/"+id+"/"+id+"_"+resolution+".gltf",pos,width,height)
+	prop.name=id;prop.rotation.y=yaw;prop.add_to_group("reviewed_interior")
+	return prop
+
+func door_detail(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, id: String) -> MeshInstance3D:
+	var visual:=MeshInstance3D.new();visual.name=id
+	var mesh:=BoxMesh.new();mesh.size=size;visual.mesh=mesh
+	visual.material_override=mat;visual.position=pos;parent.add_child(visual,true)
+	return visual
+
+func door_hardware(leaf: Node3D, width: float) -> void:
+	var metal:=material(Color("9daba8"));metal.metallic=.75;metal.roughness=.28
+	for z in [-.055,.055]:
+		door_detail(leaf,Vector3(width*.38,-.15,z),Vector3(.055,.22,.018),metal,"HandlePlate")
+		door_detail(leaf,Vector3(width*.33,-.1,z*1.8),Vector3(.17,.035,.035),metal,"LeverHandle")
+	# Knuckles sit on the real hinge axis, rather than on the latch-side jamb.
+	for y in [-.95,0,.95]:
+		var hinge:=MeshInstance3D.new();hinge.name="HingeKnuckle"
+		var mesh:=CylinderMesh.new();mesh.top_radius=.025;mesh.bottom_radius=.025;mesh.height=.13
+		hinge.mesh=mesh;hinge.material_override=metal;hinge.position=Vector3(-width/2-.015,y,.02)
+		leaf.add_child(hinge,true)
+
+func wall_clock(pos: Vector3, yaw: float=0) -> void:
+	var face:=cylinder(pos,.23,.035,paper);face.name="OfficeWallClock";face.rotation=Vector3(PI/2,yaw,0)
+	var holder:=Node3D.new();holder.position=pos;holder.rotation.y=yaw;add_child(holder)
+	for i in range(12):
+		var angle:=i*TAU/12
+		var tick:=door_detail(holder,Vector3(sin(angle)*.19,cos(angle)*.19,.023),Vector3(.012,.035,.008),dark,"ClockTick")
+		tick.rotation.z=-angle
+	var minute:=door_detail(holder,Vector3(.045,.055,.03),Vector3(.014,.15,.008),dark,"MinuteHand");minute.rotation.z=-.65
+	door_detail(holder,Vector3(-.045,.0,.04),Vector3(.12,.018,.008),dark,"HourHand")
 func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> void:
 	var label := Label3D.new()
 	label.text = text
@@ -263,7 +298,8 @@ func notice_board(pos: Vector3, texture_name: String, identity: String, size: Ve
 	face.mesh = paper_face
 	face.position.z = .024
 	var print_material := material(Color.WHITE)
-	print_material.albedo_texture = load("res://assets/props/notices/"+texture_name+".png")
+	var filename:=texture_name if texture_name.contains(".") else texture_name+".png"
+	print_material.albedo_texture = load("res://assets/props/notices/"+filename)
 	face.material_override = print_material
 	holder.add_child(face)
 	return holder

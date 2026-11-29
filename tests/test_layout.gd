@@ -23,6 +23,22 @@ func verify() -> void:
 	check(not ray(office,Vector3(2.4,1.4,-9.3),Vector3(3.4,1.4,-9.3)).is_empty(),"Command and federal rooms have a proper side boundary")
 	for x in [2.25,6.75]:check(ray(office,Vector3(x,1.4,-7.4),Vector3(x,1.4,-8.9)).is_empty(),"Office entries remain open")
 	check(not ray(office,Vector3(11.5,3.0,6),Vector3(11.5,3.0,6.6)).is_empty(),"Interview door has a closed header")
+	# The obsolete east wall created a 0.5m strip too narrow for the player.
+	check(ray(office,Vector3(12.0,1.4,9),Vector3(12.8,1.4,9)).is_empty(),"Interview room uses its exterior boundary without an inaccessible strip")
+	check(not ray(office,Vector3(12.8,1.4,9),Vector3(13.2,1.4,9)).is_empty(),"Exterior interview boundary remains solid")
+	var door=office.get_node("InterviewDoor")
+	var leaf=door.get_node("Leaf")
+	var sweep:=PhysicsShapeQueryParameters3D.new()
+	sweep.shape=leaf.get_child(0).shape;sweep.collision_mask=1;sweep.exclude=[leaf.get_rid()]
+	for step in range(13):
+		var hinge_transform:=Transform3D(Basis(Vector3.UP,-PI/2*step/12.0),door.position)
+		sweep.transform=office.global_transform*hinge_transform*leaf.transform
+		check(office.get_world_3d().direct_space_state.intersect_shape(sweep).is_empty(),"Door leaf clears walls, frame and furniture throughout its swing")
+	check(leaf.find_children("HingeKnuckle*","MeshInstance3D",true,false).size()==3,"Door has three hinge knuckles on the pivot edge")
+	check(leaf.find_children("LeverHandle*","MeshInstance3D",true,false).size()==2,"Door has a latch-side lever on both faces")
+	check(office.toggle_interview(),"Correctly framed door opens without hitting architecture")
+	await physics_frame;await physics_frame
+	check(ray(office,Vector3(11.5,1.4,5.7),Vector3(11.5,1.4,7.4)).is_empty(),"Open door leaves a navigable entry")
 	var travel_sign=office.get_node("FieldTravelIdentity")
 	var half_width: float=travel_sign.get_child(0).mesh.size.x/2
 	check(travel_sign.position.x-half_width>4.33 and travel_sign.position.x+half_width<5.49,"Travel placard stays between exit trim and interview wall, without occlusion")
@@ -30,6 +46,9 @@ func verify() -> void:
 	var home=load("res://scripts/apartment.gd").new();root.add_child(home)
 	await physics_frame;await physics_frame
 	for node_name in ["LivingSofa","LivingMediaCabinet","DiningTable"]:check(home.get_node_or_null(node_name)!=null,"Apartment has a purposeful "+node_name)
+	check(get_nodes_in_group("reviewed_interior").size()>=18,"Apartment uses the reviewed textured furniture collection across residential zones")
+	for node_name in ["LivingSofa","LivingMediaCabinet","loungeChair","tableCoffee"]:
+		check(home.get_node(node_name).get_meta("prop_source").begins_with("res://assets/props/interiors/"),"Hero furniture retains its reviewed PBR source")
 	var coffee=home.get_node("tableCoffee")
 	for node_name in ["LivingSofa","loungeChair"]:
 		var seating=home.get_node(node_name)
@@ -45,6 +64,6 @@ func verify() -> void:
 	for x in [-4.32,4.32]:check(not ray(home,Vector3(x,1.5,-6.7),Vector3(x,1.5,-7.3)).is_empty(),"Window panes close the former side-of-mullion gaps")
 	var nav=load("res://scripts/navigation_grid.gd").new()
 	nav.build(home.get_world_3d().direct_space_state,Rect2(-8.5,-6.5,17,13))
-	for destination in [Vector3(-1.6,0,-1.5),Vector3(5.6,0,3.5),Vector3(-7,0,3.1)]:check(not nav.path(Vector3(-7,0,5.4),destination).is_empty(),"Travel entry reaches Rita, kitchen and preparation desk")
+	for destination in [Vector3(-1.6,0,-1.5),Vector3(5.6,0,3.5),Vector3(-7,0,3.1),Vector3(6,0,-1.6)]:check(not nav.path(Vector3(-7,0,5.4),destination).is_empty(),"Travel entry reaches Rita, kitchen, preparation desk and bedroom")
 	print("LAYOUT BOUNDARIES, ROLE BOARDS, KITCHEN JOINS AND ACCESS: "+("PASS" if failures==0 else "FAIL"))
 	quit(1 if failures else 0)

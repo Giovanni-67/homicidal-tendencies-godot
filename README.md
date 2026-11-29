@@ -21,6 +21,7 @@ A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore record
 - Batista, Debra, Doakes and Masuka walk between work points, review documents, work at equipment, face Dexter in conversations and occasionally exchange a line. Saved rapport and optional initiated conversations extend existing case/story reactions.
 - Reference-led bullpen/lab architecture, an opening interview door, precinct exit travel, apartment shelving/shutters, telephone and notebook interactions.
 - Reviewed lightweight office/lab props with complete source records: monitors with integrated stands, chairs, phones, keyboards, microscopes and stools. CC BY credits are available under About; no Unreal runtime required.
+- A furnished apartment with textured leather seating, timber storage, reading/dining/work areas and bedside furniture. [Interior corrections and CC0 source records](docs/MILESTONE-6-3.md) document the selected 1K/2K assets and doorway fixes.
 - Environmental polish: textured institutional floors and ceilings, dressed lab benches, modeled apartment seating/kitchen fixtures, warm lighting, and mixed marsh vegetation with rounded canopies. Doakes and Masuka have clean scalps; Harry has a greyer, older profile. [Milestone 6 comparisons and verification](docs/MILESTONE-6.md).
 - Layout corrections: finished glazing/room boundaries, purposeful command and federal workspaces, distinct readable boards, a shared case table, and apartment living/dining/work zones with a continuous kitchen. [Milestone 6.2 comparisons](docs/MILESTONE-6-2.md).
 

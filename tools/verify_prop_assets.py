@@ -26,7 +26,7 @@ def image_size(data):
         pos += length
     raise AssertionError('Missing JPEG dimensions')
 
-def inspect_model(path):
+def inspect_model(path, max_texture_size=1024, allow_transform_animation=False):
     data = path.read_bytes()
     binary = None
     if path.suffix == '.glb':
@@ -42,7 +42,12 @@ def inspect_model(path):
     else:
         gltf = json.loads(data)
     assert gltf['asset']['version'] == '2.0'
-    assert not gltf.get('animations') and not gltf.get('skins'), 'Static props only'
+    assert not gltf.get('skins'), 'Unskinned props only'
+    assert allow_transform_animation or not gltf.get('animations'), 'Static props only'
+    for animation in gltf.get('animations', []):
+        for channel in animation['channels']:
+            assert channel['target']['path'] in {'translation', 'rotation', 'scale'}
+            assert 0 <= channel['target']['node'] < len(gltf['nodes'])
     assert set(gltf.get('extensionsUsed', [])) <= {'KHR_materials_specular', 'KHR_materials_ior'}
     buffers = []
     for item in gltf.get('buffers', []):
@@ -69,7 +74,7 @@ def inspect_model(path):
             start = view.get('byteOffset', 0)
             image = buffers[view['buffer']][start:start + view['byteLength']]
         width, height = image_size(image)
-        assert 0 < width <= 1024 and 0 < height <= 1024
+        assert 0 < width <= max_texture_size and 0 < height <= max_texture_size
     triangles = 0
     for mesh in gltf['meshes']:
         for primitive in mesh['primitives']:

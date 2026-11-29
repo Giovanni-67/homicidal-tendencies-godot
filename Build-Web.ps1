@@ -24,6 +24,8 @@ python (Join-Path $PSScriptRoot 'tools/verify_wetland_assets.py')
 if($LASTEXITCODE -ne 0){throw 'Wetland source verification failed'}
 python (Join-Path $PSScriptRoot 'tools/verify_polish_assets.py')
 if($LASTEXITCODE -ne 0){throw 'Polish source verification failed'}
+python (Join-Path $PSScriptRoot 'tools/verify_interior_assets.py')
+if($LASTEXITCODE -ne 0){throw 'Interior source verification failed'}
 if($ExportWeb){
     New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot 'exports/web') | Out-Null
     Run-Godot @('--export-release','Web')

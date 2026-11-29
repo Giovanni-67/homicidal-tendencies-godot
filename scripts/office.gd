@@ -96,32 +96,34 @@ func _ready() -> void:
 	var room := box(Vector3(8.2,1.65,6.3),Vector3(5.4,3.3,.12),cream,true)
 	room.name = "InterviewRoom"
 	box(Vector3(5.55,1.65,8.6),Vector3(.12,3.3,4.7),cream,true)
-	box(Vector3(12.5,1.65,8.6),Vector3(.12,3.3,4.7),cream,true)
+	# The existing exterior wall at x=13 is the room boundary. The former inner
+	# wall at x=12.5 created an inaccessible half-metre strip with no purpose.
 	box(Vector3(9,.8,8.7),Vector3(2.2,.08,1.1),wood,true)
 	for x in [8.2,9.8]:
 		for z in [8.35,9.05]:box(Vector3(x,.4,z),Vector3(.06,.8,.06),dark)
 	chair(Vector3(9,0,7.7),false,0)
 	chair(Vector3(9,0,9.8))
 	# Reception sits outside the interview room; move its counter to avoid overlap.
-	box(Vector3(12.35,1.65,6.3),Vector3(.3,3.3,.12),cream,true)
+	box(Vector3(12.6,1.65,6.3),Vector3(.8,3.3,.12),cream,true)
 	box(Vector3(11.55,3.0,6.3),Vector3(1.3,.6,.12),cream,true)
-	box(Vector3(12.14,1.35,6.3),Vector3(.12,2.7,.14),dark,true)
+	for x in [10.9,12.14]:box(Vector3(x,1.35,6.3),Vector3(.1,2.7,.22),wood,true)
+	box(Vector3(11.52,2.76,6.3),Vector3(1.34,.12,.22),wood,true)
 	mounted_sign("InterviewIdentity","INTERVIEW / 01","",Vector3(8.2,2.65,6.21),Vector2(2.0,.32),PI)
 	# Door and observation window are represented on the room's front-facing wall.
 	var hinge := Node3D.new()
 	hinge.name = "InterviewDoor"
-	hinge.position = Vector3(10.9,0,6.3)
+	hinge.position = Vector3(10.96,0,6.42)
 	add_child(hinge)
 	var leaf := StaticBody3D.new()
 	leaf.name = "Leaf"
 	leaf.collision_layer = 19
-	leaf.position = Vector3(.6,1.35,0)
+	leaf.position = Vector3(.57,1.35,0)
 	leaf.set_meta("interaction","interview_door")
 	leaf.set_meta("label","Open / close interview door")
 	hinge.add_child(leaf)
 	var shape := CollisionShape3D.new()
 	var cube := BoxShape3D.new()
-	cube.size = Vector3(1.17,2.7,.07)
+	cube.size = Vector3(1.11,2.64,.07)
 	shape.shape = cube
 	leaf.add_child(shape)
 	var visual := MeshInstance3D.new()
@@ -130,6 +132,10 @@ func _ready() -> void:
 	visual.mesh = mesh
 	visual.material_override = wood
 	leaf.add_child(visual)
+	door_hardware(leaf,1.11)
+	for z in [-.038,.038]:
+		door_detail(leaf,Vector3(0,.4,z),Vector3(.64,.92,.012),dark,"VisionPanelFrame")
+		door_detail(leaf,Vector3(0,.4,z*1.2),Vector3(.55,.82,.012),material(Color("78908c")),"FrostedVisionPanel")
 	box(Vector3(7.7,1.9,6.21),Vector3(1.6,.85,.035),dark)
 	box(Vector3(7.7,1.9,6.18),Vector3(1.4,.65,.02),material(Color("626f67")))
 	box(Vector3(3.6,1.35,10.86),Vector3(1.25,2.7,.06),wood)
@@ -163,6 +169,9 @@ func _ready() -> void:
 		records.scale.y=2.1/records.get_meta("prop_size").y;prop_collision(records)
 		for y in [.4,.92,1.44]:furnishing("books",Vector3(x,y,10.35),.45)
 	mounted_sign("RecordsIdentity","RECORDS / ROUTING","",Vector3(-8.6,2.7,10.88),Vector2(3.4,.32),PI)
+	wall_clock(Vector3(12.86,2.5,-6.4),-PI/2)
+	mounted_sign("LabSafety","LABORATORY PRACTICE","Seal specimens before transfer\nRecord analyst and collection time",Vector3(-12.87,2.55,5.7),Vector2(1.8,.8),PI/2)
+	mounted_sign("InterviewProcedure","INTERVIEW RECORD","Log entry and exit times\nConfirm recording and witness",Vector3(8.8,2.1,10.88),Vector2(1.6,.8),PI)
 	# Real lamp models and small labelled specimens dress the existing lab bench.
 	for z in [-3.5,1.65]:
 		furnishing("lampRoundTable",Vector3(-12.35,1.01,z),.3)
@@ -188,7 +197,8 @@ func toggle_interview() -> bool:
 	# Reject a swing into a person; do not trap the capsule by rotating through it.
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = leaf.get_child(0).shape
-	query.collision_mask = 12
+	query.collision_mask = 13
+	query.exclude = [leaf.get_rid()]
 	for step in range(1,13):
 		var hinge_transform := Transform3D(Basis(Vector3.UP,lerpf(door.rotation.y,target,step/12.0)),door.position)
 		query.transform = global_transform * hinge_transform * leaf.transform
