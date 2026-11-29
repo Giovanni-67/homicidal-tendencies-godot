@@ -55,27 +55,13 @@
   "storage": {
     "timestamp_utc": "2026-11-29T08:20:44.394594+00:00",
     "label": "m6-release-candidate",
-    "paths": {
-      "project": "C:\\Users\\herog\\Documents\\Codex\\2026-11-12\\make\\outputs\\homicidal-tendencies-godot",
-      "builds": [
-        "C:\\Users\\herog\\Documents\\Codex\\2026-11-12\\make\\outputs\\homicidal-tendencies-godot\\exports\\web"
-      ],
-      "caches": [
-        "C:\\Users\\herog\\Documents\\Codex\\2026-11-12\\make\\outputs\\homicidal-tendencies-godot\\.godot"
-      ],
-      "archives": [
-        "C:\\Users\\herog\\Documents\\Codex\\2026-11-12\\make\\work\\m6-browser-site-0.11.0.zip"
-      ]
-    },
     "project": {
-      "path": "C:\\Users\\herog\\Documents\\Codex\\2026-11-12\\make\\outputs\\homicidal-tendencies-godot",
       "bytes": 367626367,
       "errors": [],
       "skipped_links": []
     },
     "builds": [
       {
-        "path": "C:\\Users\\herog\\Documents\\Codex\\2026-11-12\\make\\outputs\\homicidal-tendencies-godot\\exports\\web",
         "bytes": 79868712,
         "errors": [],
         "skipped_links": []
@@ -83,7 +69,6 @@
     ],
     "caches": [
       {
-        "path": "C:\\Users\\herog\\Documents\\Codex\\2026-11-12\\make\\outputs\\homicidal-tendencies-godot\\.godot",
         "bytes": 55714952,
         "errors": [],
         "skipped_links": []
@@ -91,7 +76,6 @@
     ],
     "compressed_archives": [
       {
-        "path": "C:\\Users\\herog\\Documents\\Codex\\2026-11-12\\make\\work\\m6-browser-site-0.11.0.zip",
         "bytes": 49803042,
         "errors": [],
         "skipped_links": []
