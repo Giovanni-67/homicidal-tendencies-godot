@@ -36,6 +36,11 @@ func verify() -> void:
 	check(social.forensic_result("returned") and social.scrutiny==.5,"Unsupported lab claim increases professional scrutiny")
 	check(not social.forensic_result("returned") and social.scrutiny==.5,"Reload reconciliation is idempotent")
 	check(social.forensic_result("corrected") and social.scrutiny==0,"Correction repairs scrutiny without an irreversible dead end")
+	var legacy_social: Dictionary=social.record();legacy_social.erase("forensic_events")
+	var file:=FileAccess.open("user://forensic-social-legacy-test.json",FileAccess.WRITE)
+	file.store_string(JSON.stringify(legacy_social));file.close()
+	var old_social=load("res://scripts/social_state.gd").new()
+	check(old_social.load_from("user://forensic-social-legacy-test.json") and old_social.forensic_events.is_empty(),"Social saves from before this milestone load without migration")
 	var game=load("res://scripts/metro.gd").new();root.add_child(game)
 	await process_frame;await physics_frame
 	var preserved=[case_fingerprint(game.state),game.story.record().duplicate(true),game.wetland.record().duplicate(true)]
@@ -56,6 +61,11 @@ func verify() -> void:
 	game.close_forensics(false);await process_frame
 	check(game.forensic_screen==null,"Closing workbench cleans up the inspection scene")
 	check(preserved==[case_fingerprint(game.state),game.story.record(),game.wetland.record()],"Lab UI does not rewrite existing cases or endings")
+	var old_stage: int=game.state.stage
+	game.state.stage=0;game.forensics.add("control_slide")
+	game.conversation_panel("masuka","CALIBRATION","Reference examined",[])
+	check(not game.visible_choices.has("Discuss the R3 laboratory addendum"),"Calibration does not divert a new player's original case conversation")
+	game.state.stage=old_stage;game.close_panel(false)
 	game.free()
 	print("INTERACTIVE FORENSICS, NONLINEAR FINDINGS, CORRECTION AND SAVE REGRESSION: "+("PASS" if failures==0 else "FAIL"))
 	quit(1 if failures else 0)

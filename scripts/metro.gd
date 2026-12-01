@@ -114,7 +114,7 @@ func setup_routines() -> void:
 func conversation_panel(id: String, title: String, body: String, choices: Array) -> void:
 	if is_instance_valid(routines):routines.face_speaker(id)
 	var extended=choices.duplicate()
-	if id in ["batista","debra","masuka","doakes"] and not forensics.findings.is_empty():extended.append(action("Discuss the R3 laboratory addendum",forensic_conversation.bind(id)))
+	if id in ["batista","debra","masuka","doakes"] and state.stage==5 and not forensics.findings.is_empty():extended.append(action("Discuss the R3 laboratory addendum",forensic_conversation.bind(id)))
 	if id in relationships.IDS:extended.append(action("Talk about how work is going",reactions.discuss.bind(id)))
 	show_panel(title,body+reactions.summary(id),extended)
 func action(label: String, fn: Callable) -> Dictionary:
