@@ -38,7 +38,8 @@ func button(id: String, text: String, parent: Node, callback: Callable, enabled:
 	var hover:=face.duplicate();hover.bg_color=Color("e6e3d8");node.add_theme_stylebox_override("hover",hover)
 	var selected:=face.duplicate();selected.bg_color=Color("304d63");node.add_theme_stylebox_override("pressed",selected)
 	node.add_theme_color_override("font_color",Color("182c38"));node.add_theme_color_override("font_hover_color",Color("182c38"));node.add_theme_color_override("font_pressed_color",Color.WHITE)
-	if id==tab:node.add_theme_stylebox_override("normal",selected);node.add_theme_color_override("font_color",Color.WHITE)
+	node.add_theme_color_override("font_focus_color",Color("182c38"));node.add_theme_color_override("font_disabled_color",Color("54554d"));node.add_theme_stylebox_override("disabled",face)
+	if id==tab:node.add_theme_stylebox_override("normal",selected);node.add_theme_color_override("font_color",Color.WHITE);node.add_theme_color_override("font_focus_color",Color.WHITE)
 	node.pressed.connect(callback);parent.add_child(node);widgets[id]=node;return node
 func slider(id: String, caption: String, parent: Node, low: float, high: float, value: float, callback: Callable) -> HSlider:
 	label(caption,parent,18)
