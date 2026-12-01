@@ -20,6 +20,7 @@ func summary(id: String) -> String:
 	elif host.story.outcome=="record":text+=" Cruz has a witnessed interview and Quinn must account for the omission."
 	if id=="batista" and host.state.trust<2:text+=" Batista's professional trust is still recovering from the allegation."
 	if id=="doakes" and host.social.scrutiny>=1:text+=" Your earlier behavior has earned closer scrutiny; a documented explanation still matters."
+	if host.forensics.rejected:text+=" The R3 draft was corrected with documented examinations." if host.forensics.corrected else " The returned R3 lab draft still needs a documented correction."
 	if record.rapport[id]!=0:text+=" He remembers your candid response." if record.rapport[id]>0 and id!="debra" else " She remembers your candid response." if record.rapport[id]>0 else " Your earlier brush-off hasn't been forgotten."
 	return text
 func persist() -> void:

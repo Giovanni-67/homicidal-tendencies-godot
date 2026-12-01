@@ -1,0 +1,71 @@
+extends SceneTree
+const State=preload("res://scripts/forensic_state.gd")
+var failures:=0
+func check(ok: bool, why: String) -> void:
+	if not ok:push_error(why);failures+=1
+func _initialize() -> void:call_deferred("verify")
+func case_fingerprint(s: RefCounted) -> Array:
+	return [s.stage,s.trust,s.accused,s.corrected,s.evidence.duplicate(),s.comparisons.duplicate(),s.notes.duplicate()]
+func verify() -> void:
+	var s=State.new()
+	check(not s.load_from("user://absent-lab-test.json") and s.findings.is_empty(),"Legacy save without addendum remains fresh")
+	check(not s.slide("r3",40,.64,0) and not s.slide("r3",400,.1,0),"Low resolution and blurred fields cannot yield a finding")
+	check(not s.slide("r3",400,.64,2),"A mismatched visual observation is not recorded as fact")
+	check(not s.inspect(90,2.5) and not s.inspect(0,1),"Edge-on and distant labels cannot be transcribed")
+	check(not s.report("survey") and not s.compare("morphology"),"Documents alone cannot produce laboratory deductions")
+	for order in [["photos","obverse","r3_slide","reverse","control_slide"],["control_slide","reverse","photos","r3_slide","obverse"]]:
+		s=State.new()
+		for id in order:
+			var ok: bool
+			if id=="r3_slide":ok=s.slide("r3",400,.64,0)
+			elif id=="control_slide":ok=s.slide("control",400,.32,1)
+			elif id=="obverse":ok=s.inspect(0,2)
+			elif id=="reverse":ok=s.inspect(180,2)
+			else:ok=s.add(id)
+			check(ok,"Finding obtainable in either order: "+id)
+		check(not s.add("photos"),"Repeated examination does not duplicate evidence")
+		check(s.report("blood") and not s.report("blood"),"Unsupported conclusion is recoverable and penalized only once")
+		check(s.compare("provenance") and s.compare("morphology"),"Both evidence chains can be compared independently")
+		check(s.report("survey") and s.corrected,"Documented correction is always available after an unsupported draft")
+		check(not s.report("survey"),"Filed report cannot be submitted repeatedly")
+		check(s.save_to("user://forensic-test.json"),"Native checkpoint writes")
+		var loaded=State.new();check(loaded.load_from("user://forensic-test.json") and loaded.record()==s.record(),"Exact findings, comparisons and consequences survive reload")
+		var invalid=s.record().duplicate(true);invalid.findings=["photos"];check(not loaded.restore(invalid) and loaded.record()==s.record(),"Invalid partial checkpoint cannot erase valid progress")
+		invalid=s.record().duplicate(true);invalid.corrected=false;check(not loaded.restore(invalid),"Contradictory correction flag rejected")
+	var social=load("res://scripts/social_state.gd").new()
+	check(social.forensic_result("returned") and social.scrutiny==.5,"Unsupported lab claim increases professional scrutiny")
+	check(not social.forensic_result("returned") and social.scrutiny==.5,"Reload reconciliation is idempotent")
+	check(social.forensic_result("corrected") and social.scrutiny==0,"Correction repairs scrutiny without an irreversible dead end")
+	var legacy_social: Dictionary=social.record();legacy_social.erase("forensic_events")
+	var file:=FileAccess.open("user://forensic-social-legacy-test.json",FileAccess.WRITE)
+	file.store_string(JSON.stringify(legacy_social));file.close()
+	var old_social=load("res://scripts/social_state.gd").new()
+	check(old_social.load_from("user://forensic-social-legacy-test.json") and old_social.forensic_events.is_empty(),"Social saves from before this milestone load without migration")
+	var game=load("res://scripts/metro.gd").new();root.add_child(game)
+	await process_frame;await physics_frame
+	var preserved=[case_fingerprint(game.state),game.story.record().duplicate(true),game.wetland.record().duplicate(true)]
+	game.open_forensics("scope");await process_frame
+	check(not game.player.active and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"Workbench releases movement and mouse capture")
+	check(game.forensic_screen.widgets.has("focus") and game.forensic_screen.widgets.has("magnification"),"Microscope has actual focus and power controls")
+	game.forensic_screen.select("object");await process_frame
+	var view=game.forensic_screen.viewport
+	check(view!=null and view.own_world_3d and game.forensic_screen.evidence_root!=null,"Evidence is an isolated rotatable 3D view")
+	game.forensic_screen.select("records");await process_frame
+	check(game.forensic_screen.viewport==null,"Leaving evidence examination disposes its continuous 3D viewport")
+	check(not is_instance_valid(view),"Inspection viewport is actually freed after changing tabs")
+	game.forensic_screen.select("photos");await process_frame
+	check(game.forensic_screen.widgets.has("photo_detail"),"Photographs support a real detail view")
+	game.forensic_warning="storage write failed";game.forensic_screen.select("report");await process_frame
+	check(game.forensic_screen.message.text.contains("SESSION ONLY") and game.forensic_screen.widgets.has("retry_save"),"Storage failure is not presented as a durably filed report and offers retry")
+	game.forensic_warning=""
+	game.close_forensics(false);await process_frame
+	check(game.forensic_screen==null,"Closing workbench cleans up the inspection scene")
+	check(preserved==[case_fingerprint(game.state),game.story.record(),game.wetland.record()],"Lab UI does not rewrite existing cases or endings")
+	var old_stage: int=game.state.stage
+	game.state.stage=0;game.forensics.add("control_slide")
+	game.conversation_panel("masuka","CALIBRATION","Reference examined",[])
+	check(not game.visible_choices.has("Discuss the R3 laboratory addendum"),"Calibration does not divert a new player's original case conversation")
+	game.state.stage=old_stage;game.close_panel(false)
+	game.free()
+	print("INTERACTIVE FORENSICS, NONLINEAR FINDINGS, CORRECTION AND SAVE REGRESSION: "+("PASS" if failures==0 else "FAIL"))
+	quit(1 if failures else 0)

@@ -22,6 +22,7 @@ async function go(axis,target){
  throw Error('Navigation failed '+axis+' -> '+target);
 }
 let mx=0,my=0;async function turn(yaw,pitch){for(let attempt=0;attempt<3;attempt++){await p.waitForTimeout(150);const v=await state();if(Math.abs(v.yaw-yaw)<0.025&&Math.abs(v.pitch-pitch)<0.025)return;mx+=(v.yaw-yaw)/0.002;my+=(v.pitch-pitch)/0.002;await Promise.race([p.mouse.move(mx,my),new Promise((_,reject)=>setTimeout(()=>reject(Error("Mouse event timed out")),5000))]);await p.waitForTimeout(200);}const got=await state();assert(Math.abs(got.yaw-yaw)<0.05,'Mouse yaw failed '+JSON.stringify(got));}
+turn.pointerAt=(x,y)=>{mx=x;my=y;};
 async function pick(label){await p.waitForFunction(label=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).choices.includes(label),label);const labels=(await state()).choices;const i=labels.indexOf(label);assert(i>=0,'Missing choice '+label+' '+JSON.stringify(labels));await choose(i);}
 async function doc(id){
  await turn(0,-.1);
@@ -116,6 +117,7 @@ let local;try{
   await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);
  }
  if(process.argv.includes('--finish-wetland')){await npc('batista');await pick('Submit Mile Nine follow-up finding');assert((await state()).wetland.completed);await shot('wetland-complete');await pick('End conversation');await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);}
+ if(process.argv.includes('--forensics'))await require('./forensic-browser-route.cjs')({p,c,state,choose,pick,go,turn,shot,out});
  if(process.argv.includes('--interiors'))await require('./interior-browser-route.cjs')({p,c,state,pick,go,turn,shot,out});
  if(process.argv.includes('--layout'))await require('./layout-browser-route.cjs')({p,c,state,pick,go,turn,shot,out});
  if(process.argv.includes('--polish'))await require('./polish-browser-route.cjs')({p,c,state,pick,go,turn,shot,out,doc});

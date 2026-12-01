@@ -9,6 +9,7 @@ A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore record
 ## Available now
 
 - First- and third-person movement, crouch view, collision-limited corner peeking and camera obstruction checks.
+- Interactive R3 laboratory addendum: focused microscopy, rotatable specimen examination, photographic comparisons and computer reports, with recoverable mistakes and persistent colleague reactions. [Forensic gameplay and verification](docs/MILESTONE-7.md).
 - Reach- and occlusion-checked contextual interactions and a readable two-page case file.
 - Dexter as the playable character; Debra, Masuka, Doakes, Batista, Matthews, Quinn and Lundy in the precinct, with Rita at home. Main-menu primary/supporting galleries show all ten profiles.
 - Lundy fills the planned investigative authority role; Matthews remains department command. Maria LaGuerta is excluded.

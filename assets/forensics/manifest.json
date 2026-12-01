@@ -1,0 +1,26 @@
+{
+  "creator": "Homicidal Tendencies project",
+  "source": "Original fictional game evidence authored for Milestone 7; not real case photography",
+  "files": [
+    {
+      "file": "field.svg",
+      "bytes": 4327,
+      "sha256": "77c3c0c942036e666172288e2a2e46cddb9b1a45bb62c81621f0be2224695e5b"
+    },
+    {
+      "file": "field_detail.svg",
+      "bytes": 4344,
+      "sha256": "08151a5a3f958e0eb8113d91c233d3cdc9f3192185fe34ec000c7d02cbe7f393"
+    },
+    {
+      "file": "reference.svg",
+      "bytes": 4917,
+      "sha256": "f1ed85ae4d8906ba411f8ba67029af94831cf22880c44f93f92efff0d54cf02e"
+    },
+    {
+      "file": "reference_detail.svg",
+      "bytes": 4934,
+      "sha256": "372f136d1f8a13df8fa620ec1b342c849f8ad3fb405dfb7fb703dd2ce5aaf804"
+    }
+  ]
+}
