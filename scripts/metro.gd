@@ -44,6 +44,10 @@ var relationships=preload("res://scripts/relationship_state.gd").new()
 var reactions: RefCounted
 var harry: Node3D
 var offer_elapsed := 0.0
+var forensics=preload("res://scripts/forensic_state.gd").new()
+var forensic_screen: Control
+var forensic_context:=false
+var forensic_warning:=""
 func _ready() -> void:
 	office = preload("res://scripts/office.gd").new()
 	office.name="Office"
@@ -66,7 +70,9 @@ func _ready() -> void:
 	social.load_from()
 	story.load_from()
 	relationships.load_from()
+	forensics.load_from()
 	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships)
+	reconcile_forensic_consequences()
 	story_flow=preload("res://scripts/story_flow.gd").new(self,story)
 	story_flow.stage_meeting()
 	setup_routines()
@@ -108,6 +114,7 @@ func setup_routines() -> void:
 func conversation_panel(id: String, title: String, body: String, choices: Array) -> void:
 	if is_instance_valid(routines):routines.face_speaker(id)
 	var extended=choices.duplicate()
+	if id in ["batista","debra","masuka","doakes"] and not forensics.findings.is_empty():extended.append(action("Discuss the R3 laboratory addendum",forensic_conversation.bind(id)))
 	if id in relationships.IDS:extended.append(action("Talk about how work is going",reactions.discuss.bind(id)))
 	show_panel(title,body+reactions.summary(id),extended)
 func action(label: String, fn: Callable) -> Dictionary:
@@ -276,6 +283,11 @@ func show_notebook() -> void:
 		choices.append(action("File allegation: Voss deliberately diverted the sample",conclude.bind("deduce_voss")))
 	if not wetland.evidence.is_empty():choices.append(action("Mile Nine field follow-up",show_wetland_notebook))
 	if story_flow.available():choices.append(action("The Second Signature",story_flow.notebook))
+	if not forensics.findings.is_empty():
+		text+="\n\nLABORATORY ADDENDUM / R3\n"+"\n".join(forensics.findings.map(func(id):return forensics.FACTS[id]))
+		text+="\nInterpretations: "+("\n".join(forensics.comparisons.map(func(id):return forensics.CONNECTIONS[id])) if not forensics.comparisons.is_empty() else "not yet connected")
+		text+="\nReport: "+("SESSION ONLY / storage write failed" if not forensic_warning.is_empty() else "corrected and filed" if forensics.corrected else "filed with limits" if forensics.submitted else "returned for review" if forensics.rejected else "not submitted")
+		choices.append(action("R3 laboratory comparisons",open_forensics.bind("report")))
 	choices.append(action("Close notebook",close_panel))
 	show_panel("CASE NOTEBOOK",text+"\n\n"+save_warning,choices,true)
 func record_comparison(id: String) -> void:
@@ -380,6 +392,8 @@ func restart_case() -> void:
 	story_flow=preload("res://scripts/story_flow.gd").new(self,story);story_flow.save()
 	relationships=preload("res://scripts/relationship_state.gd").new()
 	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships);reactions.persist()
+	forensics=preload("res://scripts/forensic_state.gd").new();forensic_context=false;persist_forensics()
+	social.forensic_events.clear();persist_social()
 	story_flow.stage_meeting()
 	if location!="metro":await change_location("metro")
 	player.position=Vector3(-8.5,.1,5.5);player.velocity=Vector3.ZERO;player.yaw=0;player.pitch=-.32
@@ -389,6 +403,8 @@ func restart_case() -> void:
 	stalled=0;search_distance=0;hint_tier=0
 	show_main_menu()
 func interact(id: String) -> void:
+	if id in ["lab_microscope","trace_packet","lab_computer"]:
+		open_forensics({"lab_microscope":"scope","trace_packet":"object","lab_computer":"records"}[id]);return
 	if is_instance_valid(routines):routines.face_speaker(id)
 	if id in ["batista","debra","masuka","doakes","quinn","rita"] and story_flow.conversation(id):return
 	if "callback" in story.evidence:
@@ -431,6 +447,8 @@ func show_hint() -> void:
 	if is_instance_valid(harry):remove_child(harry);harry.queue_free()
 	harry=preload("res://scripts/harry_memory.gd").new();add_child(harry)
 	if not harry.appear(player):remove_child(harry);harry.queue_free();harry=null;notify("Step into a clear space for Harry to appear. His guidance is still available.")
+	if location=="metro" and state.stage==5 and forensic_context and not forensics.submitted:
+		show_panel("HARRY / LABORATORY LIMITS",forensics.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
 	if story_flow.available() and location not in ["swamp","archive"]:
 		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
 	if location=="swamp":
@@ -444,6 +462,10 @@ func notify(message: String) -> void:
 	toast_seconds = 6.0
 func _input(event: InputEvent) -> void:
 	if transitioning:return
+	if is_instance_valid(forensic_screen):
+		if event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE:
+			close_forensics();get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(cast_review):
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 			close_cast_lineup()
@@ -463,7 +485,7 @@ func _input(event: InputEvent) -> void:
 			if playing: show_pause()
 			get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
-	if transitioning or not playing or is_instance_valid(modal) or is_instance_valid(cast_review): return
+	if transitioning or not playing or is_instance_valid(modal) or is_instance_valid(cast_review) or is_instance_valid(forensic_screen): return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event.is_action_pressed("interact"):
 		var hit: Dictionary = player.focus_hit()
@@ -473,7 +495,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("hint"): show_hint()
 func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
-	if playing and not is_instance_valid(modal) and not is_instance_valid(cast_review):
+	if playing and not is_instance_valid(modal) and not is_instance_valid(cast_review) and not is_instance_valid(forensic_screen):
 		stalled += delta
 		search_distance += player.velocity.length()*delta
 	var hit: Dictionary = player.focus_hit() if player.active else {}
@@ -511,6 +533,8 @@ func sync_browser(dialog: String) -> void:
 	identified["live_nodes"]=get_tree().get_node_count()
 	identified["last_blocker"]=player.get_meta("last_blocker","")
 	identified["player_active"]=player.active
+	identified["forensics"]=forensics.record()
+	identified["workstation"]=forensic_screen.snapshot() if is_instance_valid(forensic_screen) else {}
 	identified["performance"]={"draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),"primitives":Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),"objects":Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000,"static_bytes":Performance.get_monitor(Performance.MEMORY_STATIC),"video_bytes":Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)}
 	identified["doakes_visible"]=observer.sensor.can_see if is_instance_valid(observer) else false
 	if location in ["archive","swamp"] and office.initialized:
@@ -628,6 +652,36 @@ func update_detection(active: bool) -> void:
 func persist_social() -> void:
 	social_warning="" if social.save_to() else "Suspicion/exercise changes are session-only; storage write failed."
 	if not social_warning.is_empty():notify(social_warning)
+func open_forensics(page: String="records") -> void:
+	close_panel(false);close_forensics(false)
+	forensic_context=true;player.active=false;Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	forensic_screen=preload("res://scripts/forensic_workspace.gd").new()
+	canvas.add_child(forensic_screen);forensic_screen.initialize(self,forensics,page)
+	sync_browser("FORENSICS / "+page.to_upper())
+func close_forensics(resume_game: bool=true) -> void:
+	if is_instance_valid(forensic_screen):canvas.remove_child(forensic_screen);forensic_screen.queue_free()
+	forensic_screen=null
+	if resume_game:close_panel()
+func persist_forensics() -> void:
+	forensic_warning="" if forensics.save_to() else "Laboratory findings are session-only; storage write failed."
+	if not forensic_warning.is_empty():notify(forensic_warning);return
+	reconcile_forensic_consequences()
+func reconcile_forensic_consequences() -> void:
+	var changed:=false
+	for event in ["returned","corrected"]:
+		if (event=="returned" and not forensics.rejected) or (event=="corrected" and not forensics.corrected):continue
+		for id in ["batista","masuka"]:
+			changed=relationships.respond(id+":forensic_"+event,event=="corrected") or changed
+		if social.forensic_result(event):persist_social()
+	if changed:reactions.persist()
+func forensic_conversation(id: String) -> void:
+	var text: String
+	if forensics.corrected:text="The correction is filed beside the returned draft. Checking the reference and admitting the limit repairs trust; it doesn't erase the first report."
+	elif forensics.rejected:text="Color alone did not establish blood or deliberate substitution. Re-examine the packing reference and connect the packet labels to the photographs. Submit a correction, not a stronger accusation."
+	elif forensics.submitted:text="The R3 addendum supports sediment and packing trace consistent with the logged survey use. It cannot identify a handler or establish motive. The original custody and witness findings stand."
+	else:text={"masuka":"The retained R3 residue is on the optical bench. I kept T-19 packing stock as an independent comparison. A reference is useful only if you actually examine it.","batista":"Put observations before interpretations. I will accept an addendum with limits; don't reopen a settled allegation on color alone.","debra":"The field photographs and labels came from different records. Match the markings before assuming they're the same case item.","doakes":"I can check a documented examination, Morgan. If you send another unsupported conclusion around this department, I notice."}[id]
+	if id=="doakes" and forensics.rejected:text+=" Your unsupported lab draft increased my scrutiny." if not forensics.corrected else " Correcting the lab draft reduced immediate suspicion."
+	show_panel(id.to_upper()+" / R3 ADDENDUM",text,[action("Review laboratory comparisons",open_forensics.bind("report")),action("End conversation",close_panel)])
 func discuss_doakes() -> void:
 	social.question_pending=true
 	var choices=[action("Brush off Doakes's question",answer_doakes.bind(false))]

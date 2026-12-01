@@ -89,9 +89,13 @@ func _ready() -> void:
 	var industrial := imported("res://assets/props/reviewed/industrial_microscope/industrial_microscope_1k.gltf",Vector3(-12,.99,1),0,.65)
 	industrial.rotation.y = PI/2
 	industrial.add_to_group("lab_instrument")
+	interact("lab_microscope","Examine retained slides",Vector3(-12,1.3,1),Vector3(.7,.65,.65))
+	interact("trace_packet","Examine retained R3 packet",Vector3(-12,1.18,-6),Vector3(.6,.45,.5))
+	interact("lab_computer","Use laboratory computer",Vector3(-8,1.1,2.78),Vector3(.65,.6,.2))
 	var microscope := imported("res://assets/props/reviewed/vintage_microscope/vintage_microscope_1k.gltf",Vector3(-12,.99,-4.2),0,.48)
 	microscope.rotation.y = 0
 	microscope.add_to_group("lab_instrument")
+	interact("lab_microscope","Examine retained slides",Vector3(-12,1.2,-4.2),Vector3(.6,.5,.6))
 	# Small interview room built into the southeastern end of the precinct.
 	var room := box(Vector3(8.2,1.65,6.3),Vector3(5.4,3.3,.12),cream,true)
 	room.name = "InterviewRoom"

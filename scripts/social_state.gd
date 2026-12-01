@@ -14,6 +14,15 @@ var exercise_completed := false
 var exercise_unobserved := false
 var exercise_catches := 0
 var dirty := false
+var forensic_events: Array[String]=[]
+func forensic_result(event: String) -> bool:
+	if event not in ["returned","corrected"] or event in forensic_events:return false
+	if event=="corrected" and "returned" not in forensic_events:return false
+	forensic_events.append(event)
+	suspicion=clampf(suspicion+(10 if event=="returned" else -10),0,100)
+	scrutiny=clampf(scrutiny+(.5 if event=="returned" else -.5),0,5)
+	if suspicion>=45:question_pending=true
+	dirty=true;return true
 var last_action := -1
 func observe_action(serial: int) -> void:
 	if serial==last_action:return
@@ -38,7 +47,7 @@ func answer(explain_work: bool) -> void:
 	else:suspicion=minf(100,suspicion+10);scrutiny=minf(5,scrutiny+.4)
 	dirty=true
 func record() -> Dictionary:
-	return {"version":1,"suspicion":suspicion,"scrutiny":scrutiny,"actions_recorded":actions_recorded,"question_pending":question_pending,"questions_answered":questions_answered,"work_credits":work_credits,"allegation_noted":allegation_noted,"exercise_carried":exercise_carried,"exercise_seen":exercise_seen,"exercise_caught":exercise_caught,"exercise_completed":exercise_completed,"exercise_unobserved":exercise_unobserved,"exercise_catches":exercise_catches}
+	return {"version":1,"suspicion":suspicion,"scrutiny":scrutiny,"actions_recorded":actions_recorded,"question_pending":question_pending,"questions_answered":questions_answered,"work_credits":work_credits,"allegation_noted":allegation_noted,"exercise_carried":exercise_carried,"exercise_seen":exercise_seen,"exercise_caught":exercise_caught,"exercise_completed":exercise_completed,"exercise_unobserved":exercise_unobserved,"exercise_catches":exercise_catches,"forensic_events":forensic_events}
 func save_to(path: String="user://social.json") -> bool:
 	var serialized := JSON.stringify(record())
 	var web := OS.has_feature("web") and path=="user://social.json"
@@ -75,6 +84,9 @@ func load_from(path: String="user://social.json") -> bool:
 	for id in data.work_credits:
 		if id not in ["file","sample","lab","transfer","access","duty","debra","doakes","correction"] or id in credits:return false
 		credits.append(id)
+	var events=data.get("forensic_events",[])
+	if not events is Array or events not in [[],["returned"],["returned","corrected"]]:return false
+	forensic_events.assign(events)
 	for key in ["suspicion","scrutiny","actions_recorded","questions_answered","exercise_catches","question_pending","allegation_noted","exercise_carried","exercise_seen","exercise_caught","exercise_completed","exercise_unobserved"]:set(key,data[key])
 	work_credits=credits;dirty=false
 	return true
