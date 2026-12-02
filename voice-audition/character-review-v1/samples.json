@@ -1,0 +1,551 @@
+[
+  {
+    "speaker": "dexter",
+    "context": "ordinary",
+    "text": "Coffee? I remembered the sugar this time. I'm told that counts as personal growth.",
+    "voice": {
+      "bm_fable": 0.6,
+      "am_michael": 0.4
+    },
+    "speed": 0.94,
+    "sentence_pause": 0.27,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "d96d6a2ff7f33da65fae4e8deb41c721e3f0206fd50cc6862a38b42b4d1a2dfa",
+    "file": "dexter-ordinary.ogg",
+    "seconds": 6.092666666666666,
+    "sha256": "deb0e132657b32f6648c55d5d59aa23864a012800835d9e1065b65b3cca7d801"
+  },
+  {
+    "speaker": "dexter",
+    "context": "emotional",
+    "text": "Rita sounded tired. Not angry. Somehow, that's harder to answer. I know what to do with a stain. Disappointment is less cooperative.",
+    "voice": {
+      "bm_fable": 0.6,
+      "am_michael": 0.4
+    },
+    "speed": 0.9024,
+    "sentence_pause": 0.42,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "597632b61faacd36f379649e23e75d2cb2ea2eff6abc72fb3f783c75863d775b",
+    "file": "dexter-emotional.ogg",
+    "seconds": 11.235291666666667,
+    "sha256": "51dd414c5469dbb2c37c470adf860f5b83712696dcb4633effb6b5b31dde430e"
+  },
+  {
+    "speaker": "dexter",
+    "context": "professional",
+    "text": "The seal matches. The sample number doesn't. I'll compare the original request with the intake copy before I put my name on a conclusion.",
+    "voice": {
+      "bm_fable": 0.6,
+      "am_michael": 0.4
+    },
+    "speed": 0.94,
+    "sentence_pause": 0.26,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "6989de48720c5c9e90a809e9f86c153bb12bc6c0d4e40df7c17c89aa0c2a8a77",
+    "file": "dexter-professional.ogg",
+    "seconds": 9.665333333333333,
+    "sha256": "880c9ee9658ef91301af992b3a64fd2c316ae64d8202132d4ca79a9b8e0117a4"
+  },
+  {
+    "speaker": "debra",
+    "context": "ordinary",
+    "text": "Dex, if you're hiding the good coffee again, I'm classifying that as a fucking family emergency.",
+    "voice": {
+      "af_bella": 1
+    },
+    "speed": 1.1025,
+    "sentence_pause": 0.14,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "02406c719ace653da5f629226ffeca30a9b8c9b440ffe9f589f8e1a984d5840e",
+    "file": "debra-ordinary.ogg",
+    "seconds": 5.702,
+    "sha256": "1d9c5de0b333770e26333a40c7b1453a8a282537f37be44fae1eaf3d49e2ca32"
+  },
+  {
+    "speaker": "debra",
+    "context": "emotional",
+    "text": "Don't do that calm voice with me. I'm your sister. If something's wrong, just say it's wrong. You don't have to make it sound tidy.",
+    "voice": {
+      "af_bella": 1
+    },
+    "speed": 1.1235,
+    "sentence_pause": 0.21,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "10ef266af1a6db8edb64844af0ed3751d9188ffb4f1c656590a29033c0e2d529",
+    "file": "debra-emotional.ogg",
+    "seconds": 6.976666666666667,
+    "sha256": "4ae01eece49521ce04c2a5ebe35e5bc6ffe349c010468472d355b2fb77a44e97"
+  },
+  {
+    "speaker": "debra",
+    "context": "professional",
+    "text": "Hold on. I saw the cart, not the label. Put that in the statement, because I'm not guessing just to make the report look tidy.",
+    "voice": {
+      "af_bella": 1
+    },
+    "speed": 1.05,
+    "sentence_pause": 0.17,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "4fb5de57c80fa9221770f28eaa55425d4cce9fd5d72bcba50c6ed77117316d2b",
+    "file": "debra-professional.ogg",
+    "seconds": 7.370666666666667,
+    "sha256": "4945a3d06eb73d5e27e55388e13162be80b44c20b627c385d566a1e4e63a45c6"
+  },
+  {
+    "speaker": "batista",
+    "context": "ordinary",
+    "text": "Dex, eat something. Coffee isn't lunch, no matter how politely you introduce it. Come on, I've got enough for two.",
+    "voice": {
+      "am_fenrir": 1
+    },
+    "speed": 0.98,
+    "sentence_pause": 0.24,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "21b6313d127b399fa49a2861ec1bc765be387605ca102bb77d1333b6a89c891d",
+    "file": "batista-ordinary.ogg",
+    "seconds": 7.231916666666667,
+    "sha256": "6928cabc562aad2fc59c0e2020d232fd510c82b332fd0cf3f12bd8604c66aa5d"
+  },
+  {
+    "speaker": "batista",
+    "context": "emotional",
+    "text": "I backed your report because I trust you, hermano. Don't make me explain a guess like it's a fact. Help me get this right.",
+    "voice": {
+      "am_fenrir": 1
+    },
+    "speed": 0.9408,
+    "sentence_pause": 0.3,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "0ec0f1d4c4aaf73d87865e873714139beb0e983a2adf949b05d9c08471189e86",
+    "file": "batista-emotional.ogg",
+    "seconds": 7.22125,
+    "sha256": "574dd9a65405819807fdc33df459f20d9a5dea05897b01a8e3ad016437454b65"
+  },
+  {
+    "speaker": "batista",
+    "context": "professional",
+    "text": "The sample isn't on the expected shelf. That worries me. Find where the sealed package went, then we'll decide what needs escalating.",
+    "voice": {
+      "am_fenrir": 1
+    },
+    "speed": 0.98,
+    "sentence_pause": 0.24,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "487aaeb1c496253449c2a8d7fd515a03fc84bcc0bdef880dfa8cb79aef37dbbb",
+    "file": "batista-professional.ogg",
+    "seconds": 8.304,
+    "sha256": "d6895caacd56d006a694d7a848916fdf7f57af9352547ed113e564d979c0942d"
+  },
+  {
+    "speaker": "doakes",
+    "context": "ordinary",
+    "text": "You always this cheerful before lunch, Morgan? Or am I getting special treatment? Save the smile. I'm asking a question.",
+    "voice": {
+      "am_onyx": 1
+    },
+    "speed": 0.94,
+    "sentence_pause": 0.18,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "79a414cef3738d40be73162452dce6896c723230351b702dbc073d9f76356fe9",
+    "file": "doakes-ordinary.ogg",
+    "seconds": 7.5865833333333335,
+    "sha256": "7428c31ae2551e94a4b394d1b26b0d33f6fa86f8c7794c762c2aa6248b25229b"
+  },
+  {
+    "speaker": "doakes",
+    "context": "emotional",
+    "text": "Stop smiling. I asked where you were. Give me an answer I can actually check, and we can stop wasting each other's time.",
+    "voice": {
+      "am_onyx": 1
+    },
+    "speed": 0.9118,
+    "sentence_pause": 0.2,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "8443eab02cc6061fa093983776d9e23117a40cdcc112c33eaa677bcb2d48173c",
+    "file": "doakes-emotional.ogg",
+    "seconds": 7.578666666666667,
+    "sha256": "dce40532763158869cfe7a1d1d7dc5a0de049dd6eb71c7e5efe2985df167049e"
+  },
+  {
+    "speaker": "doakes",
+    "context": "professional",
+    "text": "My badge opened the corridor. Facilities were with me. Check the duty sheet before you start calling that theft. An entry isn't a package movement.",
+    "voice": {
+      "am_onyx": 1
+    },
+    "speed": 0.94,
+    "sentence_pause": 0.23,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "81e23192458ca2d27115093dddb5ca3865ffea00425eb695bca1768d7f9d8877",
+    "file": "doakes-professional.ogg",
+    "seconds": 8.93,
+    "sha256": "b597da91eed778b447fe351a5032d5f3db4aa517f710a9c2e085787d5956e1e8"
+  },
+  {
+    "speaker": "masuka",
+    "context": "ordinary",
+    "text": "Three hours alone with a microscope. Usually I at least get dinner before someone asks me to examine their stains. Tough crowd today.",
+    "voice": {
+      "am_puck": 1
+    },
+    "speed": 1.14,
+    "sentence_pause": 0.2,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "6abd5eaacb2b7b5caf890f2733cacca790469f62be8a410edb6798267459fd79",
+    "file": "masuka-ordinary.ogg",
+    "seconds": 8.464,
+    "sha256": "72fb5f41f376ddbc7fe8d94eae8e100f8958805882535b15734303bb5d005708"
+  },
+  {
+    "speaker": "masuka",
+    "context": "emotional",
+    "text": "Yeah, I made the entry. If I got it wrong, I'll fix it. You can stop looking at me like I contaminated your lunch.",
+    "voice": {
+      "am_puck": 1
+    },
+    "speed": 1.0716,
+    "sentence_pause": 0.19,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "9d827f93c4dcadd4baa59a376634bc0d2a3f0083fef26fc4a4d0cf9c2866484b",
+    "file": "masuka-emotional.ogg",
+    "seconds": 6.81,
+    "sha256": "cbf4127df38b52d99558763874833f96e286c0ff262b1534e1384cdff81fd843"
+  },
+  {
+    "speaker": "masuka",
+    "context": "professional",
+    "text": "The seal numbers match. The sample numbers don't. I copied a handwritten form; that tells you about the entry, not what was inside.",
+    "voice": {
+      "am_puck": 1
+    },
+    "speed": 1.0602,
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "7b2a5a2b4317551133979392809f2d9b4ee814d6f41ce2e260ea9b1124780c4a",
+    "file": "masuka-professional.ogg",
+    "seconds": 8.422666666666666,
+    "sha256": "25cbd9ed1060e5e7ea250164887bf7ff30984689e1e56bd3252637a033a38d04"
+  },
+  {
+    "speaker": "harry",
+    "context": "ordinary",
+    "text": "You used to go quiet when you wanted me to stop asking questions. Some habits stay with you, Dexter. So does a father's memory.",
+    "voice": {
+      "am_michael": 0.75,
+      "am_fenrir": 0.25
+    },
+    "speed": 0.9604,
+    "sentence_pause": 0.32,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "2819770baed2d57d5fe05f9b1a2a04a424d346cd7b91e8150e6769f1ee21c659",
+    "file": "harry-ordinary.ogg",
+    "seconds": 8.446,
+    "sha256": "07775c284e6c897c3880810bd471d391f567ea5225241bdf34aeeb8b82ebf91e"
+  },
+  {
+    "speaker": "harry",
+    "context": "emotional",
+    "text": "You're not listening to the evidence. You're listening for permission. Slow down, son. Wanting an answer doesn't make it the truth.",
+    "voice": {
+      "am_michael": 0.75,
+      "am_fenrir": 0.25
+    },
+    "speed": 0.9408,
+    "sentence_pause": 0.4,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "f25955536dc9da523dd62ca878c1db1642fb72865b94a08f08b0f5e3b2111cd1",
+    "file": "harry-emotional.ogg",
+    "seconds": 8.984666666666667,
+    "sha256": "1fd0dd5fde481335746664c0112a1b71a9fdb0a81803b882fe406cea8174612d"
+  },
+  {
+    "speaker": "harry",
+    "context": "professional",
+    "text": "A signature tells you who signed. It doesn't tell you why. Before you decide what a man deserves, make certain you know what he did.",
+    "voice": {
+      "am_michael": 0.75,
+      "am_fenrir": 0.25
+    },
+    "speed": 0.9604,
+    "sentence_pause": 0.34,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "581c1594f59f44eaeec6e8cbdf1c17b33ee09ade8faa15c22f42180fd296609c",
+    "file": "harry-professional.ogg",
+    "seconds": 8.908666666666667,
+    "sha256": "cbbda53453fc25caee9f863f6d2ae9c6763ac145677c5192dc3729871165742f"
+  },
+  {
+    "speaker": "rita",
+    "context": "ordinary",
+    "text": "I saved you dinner. It's in the fridge, behind the things you keep pretending are groceries. Sit down for a minute, Dexter.",
+    "voice": {
+      "af_heart": 1
+    },
+    "speed": 0.97,
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "34b8eb2257b05cd515ac9937f46c122bae758cb8c8331747fc88c065a8757bdf",
+    "file": "rita-ordinary.ogg",
+    "seconds": 7.6386666666666665,
+    "sha256": "205ebf39fa1b75894ffd72b29691f97a1a9ee7117607a8eb37e4dc366d78bb0c"
+  },
+  {
+    "speaker": "rita",
+    "context": "emotional",
+    "text": "I can handle you working late. I can't keep making plans around a phone that never rings. Tell me what I can count on.",
+    "voice": {
+      "af_heart": 1
+    },
+    "speed": 0.9409,
+    "sentence_pause": 0.31,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "b548547bafb34bb38c9bbd771b98686c8d3a8222add2cbe33f8abba185b8f3a9",
+    "file": "rita-emotional.ogg",
+    "seconds": 7.227333333333333,
+    "sha256": "0a18ee20ec476403d875e940a65090199c34e77144dea62ef41f737815050622"
+  },
+  {
+    "speaker": "rita",
+    "context": "professional",
+    "text": "If you're going back to the lab, call before it gets late. Not a message after midnight. A call, so I know whether to wait.",
+    "voice": {
+      "af_heart": 1
+    },
+    "speed": 0.97,
+    "sentence_pause": 0.27,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "1eb224549d6e119363bd6869aa4db52340bb897e706e62077cbc7c8d86bc4940",
+    "file": "rita-professional.ogg",
+    "seconds": 7.496,
+    "sha256": "8abc830a10823d1650cdf462efee41d52631ecb98dc0934e445fc8cd82c5c3d0"
+  },
+  {
+    "speaker": "quinn",
+    "context": "ordinary",
+    "text": "Relax, Morgan. I borrowed a pen, not your retirement fund. You can stop inventorying the desk. I'll even bring it back this time.",
+    "voice": {
+      "am_eric": 1
+    },
+    "speed": 1.03,
+    "sentence_pause": 0.18,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "17d65340cbe3f6d9fef5816af056ce5189c1357f0ec97644728d06c437fde55a",
+    "file": "quinn-ordinary.ogg",
+    "seconds": 6.774625,
+    "sha256": "859ab80c6b76780df8e9d29dba2a13e3dcd833dc9cc2580cb11c1b1864a6b065"
+  },
+  {
+    "speaker": "quinn",
+    "context": "emotional",
+    "text": "I left a name off a copy. That was stupid. It doesn't mean you get to tell me what I was thinking. Ask me, for once.",
+    "voice": {
+      "am_eric": 1
+    },
+    "speed": 1.0506,
+    "sentence_pause": 0.23,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "2f3fa95a9f37f0544f23b04343c38a0864d6e0fc2ad4a66eaab38b0838e3bf74",
+    "file": "quinn-emotional.ogg",
+    "seconds": 5.684,
+    "sha256": "b9cc312cb84f34aacc0c939086e1c8518ab95b826e609909b20dc50db45af503"
+  },
+  {
+    "speaker": "quinn",
+    "context": "professional",
+    "text": "The western trail's open. East bank's restricted. You want the survey log, we do it under supervision. Nobody needs a heroic swim today.",
+    "voice": {
+      "am_eric": 1
+    },
+    "speed": 1.03,
+    "sentence_pause": 0.19,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "0fc8b43d38256f4ae3e4727aea91ff4f7b98dd9cca0f5133c13364cc15c35217",
+    "file": "quinn-professional.ogg",
+    "seconds": 7.552,
+    "sha256": "68fe42a0a8e81222a96af7d2635d399854d91da03249019862dd27febfbdfb52"
+  },
+  {
+    "speaker": "lundy",
+    "context": "ordinary",
+    "text": "I tend to trust the quiet part of an interview. People are remarkably helpful when you let them finish. Even detectives, occasionally.",
+    "voice": {
+      "bm_george": 0.6,
+      "am_michael": 0.4
+    },
+    "speed": 0.93,
+    "sentence_pause": 0.3,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "ea2fdd5c3722247ac663d5e6ba084e53699ae4ad1158e8b76c1108b9ef0a2752",
+    "file": "lundy-ordinary.ogg",
+    "seconds": 9.265291666666666,
+    "sha256": "9a25008de8ac63606fd98bc2cbe1a9157b639e0dcd15c5c4a0356c5ca56227ed"
+  },
+  {
+    "speaker": "lundy",
+    "context": "emotional",
+    "text": "If we're wrong, a witness pays for our certainty. I'd rather disappoint the department than do that. We can afford another question.",
+    "voice": {
+      "bm_george": 0.6,
+      "am_michael": 0.4
+    },
+    "speed": 0.93,
+    "sentence_pause": 0.34,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "291ac20d44906efaf7f3b2070c9cb8b06fdc19d544d80446672ff9a03c1d86e6",
+    "file": "lundy-emotional.ogg",
+    "seconds": 8.878666666666666,
+    "sha256": "51613a26a8e3b16fc95b43b4b5226928ec5cc2e5e7876eefe83d3958fad73a14"
+  },
+  {
+    "speaker": "lundy",
+    "context": "professional",
+    "text": "An intact seal and a matching analysis address one question. They don't answer every question. Keep those conclusions separate, and let the record show their limits.",
+    "voice": {
+      "bm_george": 0.6,
+      "am_michael": 0.4
+    },
+    "speed": 0.93,
+    "sentence_pause": 0.3,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "416154f90cc33145afa8c18f870b1cc54c32e0e16bd44d1ddc4c0efdecac5aa7",
+    "file": "lundy-professional.ogg",
+    "seconds": 11.259333333333334,
+    "sha256": "da3544cb24445f8f9cd334a020a5d50b9467a6481424c62f73c2dcf1d1ce90e4"
+  },
+  {
+    "speaker": "matthews",
+    "context": "ordinary",
+    "text": "Your father could make a point without circling the building. Try that approach with me, Dexter. I've got a meeting in five minutes.",
+    "voice": {
+      "am_liam": 1
+    },
+    "speed": 0.97,
+    "sentence_pause": 0.24,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "eda88968545a3ed9f652ee2cfcacc05fd71665fa112f729c058e5b26259df7ea",
+    "file": "matthews-ordinary.ogg",
+    "seconds": 6.824625,
+    "sha256": "39121a311ea7a4deec9d6e1fd8656d6585fe0200a07c339ed9348f3b63dbb28c"
+  },
+  {
+    "speaker": "matthews",
+    "context": "emotional",
+    "text": "I won't send a detective into an interview with a theory dressed up as a finding. Make the report defensible. Our people deserve that much.",
+    "voice": {
+      "am_liam": 1
+    },
+    "speed": 0.9506,
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "685a08e4a6b2b37b15d8709645cb84dee0b3a55e5c631c57798f88af7859a92c",
+    "file": "matthews-emotional.ogg",
+    "seconds": 8.061333333333334,
+    "sha256": "9a5518d412ac5deed99b710aff0be047a192fbaec6e4c08a1364a5d464e1ce95"
+  },
+  {
+    "speaker": "matthews",
+    "context": "professional",
+    "text": "Keep the original custody correction on record. Any new allegation gets its own evidence, its own signatures, and someone accountable for the decision.",
+    "voice": {
+      "am_liam": 1
+    },
+    "speed": 0.97,
+    "sentence_pause": 0.23,
+    "clause_pause": 0.1,
+    "model_sha256": "f3a290d384fbb27966d462905c71a46cef9e5fd00516b40df32a0b4afe77ac96",
+    "requirements_sha256": "abb76453974683b48862a3f5f89bb3b89a74081f8ec74edf15a0513b15acd55b",
+    "codec": "vorbis-q3-loudnorm-I-20-TP-2-v1",
+    "fingerprint": "9709dceb5ad1c0fd9f624c184386c567ab283dc0e042cccafbdc7140e36204f2",
+    "file": "matthews-professional.ogg",
+    "seconds": 8.777333333333333,
+    "sha256": "846a4dc4414e8a2348a61c2ea25a97392d8b6db50a26cfd71d83d9d1a646e6c6"
+  }
+]

@@ -1,0 +1,85 @@
+{
+  "dexter": {
+    "voice": {
+      "bm_fable": 0.6,
+      "am_michael": 0.4
+    },
+    "speed": 0.94,
+    "text": "The seal is intact, but the numbers disagree. Before I decide what that means, I need to see the original record.",
+    "direction": "Restrained, measured and dry. Public friendliness is slightly constructed; private thought is candid. With Rita, warmer and hesitant."
+  },
+  "harry": {
+    "voice": {
+      "am_michael": 0.75,
+      "am_fenrir": 0.25
+    },
+    "speed": 0.98,
+    "text": "Copies can disagree without either telling the whole story. Find the original request and intake copy.",
+    "direction": "Mature, deliberate and paternal. He knows Dexter and challenges motivated reasoning; he is not a tutorial announcer."
+  },
+  "debra": {
+    "voice": {
+      "af_bella": 1
+    },
+    "speed": 1.05,
+    "text": "You found the cold-storage route. I saw the cart, but I could not read its label.",
+    "direction": "Quick, direct American speech; sibling familiarity, frustration and loyalty. Profanity belongs to the moment, not every line."
+  },
+  "batista": {
+    "voice": {
+      "am_fenrir": 1
+    },
+    "speed": 0.98,
+    "text": "B-17 is absent from its expected shelf. Establish where the sealed package went before we escalate.",
+    "direction": "Warm, mature and conversational. Familiar with Dexter, compassionate with colleagues; firm when the evidence must stand up."
+  },
+  "doakes": {
+    "voice": {
+      "am_onyx": 1
+    },
+    "speed": 0.94,
+    "text": "That corridor entry has your attention? Ask what I actually saw before treating a badge swipe as theft.",
+    "direction": "Low, firm and clipped. Suspicion is specific and observant; controlled pressure, not constant shouting or repeated catchphrases."
+  },
+  "masuka": {
+    "voice": {
+      "am_puck": 1
+    },
+    "speed": 1.14,
+    "text": "The seal numbers agree even though the sample identifiers do not. I was working from a handwritten copy; that is not proof of what happened to the contents.",
+    "direction": "Bright, quick and mischievous; suggestive office humor gives way to precise, competent laboratory work. No ethnic caricature."
+  },
+  "rita": {
+    "voice": {
+      "af_heart": 1
+    },
+    "speed": 0.97,
+    "text": "Long day? You can put the case down for a minute, Dexter. If something is still bothering you, your notebook is right there.",
+    "direction": "Gentle and warm, with clear boundaries. Practical, emotionally perceptive and firm when Dexter avoids an honest answer."
+  },
+  "quinn": {
+    "voice": {
+      "am_eric": 1
+    },
+    "speed": 1.03,
+    "text": "A missing sample, huh? Start with the transfer, then see what Masuka actually signed for. Paperwork has a way of making people nervous.",
+    "direction": "Casual, pragmatic and slightly rough. Sarcasm and confidence give way to defensiveness; less formal than Batista or Lundy."
+  },
+  "lundy": {
+    "voice": {
+      "bm_george": 0.6,
+      "am_michael": 0.4
+    },
+    "speed": 0.93,
+    "text": "I'm overseeing this review. Separate what you can prove from what you suspect, Morgan. A discrepancy is a starting point, not a verdict.",
+    "direction": "Composed, patient and quietly authoritative. Precise questions, space for the answer and understated humor."
+  },
+  "matthews": {
+    "voice": {
+      "am_liam": 1
+    },
+    "speed": 0.97,
+    "text": "This department works on facts, Morgan. Lundy is overseeing the review. Keep the custody records clear and take your verified finding back to Batista.",
+    "direction": "Mature, controlled authority. Departmental accountability and political consequences matter; Harry creates a personal connection to Dexter."
+  }
+}
