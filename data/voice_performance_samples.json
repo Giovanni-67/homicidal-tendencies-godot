@@ -1,10 +1,10 @@
 {
   "dexter": {
     "name": "Dexter Morgan",
-    "direction": "Restrained, measured and dry. Public friendliness is slightly constructed; private thought is candid. With Rita, warmer and hesitant.",
-    "ordinary": "Coffee? I remembered the sugar this time. I'm told that counts as personal growth.",
-    "emotional": "Rita sounded tired. Not angry. Somehow, that's harder to answer. I know what to do with a stain. Disappointment is less cooperative.",
-    "professional": "The seal matches. The sample number doesn't. I'll compare the original request with the intake copy before I put my name on a conclusion.",
+    "direction": "Intelligent, precise and calculating. Public charm protects his cover and relationships; private thought is detached, observant, self-aware and dry. Do not play him as naive or obliviously awkward.",
+    "ordinary": "Morning, Deb. I saved you the last decent coffee. You can tell me how much trouble we're in after you've had it.",
+    "emotional": "She heard an apology. I heard the right words in the right order. One of us seemed reassured. I watched her face to see which part had worked.",
+    "professional": "The seal is intact. The entry isn't consistent. I'll check the original request before I call it a mistake. People tend to remember the first explanation they're given.",
     "delivery": {
       "ordinary": {
         "speed": 1.0,
@@ -45,9 +45,9 @@
   },
   "batista": {
     "name": "Angel Batista",
-    "direction": "Warm, mature and conversational. Familiar with Dexter, compassionate with colleagues; firm when the evidence must stand up.",
-    "ordinary": "Dex, eat something. Coffee isn't lunch, no matter how politely you introduce it. Come on, I've got enough for two.",
-    "emotional": "I backed your report because I trust you, hermano. Don't make me explain a guess like it's a fact. Help me get this right.",
+    "direction": "Mature, warm and compassionate. Colleagues are family; trust and loyalty come naturally. Serious about doing right by people, not cold or hyper-analytical.",
+    "ordinary": "Dex, you eaten? Come on, sit. A bad morning doesn't get better on an empty stomach. I'll cover the desk for five minutes.",
+    "emotional": "I know you were trying to help, hermano. But there's a person at the other end of this report. We get it right for them.",
     "professional": "The sample isn't on the expected shelf. That worries me. Find where the sealed package went, then we'll decide what needs escalating.",
     "delivery": {
       "ordinary": {
@@ -63,7 +63,7 @@
         "sentence_pause": 0.24
       }
     },
-    "limitation": "A convincing Cuban-American cadence is not available in these stock voices. An American candidate replaces the British preset; no exaggerated accent is fabricated."
+    "limitation": "New mature male stock candidate, with US phonemization. A natural Cuban-American accent is not available; listen for residual British coloring or reduced naturalness before approving."
   },
   "doakes": {
     "name": "James Doakes",
@@ -89,25 +89,25 @@
   },
   "masuka": {
     "name": "Vince Masuka",
-    "direction": "Bright, quick and mischievous; suggestive office humor gives way to precise, competent laboratory work. No ethnic caricature.",
-    "ordinary": "Three hours alone with a microscope. Usually I at least get dinner before someone asks me to examine their stains. Tough crowd today.",
-    "emotional": "Yeah, I made the entry. If I got it wrong, I'll fix it. You can stop looking at me like I contaminated your lunch.",
+    "direction": "Conversational, dryly mischievous and socially inappropriate. Crude innuendo can be defensive; forensic work remains precise and a source of genuine pride. Avoid airy, bouncy or exaggeratedly theatrical delivery.",
+    "ordinary": "Three hours staring at somebody else's fluids. If this were a date, I'd at least expect dinner and a fake phone number. Tough crowd.",
+    "emotional": "Laugh all you want about my dating life. Not my work. If I copied that number wrong, I'll correct it, and you'll have the original to prove it.",
     "professional": "The seal numbers match. The sample numbers don't. I copied a handwritten form; that tells you about the entry, not what was inside.",
     "delivery": {
       "ordinary": {
         "speed": 1.0,
-        "sentence_pause": 0.2
+        "sentence_pause": 0.25
       },
       "emotional": {
-        "speed": 0.94,
-        "sentence_pause": 0.19
+        "speed": 0.98,
+        "sentence_pause": 0.23
       },
       "professional": {
-        "speed": 0.93,
-        "sentence_pause": 0.25
+        "speed": 0.96,
+        "sentence_pause": 0.24
       }
     },
-    "limitation": "No fake laugh is inserted. A convincing character chuckle needs better performance control or a separately approved original recording."
+    "limitation": "New neutral male base voice; no pitch-shifting and no fake laugh. Controlled comic timing and a convincing chuckle remain limited by the model."
   },
   "harry": {
     "name": "Harry Morgan",
@@ -155,7 +155,7 @@
   },
   "quinn": {
     "name": "Joey Quinn",
-    "direction": "Casual, pragmatic and slightly rough. Sarcasm and confidence give way to defensiveness; less formal than Batista or Lundy.",
+    "direction": "Rough, gravelly baritone; brisk, casual East Coast-style cadence. Street-smart and sarcastic, with a defensive edge when pressed. Avoid polished announcer delivery.",
     "ordinary": "Relax, Morgan. I borrowed a pen, not your retirement fund. You can stop inventorying the desk. I'll even bring it back this time.",
     "emotional": "I left a name off a copy. That was stupid. It doesn't mean you get to tell me what I was thinking. Ask me, for once.",
     "professional": "The western trail's open. East bank's restricted. You want the survey log, we do it under supervision. Nobody needs a heroic swim today.",
@@ -173,7 +173,7 @@
         "sentence_pause": 0.19
       }
     },
-    "limitation": "Stock voice may not sustain subtle roughness naturally. No actor material or catchphrases are used."
+    "limitation": "New lower, rougher male stock candidate at a brisker pace. An exact New York accent is not controllable; reject the voice if roughness comes at the expense of intelligibility."
   },
   "lundy": {
     "name": "Frank Lundy",

@@ -6,7 +6,7 @@
     },
     "speed": 0.94,
     "text": "The seal is intact, but the numbers disagree. Before I decide what that means, I need to see the original record.",
-    "direction": "Restrained, measured and dry. Public friendliness is slightly constructed; private thought is candid. With Rita, warmer and hesitant."
+    "direction": "Intelligent, precise and calculating. Public charm protects his cover and relationships; private thought is detached, observant, self-aware and dry. Do not play him as naive or obliviously awkward."
   },
   "harry": {
     "voice": {
@@ -27,11 +27,11 @@
   },
   "batista": {
     "voice": {
-      "am_fenrir": 1
+      "bm_lewis": 1
     },
-    "speed": 0.98,
+    "speed": 0.96,
     "text": "B-17 is absent from its expected shelf. Establish where the sealed package went before we escalate.",
-    "direction": "Warm, mature and conversational. Familiar with Dexter, compassionate with colleagues; firm when the evidence must stand up."
+    "direction": "Mature, warm and compassionate. Colleagues are family; trust and loyalty come naturally. Serious about doing right by people, not cold or hyper-analytical."
   },
   "doakes": {
     "voice": {
@@ -43,11 +43,11 @@
   },
   "masuka": {
     "voice": {
-      "am_puck": 1
+      "am_echo": 1
     },
-    "speed": 1.14,
+    "speed": 1.04,
     "text": "The seal numbers agree even though the sample identifiers do not. I was working from a handwritten copy; that is not proof of what happened to the contents.",
-    "direction": "Bright, quick and mischievous; suggestive office humor gives way to precise, competent laboratory work. No ethnic caricature."
+    "direction": "Conversational, dryly mischievous and socially inappropriate. Crude innuendo can be defensive; forensic work remains precise and a source of genuine pride. Avoid airy, bouncy or exaggeratedly theatrical delivery."
   },
   "rita": {
     "voice": {
@@ -59,11 +59,11 @@
   },
   "quinn": {
     "voice": {
-      "am_eric": 1
+      "am_adam": 1
     },
-    "speed": 1.03,
+    "speed": 1.12,
     "text": "A missing sample, huh? Start with the transfer, then see what Masuka actually signed for. Paperwork has a way of making people nervous.",
-    "direction": "Casual, pragmatic and slightly rough. Sarcasm and confidence give way to defensiveness; less formal than Batista or Lundy."
+    "direction": "Rough, gravelly baritone; brisk, casual East Coast-style cadence. Street-smart and sarcastic, with a defensive edge when pressed. Avoid polished announcer delivery."
   },
   "lundy": {
     "voice": {

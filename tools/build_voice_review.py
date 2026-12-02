@@ -40,8 +40,8 @@ def tasks():
     return result
 
 
-def valid_cache(item, old):
-    path = OUTPUT / item["file"]
+def valid_cache(item, old, output=OUTPUT):
+    path = output / item["file"]
     return (old.get("fingerprint") == item["fingerprint"] and path.is_file()
             and old.get("sha256") == sha(path) and path.read_bytes()[:4] == b"OggS")
 
@@ -50,13 +50,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--scratch", type=Path)
     parser.add_argument("--model-dir", type=Path)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--validate-only", action="store_true")
     args = parser.parse_args()
     requested = tasks()
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    ledger = OUTPUT / "samples.json"
+    output = args.output
+    output.mkdir(parents=True, exist_ok=True)
+    ledger = output / "samples.json"
     old = {x["file"]: x for x in json.loads(ledger.read_text())} if ledger.exists() else {}
-    missing = [item for item in requested if not valid_cache(item, old.get(item["file"], {}))]
+    missing = [item for item in requested if not valid_cache(item, old.get(item["file"], {}), output)]
     if args.validate_only:
         if missing:
             raise SystemExit(f"{len(missing)} auditions missing or stale")
@@ -88,7 +90,7 @@ def main():
                 with wave.open(str(wav), "wb") as stream:
                     stream.setnchannels(1); stream.setsampwidth(2); stream.setframerate(rate)
                     stream.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
-                destination = OUTPUT / item["file"]
+                destination = output / item["file"]
                 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-af",
                                 "loudnorm=I=-20:TP=-2:LRA=7", "-c:a", "libvorbis", "-q:a", "3", str(destination)], check=True)
                 old[item["file"]] = dict(item, seconds=seconds, sha256=sha(destination))
