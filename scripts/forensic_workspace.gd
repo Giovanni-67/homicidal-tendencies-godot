@@ -40,11 +40,11 @@ func button(id: String, text: String, parent: Node, callback: Callable, enabled:
 	node.add_theme_color_override("font_color",Color("182c38"));node.add_theme_color_override("font_hover_color",Color("182c38"));node.add_theme_color_override("font_pressed_color",Color.WHITE)
 	node.add_theme_color_override("font_focus_color",Color("182c38"));node.add_theme_color_override("font_disabled_color",Color("54554d"));node.add_theme_stylebox_override("disabled",face)
 	if id==tab:node.add_theme_stylebox_override("normal",selected);node.add_theme_color_override("font_color",Color.WHITE);node.add_theme_color_override("font_focus_color",Color.WHITE)
-	node.pressed.connect(callback);parent.add_child(node);widgets[id]=node;return node
+	node.pressed.connect(func(): host.audio.cue("scope" if tab=="scope" else "computer"); callback.call());parent.add_child(node);widgets[id]=node;return node
 func slider(id: String, caption: String, parent: Node, low: float, high: float, value: float, callback: Callable) -> HSlider:
 	label(caption,parent,18)
 	var node:=HSlider.new();node.min_value=low;node.max_value=high;node.step=1
-	node.value=value;node.custom_minimum_size=Vector2(300,34);node.value_changed.connect(callback)
+	node.value=value;node.custom_minimum_size=Vector2(300,34);node.value_changed.connect(func(value): host.audio.cue("scope"); callback.call(value))
 	parent.add_child(node);widgets[id]=node;return node
 func build() -> void:
 	widgets.clear()

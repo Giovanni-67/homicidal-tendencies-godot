@@ -78,4 +78,7 @@ func verify() -> void:
 	for i in range(5):await physics_frame
 	check(game.player.focus_hit().get("id")=="home_notes","Apartment notes reachable from beside solid chair")
 	print("STORY PASS / failures ",failures)
+	game.queue_free()
+	await process_frame
+	await create_timer(.1).timeout
 	quit(0 if failures==0 else 1)

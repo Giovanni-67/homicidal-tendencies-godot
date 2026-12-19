@@ -48,6 +48,7 @@ func verify() -> void:
  for actor in get_nodes_in_group("miami_metro_cast"):
   placed.append(actor.get_meta("cast_id"))
   var space := AABB(actor.global_position+Vector3(-.26,.1,-.22),Vector3(.52,1.5,.44))
+  var seats := 0
   for prop in office.get_children():
    if prop.get_meta("prop_source","") != "" and prop is Node3D:
     var bounds := AABB()
@@ -56,7 +57,20 @@ func verify() -> void:
      var box: AABB = mesh.global_transform*mesh.get_aabb()
      bounds = box if first else bounds.merge(box)
      first = false
+    if prop.get_meta("occupant","")==actor.get_meta("cast_id"):
+     seats+=1
+     if not require(actor.seated and actor.activity=="Review" and prop.get_meta("prop_source").ends_with("office-chair.glb"),"Occupied chair requires a seated worker"): return
+     if not require(space.intersects(bounds) and prop.global_basis.z.dot(actor.global_basis.z)>.99,"Chair and reader face the same direction"): return
+     for frame in range(25):
+      actor._process(.11)
+      var hips: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.Hips).origin)
+      var foot: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftFoot).origin)
+      var hand: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftHand).origin)
+      if not require(hips.distance_to(prop.global_position+Vector3.UP*.61)<.1 and absf(foot.y-.08)<.09,"Seat, hips and feet must remain aligned throughout review"): return
+      if not require(actor.review_paper.visible and actor.review_paper.global_position.distance_to(hand)<.27 and actor.review_paper.global_position.y>.78,"Review sheet stays in reach and clears desk"): return
+     continue
     if not first and not require(not space.intersects(bounds),actor.get_meta("cast_id")+" body intersects furniture "+prop.name): return
+  if not require(seats==(1 if actor.get_meta("cast_id")=="matthews" else 0),"Exactly one matched seat for the command desk"): return
  placed.sort()
  if not require(placed==["batista","debra","doakes","lundy","masuka","matthews","quinn"],"Seven intended precinct NPCs, with Rita kept at home"): return
  office.free()
@@ -75,6 +89,12 @@ func verify() -> void:
   for id in ["debra","doakes","matthews","quinn","lundy","rita"]:
    game.interact(id)
    if not require(game.state.stage==stage and is_instance_valid(game.modal),id+" conversation must remain available without bypassing the case"): return
- game.free()
+  # Give the mixer a frame between batches of six interrupted conversations.
+  await process_frame
+ game.audio.cancel_voice()
+ game.queue_free()
+ await process_frame
+ await process_frame
+ await create_timer(.35).timeout
  print("CAST LINEUP, TEXTURES, POSED GROUNDING, ANIMATION AND FURNITURE CLEARANCE: PASS")
  quit(0)

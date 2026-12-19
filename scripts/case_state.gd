@@ -1,4 +1,5 @@
 extends RefCounted
+const Lines = preload("res://scripts/voice_lines.gd")
 const WEB_CASE_KEY := "homicidal-tendencies-godot.case.v2"
 var stage: int = 0
 var suspicion: int = 0
@@ -114,16 +115,16 @@ func load_from(path: String) -> bool:
  return true
 func hint(tier: int) -> String:
  var hints: Array
- if stage==5: return "The report is filed. You can start a fresh investigation from the main menu."
+ if stage==5: return Lines.text("harry_case_1")
  if accused and not corrected:
-  hints=["An accusation needs a fair review.","What else could explain corridor access?","Compare the security log with the facilities sheet, and ask the detective who observed the crew."]
+  hints=[Lines.text("harry_case_2"),Lines.text("harry_case_3"),Lines.text("harry_case_4")]
  elif not has("file") or not has("sample"):
-  hints=["Copies can disagree without either telling the whole story.","Find the original request and intake copy.","The request is at your desk; the intake receipt is at Masuka's desk."]
+  hints=[Lines.text("harry_case_5"),Lines.text("harry_case_6"),Lines.text("harry_case_7")]
  elif not has("lab") or not has("transfer"):
-  hints=["A label is not the same thing as the contents or the route.","Look for independent analysis and a transport record.","Check the lab bench report and the transport copy in the bullpen."]
+  hints=[Lines.text("harry_case_8"),Lines.text("harry_case_9"),Lines.text("harry_case_10")]
  elif not (has("debra") or has("doakes")):
-  hints=["Records cannot describe everything a person saw.","Ask someone who was there.","Debra and Doakes can give different views of the evening."]
+  hints=[Lines.text("harry_case_11"),Lines.text("harry_case_12"),Lines.text("harry_case_13")]
  elif not supported():
-  hints=["Collecting facts is only half the work.","Which records describe the same seal?","Use the notebook comparisons to connect identifiers and custody."]
- else: hints=["What explanation survives all the evidence?","Separate a handling error from an intentional act.","Review your hypothesis, then take a supported conclusion to Batista."]
+  hints=[Lines.text("harry_case_14"),Lines.text("harry_case_15"),Lines.text("harry_case_16")]
+ else: hints=[Lines.text("harry_case_17"),Lines.text("harry_case_18"),Lines.text("harry_case_19")]
  return hints[clampi(tier,0,2)]

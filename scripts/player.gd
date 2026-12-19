@@ -104,7 +104,7 @@ func _physics_process(delta: float) -> void:
 	var safe_lean := safe_camera_offset(anchor,global_basis.x*lean)
 	pivot.global_position = anchor+safe_lean
 	pivot.rotation.z = -lean * 0.12
-	cast.scale.y = .7 if crouched else 1.0
+	cast.set_crouch(crouched)
 	var desired := Vector3(0.45, 0.25, 2.5) if third_person else Vector3.ZERO
 	if third_person:
 		desired = pivot.global_basis.inverse()*safe_camera_offset(pivot.global_position,pivot.global_basis*desired)

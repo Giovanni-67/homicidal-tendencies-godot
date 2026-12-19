@@ -1,4 +1,5 @@
 extends RefCounted
+const Lines = preload("res://scripts/voice_lines.gd")
 const KEY="homicidal-tendencies-godot.forensics.v1"
 const FACTS={
 	"r3_slide":"R3: angular red-brown grains and blue fibres with parallel grooves, resolved at 400x.",
@@ -41,11 +42,11 @@ func report(hypothesis: String) -> bool:
 	if hypothesis!="survey" or comparisons.size()!=2:return false
 	submitted=true;corrected=rejected;return true
 func hint(tier: int) -> String:
-	if submitted:return "Harry: A result has limits. Keep the correction and the original findings on the record."
-	if "obverse" not in findings or "reverse" not in findings:return ["Harry: A container has more than one side.","Harry: Read both sides of the retained packet. Its stock reference matters.","Harry: Turn the packet over and bring each label close enough to read."][tier]
-	if "r3_slide" not in findings or "control_slide" not in findings:return ["Harry: Color is an impression. Look for structure.","Harry: Compare the retained sample with the packing reference. Each slide needs its own focus.","Harry: At the highest power, look at the grain edges and the grooves on the blue fibres."][tier]
+	if submitted:return Lines.text("harry_lab_1")
+	if "obverse" not in findings or "reverse" not in findings:return ["Harry: A container has more than one side.",Lines.text("harry_lab_2"),Lines.text("harry_lab_3")][tier]
+	if "r3_slide" not in findings or "control_slide" not in findings:return ["Harry: Color is an impression. Look for structure.",Lines.text("harry_lab_4"),Lines.text("harry_lab_5")][tier]
 	if "photos" not in findings:return "Harry: The photographs are independent records of the packaging. Check their markings."
-	return "Harry: Connect shape to the reference, and the packet's identifiers to the photographs. A resemblance isn't an identity or a motive."
+	return Lines.text("harry_lab_6")
 func record() -> Dictionary:
 	return {"version":1,"findings":findings,"comparisons":comparisons,"rejected":rejected,"submitted":submitted,"corrected":corrected}
 func restore(d: Variant) -> bool:

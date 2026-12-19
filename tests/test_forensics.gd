@@ -66,6 +66,10 @@ func verify() -> void:
 	game.conversation_panel("masuka","CALIBRATION","Reference examined",[])
 	check(not game.visible_choices.has("Discuss the R3 laboratory addendum"),"Calibration does not divert a new player's original case conversation")
 	game.state.stage=old_stage;game.close_panel(false)
-	game.free()
+	game.queue_free()
+	await process_frame
+	await process_frame
+	# The audio thread must release the final switch and button decoders before quit.
+	await create_timer(.25).timeout
 	print("INTERACTIVE FORENSICS, NONLINEAR FINDINGS, CORRECTION AND SAVE REGRESSION: "+("PASS" if failures==0 else "FAIL"))
 	quit(1 if failures else 0)

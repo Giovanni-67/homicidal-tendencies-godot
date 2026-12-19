@@ -1,4 +1,5 @@
 extends RefCounted
+const Lines = preload("res://scripts/voice_lines.gd")
 var host: Node
 var record: RefCounted
 var save_path := "user://relationships.json"
@@ -28,13 +29,13 @@ func persist() -> void:
 func discuss(id: String) -> void:
 	var event=id+":"+topic(id)
 	if record.pending.begins_with(id+":"):event=record.pending
-	var lines={"batista":"A correction isn't just paperwork. Someone has to be able to trust the next thing you put your name on.","debra":"I can handle an ugly answer. I don't want to have to guess which part of the story you're leaving out.","doakes":"Facts I can check, Morgan. Not how certain you sound. If you're being questioned, use the professional-scrutiny conversation to explain your work.","masuka":"I made a mistake on a form. Checking it was the right call. Turning uncertainty into a person to blame wouldn't be."}
+
 	var choices=[]
 	if event not in record.responses:
 		choices.append(host.action("Acknowledge the concern honestly",answer.bind(event,true)))
 		choices.append(host.action("Brush the concern aside",answer.bind(event,false)))
 	choices.append(host.action("End conversation",host.close_panel))
-	host.show_panel(id.to_upper()+" / BETWEEN CASES",lines[id]+summary(id)+"\n\nColleague rapport: "+str(record.rapport[id]),choices)
+	host.show_panel(id.to_upper()+" / BETWEEN CASES",Lines.text(id+"_rapport")+summary(id)+"\n\nColleague rapport: "+str(record.rapport[id]),choices)
 func answer(event: String, candid: bool) -> void:
 	if record.respond(event,candid):persist()
 	discuss(event.get_slice(":",0))

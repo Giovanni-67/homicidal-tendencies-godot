@@ -216,14 +216,15 @@ func desk(pos: Vector3, owner: String, include_chair: bool = true) -> void:
 	box(pos+Vector3(.53,.845,.38),Vector3(.45,.09,.035),dark)
 	sign_text(owner,pos+Vector3(.53,.845,.401),9)
 	if include_chair:chair(pos+Vector3(0,0,1.0), true)
-func actor(id: String, pos: Vector3, yaw: float = 0.0) -> void:
+func actor(id: String, pos: Vector3, yaw: float = 0.0, seated: bool = false) -> void:
 	var model = load("res://scripts/cast.gd").new()
 	add_child(model)
 	model.position = pos
 	model.rotation.y = yaw
 	model.setup_identity(id)
+	if seated: model.seat_for_review()
 	model.add_to_group("miami_metro_cast")
-	interact(id, "Talk to "+model.profile(id).name, pos+Vector3(0,0.95,0), Vector3(0.75,1.9,0.65),true)
+	interact(id, "Talk to "+model.profile(id).name, pos+Vector3(0,.73,.09) if seated else pos+Vector3(0,.95,0), Vector3(.75,1.46,.74) if seated else Vector3(.75,1.9,.65),true)
 
 func cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -237,10 +238,13 @@ func cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> Mesh
 	node.position = pos
 	add_child(node)
 	return node
-func chair(pos: Vector3, blue: bool = false, yaw: float = PI) -> void:
+func chair(pos: Vector3, blue: bool = false, yaw: float = PI, occupant: String = "") -> void:
 	var seat := imported("res://assets/props/reviewed/office-chair.glb",pos,.65)
 	seat.rotation.y = yaw
-	prop_collision(seat)
+	# A seated actor and their chair share one interaction solid. A second
+	# furniture box would swallow lower interaction rays aimed at the actor.
+	if occupant.is_empty(): prop_collision(seat)
+	else: seat.set_meta("occupant",occupant)
 	if not blue:
 		for mesh in seat.find_children("*","MeshInstance3D",true,false):
 			for surface in range(mesh.mesh.get_surface_count()):

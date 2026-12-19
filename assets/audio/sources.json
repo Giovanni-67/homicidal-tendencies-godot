@@ -1,0 +1,159 @@
+[
+  {
+    "file": "click_001.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "member": "Audio/click_001.ogg",
+    "sha256": "ccfb7fa0cccdd9faec0eb16033c732b1e308d139d80f799161495d58f7adcdb9",
+    "archive_sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+  },
+  {
+    "file": "switch_002.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "member": "Audio/switch_002.ogg",
+    "sha256": "6fc395be2ad1f99ce318a5d28f98fb76dbeb676d83a0b28239d8c1fb90736180",
+    "archive_sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+  },
+  {
+    "file": "close_001.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "member": "Audio/close_001.ogg",
+    "sha256": "44af8249b933e0fd35ec957a638bb1a0b01f85b53fbe9674bf77bd3ca3168ef4",
+    "archive_sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+  },
+  {
+    "file": "bookOpen.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "member": "Audio/bookOpen.ogg",
+    "sha256": "953390534377222bee89ac8cd9e60a58fdc037c71a4d7c18c43cd647c7f34ba8",
+    "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  {
+    "file": "bookClose.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "member": "Audio/bookClose.ogg",
+    "sha256": "81e976532565f4372abd14e83d2684195fa548d0a28d345de221e56052454f32",
+    "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  {
+    "file": "bookFlip1.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "member": "Audio/bookFlip1.ogg",
+    "sha256": "fa81ac2fedc8c641661b87e349630a36c9800e795e0c800e029214efdbe26a7d",
+    "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  {
+    "file": "bookFlip2.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "member": "Audio/bookFlip2.ogg",
+    "sha256": "3409042acbfaebc24c1a6327dc073e36f9250841712e96c5040da566a97df73c",
+    "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  {
+    "file": "doorOpen_1.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "member": "Audio/doorOpen_1.ogg",
+    "sha256": "4ab93bab96522d8eb109ff96dc57cb6765deb02448fe14c10472084be5bb2a0b",
+    "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  {
+    "file": "doorClose_1.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "member": "Audio/doorClose_1.ogg",
+    "sha256": "834d29c60a8a8bfb50b158cdb6b7dfa8f02812a408a1ee9703d038dfab0b1aeb",
+    "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  {
+    "file": "footstep00.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "member": "Audio/footstep00.ogg",
+    "sha256": "6fe61ef1fc3bcf0e253bf2eb64759db6cb69e2fe452f4d88cc597ecf78a3d601",
+    "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  {
+    "file": "footstep01.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "member": "Audio/footstep01.ogg",
+    "sha256": "313472dba31fd0c855376069fa368bb5a198c27251cc8398ef464578b7047a4c",
+    "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  {
+    "file": "creak1.ogg",
+    "creator": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/rpg-audio",
+    "member": "Audio/creak1.ogg",
+    "sha256": "8a346186fd297254248cab8e8117060a52a5cf2a84f603153a762108550ea95e",
+    "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  {
+    "file": "metro_air.ogg",
+    "creator": "Homicidal Tendencies project",
+    "license": "CC0-1.0",
+    "source": "tools/build_immersion_audio.py",
+    "sha256": "a2c7c4bebca5e506b40a8de5856a65971adb02a86beda5a2040d959f82d73821"
+  },
+  {
+    "file": "apartment_air.ogg",
+    "creator": "Homicidal Tendencies project",
+    "license": "CC0-1.0",
+    "source": "tools/build_immersion_audio.py",
+    "sha256": "cfaeefede343c0c4c43425e42685e6df357a3214b981d2bb817c076166b94015"
+  },
+  {
+    "file": "lab_motor.ogg",
+    "creator": "Homicidal Tendencies project",
+    "license": "CC0-1.0",
+    "source": "tools/build_immersion_audio.py",
+    "sha256": "746be478fa37b891d9c051e8639c5affdb6118cca8f5b9c09fd62f79e60d918d"
+  },
+  {
+    "file": "telephone.ogg",
+    "creator": "Homicidal Tendencies project",
+    "license": "CC0-1.0",
+    "source": "tools/build_immersion_audio.py",
+    "sha256": "1fe9b20f8792cbe3c331b51929e42a31bd4cc9c6fe028014d5247e060bbcb070"
+  },
+  {
+    "file": "typing.ogg",
+    "creator": "Homicidal Tendencies project",
+    "license": "CC0-1.0",
+    "source": "tools/build_immersion_audio.py",
+    "sha256": "d781be9e746da053aad4c8a59aaa6036ff800fd9b3fe60ad13d78c422508d619"
+  },
+  {
+    "file": "tension.ogg",
+    "creator": "Homicidal Tendencies project",
+    "license": "CC0-1.0",
+    "source": "tools/build_immersion_audio.py",
+    "sha256": "ea134adea4e1727682d8ec5d6bd8d86b4e46b2f7442e3220b7ea8329c6c60b6d"
+  },
+  {
+    "file": "street.ogg",
+    "creator": "Homicidal Tendencies project",
+    "license": "CC0-1.0",
+    "source": "tools/build_immersion_audio.py",
+    "sha256": "a46d3af63143a280922b4d0e618ff75d9076afd7cf7eeef9b6d77f278306b69e"
+  }
+]

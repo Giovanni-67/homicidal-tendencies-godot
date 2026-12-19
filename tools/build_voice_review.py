@@ -46,24 +46,7 @@ def valid_cache(item, old, output=OUTPUT):
             and old.get("sha256") == sha(path) and path.read_bytes()[:4] == b"OggS")
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--scratch", type=Path)
-    parser.add_argument("--model-dir", type=Path)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--validate-only", action="store_true")
-    args = parser.parse_args()
-    requested = tasks()
-    output = args.output
-    output.mkdir(parents=True, exist_ok=True)
-    ledger = output / "samples.json"
-    old = {x["file"]: x for x in json.loads(ledger.read_text())} if ledger.exists() else {}
-    missing = [item for item in requested if not valid_cache(item, old.get(item["file"], {}), output)]
-    if args.validate_only:
-        if missing:
-            raise SystemExit(f"{len(missing)} auditions missing or stale")
-        print("PASS: 30 current auditions, fingerprints and file hashes")
-        return
+def render_missing(args, missing, old, output, ledger, rate_args=()):
     if missing:
         if not args.scratch or not args.scratch.is_dir() or not args.model_dir:
             raise SystemExit("Generation requires the explicitly approved disposable environment")
@@ -82,7 +65,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="ht-review-", dir=args.scratch) as temp:
             for item in missing:
                 style = sum(synth.get_voice_style(name) * weight for name, weight in item["voice"].items())
-                audio, rate = synth.create(item["text"], voice=style, speed=item["speed"], lang="en-us",
+                audio, rate = synth.create(item.get("spoken",item["text"]), voice=style, speed=item["speed"], lang="en-us",
                                            sentence_pause=item["sentence_pause"], clause_pause=item["clause_pause"])
                 seconds = len(audio) / rate
                 assert np.isfinite(audio).all() and .9 < seconds < 35 and np.max(np.abs(audio)) > .01
@@ -92,11 +75,32 @@ def main():
                     stream.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
                 destination = output / item["file"]
                 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-af",
-                                "loudnorm=I=-20:TP=-2:LRA=7", "-c:a", "libvorbis", "-q:a", "3", str(destination)], check=True)
+                                "loudnorm=I=-20:TP=-2:LRA=7", *rate_args, "-c:a", "libvorbis", "-q:a", "3", str(destination)], check=True)
                 old[item["file"]] = dict(item, seconds=seconds, sha256=sha(destination))
                 ledger.write_text(json.dumps(list(old.values()), indent=2) + "\n")
                 print(item["speaker"], item["context"], round(seconds, 2), "seconds", flush=True)
         del synth, session
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--scratch", type=Path)
+    parser.add_argument("--model-dir", type=Path)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--validate-only", action="store_true")
+    args = parser.parse_args()
+    requested = tasks()
+    output = args.output
+    output.mkdir(parents=True, exist_ok=True)
+    ledger = output / "samples.json"
+    old = {x["file"]: x for x in json.loads(ledger.read_text())} if ledger.exists() else {}
+    missing = [item for item in requested if not valid_cache(item, old.get(item["file"], {}), output)]
+    if args.validate_only:
+        if missing:
+            raise SystemExit(f"{len(missing)} auditions missing or stale")
+        print("PASS: 30 current auditions, fingerprints and file hashes")
+        return
+    render_missing(args, missing, old, output, ledger)
     records = [old[item["file"]] for item in requested]
     ledger.write_text(json.dumps(records, indent=2) + "\n")
     print(f"Generated {len(missing)} changed auditions; reused {30-len(missing)} cached recordings")

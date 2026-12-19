@@ -17,6 +17,8 @@ jobs:
       - run: python tools/verify_polish_assets.py
       - run: python tools/verify_interior_assets.py
       - run: python tools/verify_forensic_assets.py
+      - run: python tools/verify_audio_assets.py
+      - run: python tools/build_dialogue.py
       - name: Download checksum-verified official editor
         run: |
           mkdir -p /tmp/godot
@@ -33,7 +35,7 @@ jobs:
           gd=/tmp/godot/Godot_v4.7.2-stable_linux.x86_64
           "$gd" --headless --editor --path . --import 2>&1 | tee /tmp/import.log
           if grep -Eq '^(SCRIPT ERROR|ERROR):' /tmp/import.log; then exit 1; fi
-          for test in test_rules test_persistence test_cast test_environment test_props test_lineup test_collision test_stealth test_wetland test_batching test_story test_reactive test_layout test_forensics; do
+          for test in test_rules test_persistence test_cast test_environment test_props test_lineup test_collision test_stealth test_wetland test_batching test_story test_reactive test_layout test_forensics test_audio; do
             "$gd" --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "/tmp/$test.log"
             if grep -Eq '^(SCRIPT ERROR|ERROR):' "/tmp/$test.log"; then exit 1; fi
           done

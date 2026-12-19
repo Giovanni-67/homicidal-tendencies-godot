@@ -123,12 +123,12 @@ void fragment(){float n=noise(world.xz*1.7)*0.7+noise(world.xz*28.0)*0.3;ALBEDO=
 	interact("wetland_return","Return to Miami Metro",Vector3(0,1.1,14.6),Vector3(1,.8,.5))
 	sign_text("RETURN / MIAMI METRO",Vector3(0,1.7,14.69),16,PI)
 	for file in ["crickets.mp3","wind.wav","river.wav","birds.wav"]:
-		var audio:=AudioStreamPlayer.new();audio.stream=load("res://assets/wetland/"+file);audio.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
+		var audio:=AudioStreamPlayer.new();audio.bus="Environment";audio.stream=load("res://assets/wetland/"+file);audio.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
 		if file!="birds.wav":
 			if audio.stream is AudioStreamMP3:audio.stream.loop=true
 			elif audio.stream is AudioStreamWAV:audio.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD;audio.stream.loop_end=int(audio.stream.get_length()*audio.stream.mix_rate)
 		add_child(audio);ambience.append(audio)
-	footsteps=AudioStreamPlayer.new();footsteps.stream=load("res://assets/wetland/step.wav");footsteps.playback_type=AudioServer.PLAYBACK_TYPE_STREAM;add_child(footsteps)
+	footsteps=AudioStreamPlayer.new();footsteps.bus="SFX";footsteps.stream=load("res://assets/wetland/step.wav");footsteps.playback_type=AudioServer.PLAYBACK_TYPE_STREAM;add_child(footsteps)
 	batch_static_boxes()
 func cover(pos: Vector3, size: Vector3) -> void:
 	# Simple conservative interior volume, aligned with the opaque modelled shrub.

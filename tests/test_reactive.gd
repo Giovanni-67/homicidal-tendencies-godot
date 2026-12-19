@@ -97,4 +97,7 @@ func verify() -> void:
 	check(not is_instance_valid(game.harry),"Pause/escape context dismisses Harry too")
 	Engine.time_scale=1
 	print("REACTIVE CAST PASS / failures ",failures," / paths ",game.routines.navigation.path_requests)
+	game.queue_free()
+	await process_frame
+	await create_timer(.1).timeout
 	quit(0 if failures==0 else 1)

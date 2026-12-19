@@ -1,0 +1,241 @@
+extends Node
+## Fixed pools and imported streams: no per-frame decoding buffers or live TTS.
+const Lines = preload("res://scripts/voice_lines.gd")
+const CHANNELS := ["Dialogue", "Music", "Environment", "SFX"]
+const CLIPS := ["click_001", "switch_002", "close_001", "bookOpen", "bookClose", "bookFlip1", "bookFlip2", "doorOpen_1", "doorClose_1", "footstep00", "footstep01", "creak1", "metro_air", "apartment_air", "street", "lab_motor", "telephone", "typing", "tension"]
+const EFFECTS := {"menu":"click_001", "close":"close_001", "folder":"bookOpen", "page":"bookFlip1", "paper":"bookFlip2", "door":"doorOpen_1", "chair":"creak1", "scope":"switch_002", "computer":"typing", "step":"footstep00"}
+var settings: RefCounted
+var host: Node
+var streams: Dictionary = {}
+var effects: Array[AudioStreamPlayer] = []
+var spatial: Array[AudioStreamPlayer3D] = []
+var bed: AudioStreamPlayer
+var music: AudioStreamPlayer
+var voice: AudioStreamPlayer
+var manifest: Dictionary = {}
+var voice_queue: Array = []
+var voice_id := ""
+var captions: Array = []
+var caption_index := 0
+var recent: Array[String] = []
+var chatter: AudioStreamPlayer3D
+var background_queue: Array = []
+var voice_actor: Node3D
+var voice_caption := ""
+var room := ""
+var started := false
+var event_timer := 5.0
+var step_timer := 0.0
+var cue_cooldown := 0.0
+var duck := 0.0
+var music_level := -80.0
+var npc_step_elapsed := 0.0
+var events_played := 0
+
+func initialize(game: Node, preferences: RefCounted) -> void:
+	host = game; settings = preferences
+	for channel in CHANNELS:
+		if AudioServer.get_bus_index(channel) < 0:
+			AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count-1, channel)
+		AudioServer.set_bus_send(AudioServer.get_bus_index(channel), "Master")
+	# Exported resources may enumerate as .remap files; load canonical paths.
+	for clip in CLIPS: streams[clip] = load("res://assets/audio/"+clip+".ogg")
+	for i in range(4): effects.append(make_player("SFX"))
+	for i in range(5):
+		var source := AudioStreamPlayer3D.new()
+		source.bus = "Environment"; source.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+		source.max_distance = 14; source.unit_size = 3; source.volume_db = -14
+		add_child(source); spatial.append(source)
+	chatter = spatial.back()
+	chatter.bus = "Dialogue"
+	chatter.finished.connect(next_background)
+	bed = make_player("Environment"); music = make_player("Music"); voice = make_player("Dialogue")
+	voice.finished.connect(next_voice)
+	if FileAccess.file_exists("res://assets/audio/voices/manifest.json"):
+		var data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/voices/manifest.json"))
+		if data is Array:
+			for line in data: manifest[line.text] = line
+	apply_settings()
+
+func make_player(bus_name: String) -> AudioStreamPlayer:
+	var source := AudioStreamPlayer.new(); source.bus = bus_name
+	source.playback_type = AudioServer.PLAYBACK_TYPE_STREAM; add_child(source)
+	return source
+
+func apply_settings() -> void:
+	chatter.volume_db = -9+linear_to_db(maxf(.0001,settings.ambient_volume))
+	for item in [["Master",settings.master_volume],["Dialogue",settings.dialogue_volume],["Music",settings.music_volume],["Environment",settings.ambient_volume],["SFX",settings.sfx_volume]]:
+		var index := AudioServer.get_bus_index(item[0])
+		AudioServer.set_bus_mute(index, item[1] <= 0)
+		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(.0001,item[1])))
+
+func set_room(value: String) -> void:
+	if value == room: return
+	room = value; started = false; bed.stop(); music.stop(); cancel_voice()
+	for source in spatial: source.stop()
+	event_timer = 5.0; step_timer = 0.0
+
+func cue(id: String) -> void:
+	if cue_cooldown > 0: return
+	var key: String = ["footstep00","footstep01"].pick_random() if id=="step" else EFFECTS.get(id, id)
+	if not streams.has(key): return
+	for source in effects:
+		if source.playing: continue
+		source.stream = streams[key]; source.volume_db = -18 if id == "step" else -13
+		source.pitch_scale = randf_range(.97,1.03); source.play(); cue_cooldown = .07
+		return
+
+func spatial_event(key: String, position: Vector3) -> void:
+	if not streams.has(key): return
+	for source in spatial:
+		if source == chatter or source.playing: continue
+		source.position = position
+		source.stream = streams[key]
+		source.play()
+		events_played += 1
+		return
+
+func recording(file: String) -> AudioStream:
+	var path := "res://assets/audio/voices/"+file
+	if not streams.has(path):
+		if not ResourceLoader.exists(path): return null
+		# Small LRU for streamed lines. Never retain the full dialogue library.
+		if recent.size() >= 12: streams.erase(recent.pop_front())
+		streams[path] = load(path)
+	recent.erase(path)
+	recent.append(path)
+	return streams[path]
+
+func exchange(index: int) -> void:
+	if room != "metro" or not host.player.active or voice.playing or chatter.playing: return
+	if host.player.global_position.distance_to(Vector3(4.7,1,.4)) > 10: return
+	for id in ["debra","batista"]:
+		var text := Lines.text(id+"_shift_"+str(index%3))
+		if manifest.has(text): background_queue.append(manifest[text])
+	next_background()
+
+func next_background() -> void:
+	if background_queue.is_empty() or not is_instance_valid(host.routines): return
+	var line: Dictionary = background_queue.pop_front()
+	var actor: Node3D = host.routines.actor_for(line.speaker)
+	if not is_instance_valid(actor): return
+	chatter.stream = recording(line.file)
+	if chatter.stream == null: return
+	chatter.global_position = actor.global_position+Vector3.UP*1.5
+	chatter.play()
+	host.notify(line.speaker.capitalize()+": "+line.text)
+
+func speak_panel(body: String, speaker: String = "") -> void:
+	# Match complete authored paragraphs only, never instructions, menu labels,
+	# relationship summaries or text interpolated from the player's save.
+	cancel_voice()
+	for paragraph in body.split("\n",false):
+		var line: Dictionary = manifest.get(paragraph.strip_edges(),{})
+		if not line.is_empty() and (speaker.is_empty() or line.speaker == speaker):
+			voice_queue.append(line)
+	if not voice_queue.is_empty(): next_voice()
+
+func speak(speaker: String, text: String) -> void:
+	speak_panel(text,speaker)
+
+func release_speaker() -> void:
+	if is_instance_valid(voice_actor): voice_actor.set_speaking(false)
+	voice_actor = null
+
+func next_voice() -> void:
+	release_speaker()
+	if voice_queue.is_empty():
+		cancel_voice()
+		return
+	var line: Dictionary = voice_queue.pop_front()
+	voice.stream = recording(line.file)
+	if voice.stream == null:
+		cancel_voice()
+		return
+	voice_id = line.speaker
+	if voice_id == "harry" and is_instance_valid(host.harry):
+		voice_actor = host.harry.actor
+	elif voice_id != "dexter":
+		for candidate in get_tree().get_nodes_in_group("miami_metro_cast"):
+			if candidate.get_meta("cast_id","") == voice_id and host.office.is_ancestor_of(candidate):
+				voice_actor = candidate
+				break
+	if is_instance_valid(voice_actor):
+		voice_actor.set_speaking(true,host.player)
+		if is_instance_valid(host.routines): host.routines.face_speaker(voice_id)
+	captions = line.get("captions",[[0,line.text]])
+	caption_index = 0
+	voice_caption = voice_id.capitalize()+": "+captions[0][1]
+	voice.play()
+
+func cancel_voice() -> void:
+	if is_instance_valid(voice): voice.stop()
+	if is_instance_valid(chatter): chatter.stop()
+	background_queue.clear()
+	voice_queue.clear()
+	voice_caption = ""
+	voice_id = ""
+	captions = []
+	release_speaker()
+
+func tick(delta: float, active: bool, moving: bool, crouched: bool, tense: bool) -> void:
+	cue_cooldown = maxf(0,cue_cooldown-delta)
+	# Browser playback starts following Begin/Continue, never on page load.
+	if not started and host.playing:
+		var key := "apartment_air" if room == "apartment" else "metro_air"
+		if room != "swamp" and streams.has(key):
+			bed.stream = streams[key]; bed.stream.loop = true; bed.volume_db = -9; bed.play()
+		music.stream = streams.get("tension"); music.stream.loop = true
+		started = true
+	var paused: bool = not host.playing or host.active_dialog in ["PAUSED","SETTINGS","AUDIO SETTINGS","HOMICIDAL TENDENCIES","KEYBINDINGS","PRESS A KEY","ASSET CREDITS","ABOUT THE PREVIEW"]
+	if caption_index + 1 < captions.size() and voice.playing:
+		var at := voice.get_playback_position()
+		while caption_index + 1 < captions.size() and at >= captions[caption_index+1][0]:
+			caption_index += 1
+			voice_caption = voice_id.capitalize()+": "+captions[caption_index][1]
+	for source in spatial:
+		if source.stream_paused != paused: source.stream_paused = paused
+	for source in [bed,music]:
+		if source.stream_paused != paused: source.stream_paused = paused
+	duck = move_toward(duck, -9.0 if voice.playing and settings.dialogue_volume > 0 else 0.0, delta*12)
+	bed.volume_db = -9+duck
+	music_level = move_toward(music_level, -23.0+duck if tense else -80.0, delta*12)
+	music.volume_db = music_level
+	if started and music_level > -70 and not music.playing: music.play()
+	if music_level <= -70 and music.playing: music.stop()
+	if not active: step_timer = 0; return
+	npc_step_elapsed += delta
+	if room=="metro" and npc_step_elapsed>=.62 and is_instance_valid(host.routines):
+		npc_step_elapsed=0
+		for colleague in host.routines.colleagues.values():
+			if colleague.velocity.length()>.4 and colleague.global_position.distance_to(host.player.global_position)<9:
+				spatial_event("footstep01",colleague.global_position); break
+	step_timer += delta if moving else -step_timer
+	if room != "swamp" and step_timer >= (.7 if crouched else .46): cue("step"); step_timer = 0
+	event_timer -= delta
+	if event_timer <= 0:
+		event_timer = randf_range(8,16) if room == "metro" else randf_range(22,40)
+		if voice.playing or chatter.playing: return
+		if room == "metro":
+			var stations := [Vector3(.3,1,-1.5),Vector3(6.5,1,1.2),Vector3(-9.6,1,-1.5),Vector3(9,1,-1)]
+			var sound: String = ["typing","bookFlip2","telephone","lab_motor","creak1"].pick_random()
+			spatial_event(sound,stations[2] if sound == "lab_motor" else stations.pick_random())
+		elif room == "apartment":
+			match randi_range(0,3):
+				0: spatial_event("telephone",Vector3(-4.8,1,3))
+				1: spatial_event("creak1",Vector3(2,1,1))
+				_: spatial_event("street",Vector3(0,1,-5))
+
+func diagnostics() -> Dictionary:
+	var controls: Array=[]
+	if host.active_dialog=="AUDIO SETTINGS" and is_instance_valid(host.modal):
+		for slider in host.modal.find_children("*","HSlider",true,false):
+			var rect: Rect2=slider.get_global_rect(); controls.append({"rect":[rect.position.x,rect.position.y,rect.size.x,rect.size.y],"value":slider.value})
+	return {"controls":controls,"levels":[settings.master_volume,settings.dialogue_volume,settings.music_volume,settings.ambient_volume,settings.sfx_volume],"room":room,"voice":voice.playing,"caption":voice_caption,"speaker":voice_id,"lines":manifest.size(),"queued":voice_queue.size(),"players":get_child_count(),"events":events_played,"streams":streams.size()}
+
+func _exit_tree() -> void:
+	cancel_voice()
+	for source in get_children():
+		source.stop()
+		source.stream = null
+	streams.clear()

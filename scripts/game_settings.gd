@@ -1,10 +1,16 @@
 extends RefCounted
+const MIX_KEY := "homicidal-tendencies-godot.mix.v1"
+const LEVELS := ["master_volume","dialogue_volume","music_volume","ambient_volume","sfx_volume"]
 const DEFAULTS := {"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"interact":KEY_E,"crouch":KEY_C,"peek_left":KEY_Z,"peek_right":KEY_X,"camera":KEY_V,"notebook":KEY_J,"hint":KEY_H}
 var bindings: Dictionary = DEFAULTS.duplicate()
 var text_scale: float = 1.0
 var sensitivity: float = 1.0
 var hints_enabled: bool = true
 var ambient_volume: float = .65
+var master_volume: float = .8
+var dialogue_volume: float = 1.0
+var music_volume: float = .4
+var sfx_volume: float = .7
 var path: String
 var load_warning: String = ""
 func _init(save_path: String = "user://controls.cfg") -> void:
@@ -20,8 +26,19 @@ func _init(save_path: String = "user://controls.cfg") -> void:
 		var sens_value = cfg.get_value("settings", "sensitivity", 1.0)
 		if (sens_value is float or sens_value is int) and is_finite(sens_value): sensitivity = clampf(sens_value, 0.3, 2.0)
 		hints_enabled = cfg.get_value("settings", "hints", true) == true
-		var volume_value=cfg.get_value("settings","ambient_volume",.65)
-		if (volume_value is float or volume_value is int) and is_finite(volume_value):ambient_volume=clampf(volume_value,0,1)
+		for channel in LEVELS:
+			var value = cfg.get_value("settings",channel,get(channel))
+			if (value is float or value is int) and is_finite(value): set(channel,clampf(value,0,1))
+	# File saves in the web export flush asynchronously. Mirror just the five
+	# sliders for immediate reloads, retaining the config as the legacy fallback.
+	if OS.has_feature("web") and path=="user://controls.cfg":
+		var raw = JavaScriptBridge.eval("(()=>{try{return localStorage.getItem('"+MIX_KEY+"')}catch(e){return null}})()")
+		if raw is String:
+			var parsed := JSON.new()
+			if parsed.parse(raw)==OK and parsed.data is Dictionary:
+				for channel in LEVELS:
+					var level = parsed.data.get(channel)
+					if (level is float or level is int) and is_finite(level): set(channel,clampf(level,0,1))
 	apply()
 func _valid(candidate: Dictionary) -> bool:
 	var used: Array = []
@@ -43,7 +60,12 @@ func save() -> bool:
 	cfg.set_value("settings", "text_scale", text_scale)
 	cfg.set_value("settings", "sensitivity", sensitivity)
 	cfg.set_value("settings", "hints", hints_enabled)
-	cfg.set_value("settings","ambient_volume",ambient_volume)
+	var levels := {}
+	for channel in LEVELS:
+		levels[channel] = get(channel)
+		cfg.set_value("settings",channel,get(channel))
+	if OS.has_feature("web") and path=="user://controls.cfg":
+		JavaScriptBridge.eval("(()=>{try{localStorage.setItem('"+MIX_KEY+"',"+JSON.stringify(JSON.stringify(levels))+")}catch(e){}})()")
 	return cfg.save(path) == OK
 func rebind(action: String, key: int) -> bool:
 	if not DEFAULTS.has(action): return false

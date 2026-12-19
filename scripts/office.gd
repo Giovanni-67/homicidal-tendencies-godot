@@ -33,7 +33,8 @@ func _ready() -> void:
 		box(Vector3(door_x,3.0,-8.2),Vector3(1.25,.6,.15),cream,true)
 	for x in [0,4.5,9]:
 		desk(Vector3(x,0,-10.35),"COMMAND APPROVALS" if x==0 else "FEDERAL LIAISON" if x==4.5 else "CASE ROUTING",false)
-		chair(Vector3(x+1.15,0,-9.35),false,-PI/2)
+		if x == 0: chair(Vector3(0,0,-9.41),false,PI,"matthews")
+		else: chair(Vector3(x+1.15,0,-9.35),false,-PI/2)
 	room_board("CommandBoard","COMMAND / OVERSIGHT","Shift reports for review\nTransfer approvals\nBook interviews at reception",Vector3(0,1.95,-10.88))
 	room_board("FederalBoard","FEDERAL / LIAISON","Witness interview requests\nRetain signed receipt copies\nInteragency follow-up",Vector3(4.5,1.95,-10.88))
 	room_board("RoutingBoard","CASE / COORDINATION","Pending laboratory routing\nSeal and receipt checks\nFollow-up dates to confirm",Vector3(9,1.95,-10.88))
@@ -82,7 +83,7 @@ func _ready() -> void:
 	actor("masuka",Vector3(-6,0,-4))
 	actor("debra",Vector3(6.5,0,1.2),-.35)
 	actor("doakes",Vector3(9,0,-1),-PI/2)
-	actor("matthews",Vector3(0,0,-9.5))
+	actor("matthews",Vector3(0,0,-9.5),PI,true)
 	actor("quinn",Vector3(4.5,0,-1.5))
 	actor("lundy",Vector3(4.5,0,-9.5))
 	imported("res://assets/props/chemistry_set/chemistry_set_1k.gltf",Vector3(-12,1.02,-2),.85)

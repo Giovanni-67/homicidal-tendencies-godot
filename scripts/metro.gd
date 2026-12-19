@@ -1,4 +1,5 @@
 extends Node3D
+const Lines = preload("res://scripts/voice_lines.gd")
 var office: Node3D
 var location := "metro"
 var cast_review: Node3D
@@ -48,7 +49,10 @@ var forensics=preload("res://scripts/forensic_state.gd").new()
 var forensic_screen: Control
 var forensic_context:=false
 var forensic_warning:=""
+var audio: Node
+var voice_subtitle: Label
 func _ready() -> void:
+	audio = preload("res://scripts/audio_director.gd").new(); add_child(audio); audio.initialize(self,settings); audio.set_room(location)
 	office = preload("res://scripts/office.gd").new()
 	office.name="Office"
 	add_child(office)
@@ -65,6 +69,17 @@ func _ready() -> void:
 	crosshair = label_at(Vector2(710,440),Vector2(20,20),18)
 	crosshair.text = "+"
 	toast = label_at(Vector2(28,800),Vector2(1050,70),20)
+	voice_subtitle = label_at(Vector2(135,811),Vector2(1170,78),24)
+	var backing := StyleBoxFlat.new()
+	backing.bg_color = Color(.025,.063,.07,.91)
+	backing.set_corner_radius_all(6)
+	backing.content_margin_left = 12
+	backing.content_margin_right = 12
+	voice_subtitle.add_theme_stylebox_override("normal",backing)
+	voice_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	voice_subtitle.z_index = 4
+	voice_subtitle.hide()
+	voice_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	state.load_from("user://case.json")
 	wetland.load_from()
 	social.load_from()
@@ -109,7 +124,7 @@ func label_at(pos: Vector2, size: Vector2, font_size: int) -> Label:
 func setup_routines() -> void:
 	if location!="metro":return
 	routines=preload("res://scripts/metro_routines.gd").new();add_child(routines)
-	routines.ambient_line.connect(notify)
+	routines.ambient_line.connect(audio.exchange)
 	routines.initialize(office,player)
 func conversation_panel(id: String, title: String, body: String, choices: Array) -> void:
 	if is_instance_valid(routines):routines.face_speaker(id)
@@ -120,6 +135,8 @@ func conversation_panel(id: String, title: String, body: String, choices: Array)
 func action(label: String, fn: Callable) -> Dictionary:
 	return {"label":label,"call":fn}
 func show_panel(title: String, body: String, choices: Array, document: bool = false) -> void:
+	audio.cancel_voice()
+	if title!="HOMICIDAL TENDENCIES": audio.cue("folder" if document else "menu")
 	if is_instance_valid(harry) and not title.begins_with("HARRY"):harry.dismiss()
 	visible_choices=choices.map(func(c): return c.label)
 	visible_body=body
@@ -166,17 +183,20 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 		button.text = choice.label
 		button.custom_minimum_size.y = 45
 		button.add_theme_font_size_override("font_size",int(20*settings.text_scale))
-		button.pressed.connect(choice.call)
+		button.pressed.connect(func(): choice.call.call(); audio.cue("menu"))
 		column.add_child(button)
 	if column.get_child_count()>2: column.get_child(2).grab_focus()
 	sync_browser(title)
 	fit_panel.call_deferred(modal,column)
+	if not document: audio.speak_panel(body)
 func fit_panel(target: PanelContainer, column: VBoxContainer) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(target) or target != modal: return
 	target.size.y = clampf(column.get_combined_minimum_size().y+52,180,700)
 	target.position.y = (900-target.size.y)*0.5
 func close_panel(resume_game: bool = true) -> void:
+	audio.cancel_voice()
+	audio.cue("close")
 	if is_instance_valid(harry):harry.dismiss()
 	if is_instance_valid(routines):routines.speaker=""
 	if is_instance_valid(modal):
@@ -191,7 +211,7 @@ func close_panel(resume_game: bool = true) -> void:
 		player.active = true
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func show_main_menu() -> void:
-	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nFoundation preview: environment reconstruction and cast likeness remain in development.",[
+	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings.",[
 		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart),action("Archive stealth exercise",exercise_brief)])
 func show_cast_lineup() -> void:
 	close_panel(false)
@@ -218,15 +238,26 @@ func start_case() -> void:
 	close_panel()
 	notify("Click the game if mouse capture is blocked. Esc releases the mouse. J opens your notebook.")
 func show_about() -> void:
-	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten authored stylized cast interpretations share a CC0 human asset family. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\nWASD move / mouse look / E interact / C crouch / Z,X peek / V camera / J notebook / H hints / Esc pause",[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
+	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten stylized characters share a CC0 human asset family. Dialogue uses original scripts and stock Kokoro voices. Space skips speech. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\nWASD move / mouse look / E interact / C crouch / Z,X peek / V camera / J notebook / H hints / Esc pause",[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
 func show_asset_credits() -> void:
-	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans. Complete source links, licenses and hashes are recorded in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
+	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans.\n\nSound effects by Kenney (CC0). Original music and room sounds. Stock Kokoro voices with original dialogue. Source and license records in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
 func show_settings() -> void:
-	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nAmbient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
+	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nAmbient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Audio: master / dialogue / music / environment / effects",show_audio_settings),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
+func show_audio_settings() -> void:
+	show_panel("AUDIO SETTINGS", "Set Dialogue to zero for subtitles only. Press Space to skip speech during a conversation. Levels are saved on this device.", [action("Back",show_settings)])
+	var column: VBoxContainer = modal.get_child(0).get_child(0)
+	for entry in [["Master","master_volume"],["Dialogue","dialogue_volume"],["Music","music_volume"],["Environment","ambient_volume"],["Sound effects","sfx_volume"]]:
+		var caption := Label.new(); caption.text = "%s: %d%%" % [entry[0],settings.get(entry[1])*100]; column.add_child(caption)
+		var slider := HSlider.new(); slider.min_value=0; slider.max_value=100; slider.step=5; slider.value=settings.get(entry[1])*100; slider.custom_minimum_size=Vector2(500,36)
+		slider.accessibility_name=entry[0]+" volume"
+		column.add_child(slider)
+		slider.value_changed.connect(func(value): settings.set(entry[1],value/100.0); caption.text="%s: %d%%" % [entry[0],value]; save_settings())
+	fit_panel.call_deferred(modal,column)
 func cycle_volume() -> void:
 	settings.ambient_volume=0 if settings.ambient_volume>=1 else minf(1,ceilf(settings.ambient_volume*4+.01)/4)
 	save_settings();show_settings()
 func save_settings() -> void:
+	audio.apply_settings()
 	if not settings.save(): settings.load_warning = "Settings applied this session; local storage write failed."
 func cycle_text() -> void:
 	settings.text_scale = 1.0 if settings.text_scale > 1.4 else settings.text_scale+0.1
@@ -263,6 +294,7 @@ func show_pause() -> void:
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
 	show_panel("PAUSED", "Your investigation and exercise records remain on this device.\n"+social_warning,choices)
 func show_notebook() -> void:
+	audio.cue("folder")
 	if location=="swamp":show_wetland_notebook();return
 	var text := "CONFIRMED RECORDS / ATTRIBUTED STATEMENTS\n"
 	text += "No evidence recorded." if state.notes.is_empty() else "\n\n".join(state.notes)
@@ -302,7 +334,7 @@ func conclude(choice: String) -> void:
 	persist_case()
 	if choice=="deduce_voss":social.tick(0,false,true);persist_social()
 	if choice=="deduce_voss":
-		show_panel("ALLEGATION RECORDED","Batista: You put a colleague's name on an allegation without linking him to the package. I need the access log checked against the duty sheet and Doakes's account. Then correct this on record. I cannot accept a final report until you do.",[action("Review notebook",show_notebook)])
+		show_panel("ALLEGATION RECORDED",Lines.text("batista_allegation"),[action("Review notebook",show_notebook)])
 	else: show_panel("SUPPORTED FINDING","The linked records support a clerical error and authorized rerouting. Take your finding to Batista. Any outstanding allegation still requires a correction.",[action("Review notebook",show_notebook)])
 func open_document(id: String) -> void:
 	document_id=id
@@ -317,6 +349,7 @@ func show_document() -> void:
 	show_panel(doc.title+" / PAGE %d OF %d" % [page+1,doc.pages.size()],doc.date+"\n"+doc.department+"\n\n"+doc.pages[page],choices,true)
 func document_page(direction: int) -> void:
 	var doc: Dictionary=document_definition()
+	audio.cue("page")
 	page=clampi(page+direction,0,doc.pages.size()-1)
 	show_document()
 func finish_document() -> void:
@@ -326,13 +359,21 @@ func finish_document() -> void:
 		page+=1
 		show_document()
 		return
+	var discovered := false
 	if story.definition.documents.has(document_id):
-		if story_flow.available() and story.collect(document_id):story_flow.save()
+		discovered = story_flow.available() and story.collect(document_id)
+		if discovered: story_flow.save()
 	elif wetland.definition.documents.has(document_id):
-		if wetland.collect(document_id):persist_wetland()
+		discovered = wetland.collect(document_id)
+		if discovered: persist_wetland()
 	else:
-		if state.collect(document_id): evidence_changed()
+		discovered = state.collect(document_id)
+		if discovered: evidence_changed()
 	close_panel()
+	# Existing evidence lists double as the one-shot narration history.
+	var thought := "dexter_find_"+document_id
+	if discovered and Lines.entries.has(thought):
+		audio.speak("dexter",Lines.text(thought))
 func document_definition() -> Dictionary:
 	if story.definition.documents.has(document_id):return story.definition.documents[document_id]
 	return wetland.definition.documents[document_id] if wetland.definition.documents.has(document_id) else state.definition.documents[document_id]
@@ -346,36 +387,36 @@ func witness(id: String) -> void:
 	show_panel("STATEMENT RECORDED",state.definition.statements[id].text,[action("End conversation",close_panel)])
 func talk(id: String) -> void:
 	var names={"batista":"ANGEL BATISTA","debra":"DEBRA MORGAN","masuka":"VINCE MASUKA","doakes":"JAMES DOAKES"}
-	var text="Ask about the evening transfer. Records and witnesses can be checked in any order."
+	var text: String = Lines.text("debra_hello") if id=="debra" else Lines.text("doakes_hello")
 	var choices: Array=[]
 	if id=="batista":
-		text="B-17 is absent from its expected shelf. Establish where the sealed package went before we escalate."
+		text=Lines.text("batista_hello")
 		if state.accused and not state.corrected:
-			text="I need your allegation reviewed before I accept a final report. Check the access record, duty sheet and Doakes's observation."
+			text=Lines.text("batista_pending")
 			if state.can_correct(): choices.append(action("Correct the unsupported allegation",correct_allegation))
 		if state.stage==4 and (not state.accused or state.corrected): choices.append(action("Submit the supported finding",submit_report))
-		if state.stage==5: text="The sealed sample is located in Cold Storage 2. The custody correction is filed. THE MISSING SAMPLE - COMPLETE."
+		if state.stage==5: text=Lines.text("batista_filed")+"\nTHE MISSING SAMPLE - COMPLETE."
 		if wetland.finding and not wetland.completed and location=="metro":choices.append(action("Submit Mile Nine follow-up finding",submit_wetland))
 		if wetland.completed:text+="\nMile Nine follow-up filed. The original custody correction stands; the empty survey cooler was a separate lead."
 	elif id in ["debra","doakes"]:
 		choices.append(action("Ask what you personally observed",witness.bind(id)))
 		if id=="doakes" and (social.question_pending or social.suspicion>=20):
 			choices.append(action("Discuss Doakes's concerns",discuss_doakes))
-			text="Morgan, the crouching and checking corners are drawing attention. Explain what you're working on."
-		if id=="doakes" and state.has("access"): text="That corridor entry has your attention? Ask what I actually saw before treating a badge swipe as theft."
-		if id=="debra" and state.has("transfer"): text="You found the cold-storage route. I saw the cart, but I could not read its label."
+			text=Lines.text("doakes_corner")
+		if id=="doakes" and state.has("access"): text=Lines.text("doakes_log")
+		if id=="debra" and state.has("transfer"): text=Lines.text("debra_cart")
 	elif id=="masuka":
-		text="I typed the intake entry. The original dispatch is on Dexter's desk, my receipt is here, and independent analysis is on the west lab bench. Check my work."
-		if state.has("sample") and state.has("file"): text="The seal numbers agree even though the sample identifiers do not. I was working from a handwritten copy; that is not proof of what happened to the contents."
-		if state.has("lab"): text+=" The analysis was performed independently. Its report speaks to the contents, not my intention."
+		text=Lines.text("masuka_hello")
+		if state.has("sample") and state.has("file"): text=Lines.text("masuka_seal")
+		if state.has("lab"): text+="\n"+Lines.text("masuka_lab")
 	if state.has("access"): choices.append(action("Question the corridor access",access_question.bind(id)))
 	if state.has("lab") and state.has("transfer"): choices.append(action("Question the intact seal and route",custody_question.bind(id)))
 	choices.append(action("End conversation",close_panel))
 	conversation_panel(id,names[id],text,choices)
 func access_question(id: String) -> void:
-	show_panel("CORRIDOR ACCESS", "Doakes observed the escort; the facilities duty sheet can independently explain why the corridor was opened. A credential event is not a package movement." if id!="doakes" else state.definition.statements.doakes.text,[action("Back to conversation",talk.bind(id))])
+	show_panel("CORRIDOR ACCESS", Lines.text(id+"_access") if id!="doakes" else state.definition.statements.doakes.text,[action("Back to conversation",talk.bind(id))])
 func custody_question(id: String) -> void:
-	show_panel("CUSTODY QUESTION", "An intact seal and matching analysis weigh against substitution. The transport docket gives a route. Link those facts yourself; do not let one person's opinion replace the documents.",[action("Back to conversation",talk.bind(id))])
+	show_panel("CUSTODY QUESTION", Lines.text(id+"_route"),[action("Back to conversation",talk.bind(id))])
 func correct_allegation() -> void:
 	if state.advance("correct_accusation"): persist_case()
 	if state.corrected:social.credit_work("correction");persist_social()
@@ -414,17 +455,18 @@ func interact(id: String) -> void:
 	if wetland.definition.documents.has(id):open_document(id);return
 	match id:
 		"wetland_travel":travel_brief()
-		"wetland_escort":show_panel("QUINN / SURVEY ACCESS","The western trail is open. The eastern bank is unstable. You can inspect the log under supervision; stay on the established ground and leave survey property in place.",[action("Request supervised access",request_wetland_escort),action("Return to the trail",close_panel)])
+		"wetland_escort":show_panel("QUINN / SURVEY ACCESS",Lines.text("quinn_trail"),[action("Request supervised access",request_wetland_escort),action("Return to the trail",close_panel)])
 		"wetland_return":show_panel("LEAVE MILE NINE","Return to Miami Metro? Your field observations and custody finding stay recorded. The bank remains available for another visit.",[action("Return to Miami Metro",change_location.bind("metro")),action("Stay at the scene",close_panel)])
 		"exercise_file":exercise_file()
 		"exercise_exit":exercise_exit()
 		"debra", "doakes", "batista", "masuka": talk(id)
-		"matthews": show_panel("THOMAS MATTHEWS","This department works on facts, Morgan. Lundy is overseeing the review. Keep the custody records clear and take your verified finding back to Batista.",[action("End conversation",close_panel)])
-		"quinn": show_panel("JOEY QUINN","A missing sample, huh? Start with the transfer, then see what Masuka actually signed for. Paperwork has a way of making people nervous.",[action("End conversation",close_panel)])
-		"lundy": show_panel("FRANK LUNDY","I'm overseeing this review. Separate what you can prove from what you suspect, Morgan. A discrepancy is a starting point, not a verdict.",[action("End conversation",close_panel)])
-		"rita": show_panel("RITA","Long day? You can put the case down for a minute, Dexter. If something is still bothering you, your notebook is right there.",[action("End conversation",close_panel)])
+		"matthews": show_panel("THOMAS MATTHEWS",Lines.text("matthews_review"),[action("End conversation",close_panel)])
+		"quinn": show_panel("JOEY QUINN",Lines.text("quinn_hello"),[action("End conversation",close_panel)])
+		"lundy": show_panel("FRANK LUNDY",Lines.text("lundy_review"),[action("End conversation",close_panel)])
+		"rita": show_panel("RITA",Lines.text("rita_home")+"\n\n"+Lines.text("dexter_rita"),[action("End conversation",close_panel)])
 		"interview_door":
-			if not office.toggle_interview(): notify("Step clear of the door swing before opening or closing it.")
+			if office.toggle_interview(): audio.cue("doorClose_1" if is_zero_approx(office.get_node("InterviewDoor").rotation.y) else "door")
+			else: notify("Step clear of the door swing before opening or closing it.")
 		"go_home": show_panel("LEAVE MIAMI METRO", "Return to Dexter's apartment? Case progress and controls stay on this device.",[action("Go home",change_location.bind("apartment")),action("Stay at Metro",close_panel)])
 		"return_metro": change_location("metro")
 		"home_notes": show_notebook()
@@ -452,9 +494,9 @@ func show_hint() -> void:
 	if story_flow.available() and location not in ["swamp","archive"]:
 		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
 	if location=="swamp":
-		var hints=["Harry: Record what the cooler actually says. An empty container isn't a route for a sealed package.","Harry: The survey log is on the eastern platform. Observe Quinn and use the shrubs, or accept an escort if challenged.","Harry: Compare the protected tag with the independently dated retrieval entry. If you rushed an allegation, check the screening packet too."]
+		var hints=[Lines.text("harry_marsh_1"),Lines.text("harry_marsh_2"),Lines.text("harry_marsh_3")]
 		show_panel("HARRY / MARSH REVIEW",hints[hint_tier],[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if location=="archive":show_panel("HARRY / COVER","Use real cover and the observer's facing. If he loses sight, he searches the last seen area.",[action("Thanks, Dad",close_panel)]);return
+	if location=="archive":show_panel("HARRY / COVER",Lines.text("harry_cover"),[action("Thanks, Dad",close_panel)]);return
 	show_panel("HARRY MORGAN / MEMORY",state.hint(hint_tier),[action("Thanks, Dad",close_panel)])
 	hint_tier = mini(hint_tier+1,2)
 func notify(message: String) -> void:
@@ -472,6 +514,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_SPACE and audio.voice.playing and (is_instance_valid(modal) or KEY_SPACE not in settings.bindings.values()):
+			audio.cancel_voice()
+			get_viewport().set_input_as_handled()
+			return
 		if not pending_binding.is_empty():
 			var key: int = event.physical_keycode
 			var target := pending_binding
@@ -504,7 +550,13 @@ func _process(delta: float) -> void:
 	status.text = ("DEXTER'S APARTMENT" if location == "apartment" else "MIAMI METRO") + " / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
 	if location=="archive":status.text="ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
 	if location=="swamp":status.text="MILE NINE / FIELD FOLLOW-UP\n[%s] Notebook / [%s] Harry / Esc Pause\nWest trail open. East survey bank closed." % [settings.key_label("notebook"),settings.key_label("hint")]
-	if location=="swamp" and office.initialized:office.update_audio(delta,player.active,settings.ambient_volume)
+	if location=="swamp" and office.initialized:office.update_audio(delta,player.active,1.0)
+	audio.tick(delta,player.active,player.velocity.length()>.3,player.crouched,(location in ["archive","swamp"] and office.initialized and office.guard.awareness>10) or active_dialog.begins_with("INTERVIEW /"))
+	if voice_subtitle.text != audio.voice_caption:
+		voice_subtitle.text = audio.voice_caption
+		voice_subtitle.add_theme_font_size_override("font_size",mini(30,int(24*settings.text_scale)))
+		toast.position.y = 108 if not audio.voice_caption.is_empty() else 800
+	voice_subtitle.visible=not audio.voice_caption.is_empty()
 	browser_elapsed += delta
 	if browser_elapsed >= 0.1:
 		browser_elapsed = 0.0
@@ -534,6 +586,7 @@ func sync_browser(dialog: String) -> void:
 	identified["last_blocker"]=player.get_meta("last_blocker","")
 	identified["player_active"]=player.active
 	identified["forensics"]=forensics.record()
+	identified["audio"]=audio.diagnostics()
 	identified["workstation"]=forensic_screen.snapshot() if is_instance_valid(forensic_screen) else {}
 	identified["performance"]={"draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),"primitives":Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),"objects":Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000,"static_bytes":Performance.get_monitor(Performance.MEMORY_STATIC),"video_bytes":Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)}
 	identified["doakes_visible"]=observer.sensor.can_see if is_instance_valid(observer) else false
@@ -556,12 +609,14 @@ func change_location(destination: String) -> void:
 	transitioning=true;player.active=false
 	if is_instance_valid(harry):remove_child(harry);harry.queue_free();harry=null
 	if is_instance_valid(routines):remove_child(routines);routines.queue_free();routines=null
+	audio.cue("door")
 	close_panel(false)
 	notify("Travelling to Mile Nine..." if destination=="swamp" else "Returning to "+destination.capitalize()+"...")
 	if is_instance_valid(observer):remove_child(observer);observer.queue_free();observer=null
 	remove_child(office)
 	office.queue_free()
 	location = destination
+	audio.set_room(location)
 	var scene_path="res://scripts/wetland.gd" if destination=="swamp" else "res://scripts/archive_exercise.gd" if destination=="archive" else "res://scripts/apartment.gd" if destination=="apartment" else "res://scripts/office.gd"
 	office = load(scene_path).new()
 	office.name="ArchiveExercise" if destination=="archive" else "Office" if destination=="metro" else "Apartment"
@@ -653,6 +708,7 @@ func persist_social() -> void:
 	social_warning="" if social.save_to() else "Suspicion/exercise changes are session-only; storage write failed."
 	if not social_warning.is_empty():notify(social_warning)
 func open_forensics(page: String="records") -> void:
+	audio.cancel_voice(); audio.cue("computer" if page=="records" else "scope")
 	close_panel(false);close_forensics(false)
 	forensic_context=true;player.active=false;Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	forensic_screen=preload("res://scripts/forensic_workspace.gd").new()
@@ -676,22 +732,22 @@ func reconcile_forensic_consequences() -> void:
 	if changed:reactions.persist()
 func forensic_conversation(id: String) -> void:
 	var text: String
-	if forensics.corrected:text="The correction is filed beside the returned draft. Checking the reference and admitting the limit repairs trust; it doesn't erase the first report."
-	elif forensics.rejected:text="Color alone did not establish blood or deliberate substitution. Re-examine the packing reference and connect the packet labels to the photographs. Submit a correction, not a stronger accusation."
-	elif forensics.submitted:text="The R3 addendum supports sediment and packing trace consistent with the logged survey use. It cannot identify a handler or establish motive. The original custody and witness findings stand."
-	else:text={"masuka":"The retained R3 residue is on the optical bench. I kept T-19 packing stock as an independent comparison. A reference is useful only if you actually examine it.","batista":"Put observations before interpretations. I will accept an addendum with limits; don't reopen a settled allegation on color alone.","debra":"The field photographs and labels came from different records. Match the markings before assuming they're the same case item.","doakes":"I can check a documented examination, Morgan. If you send another unsupported conclusion around this department, I notice."}[id]
-	if id=="doakes" and forensics.rejected:text+=" Your unsupported lab draft increased my scrutiny." if not forensics.corrected else " Correcting the lab draft reduced immediate suspicion."
+	if forensics.corrected:text=Lines.text(id+"_lab_corrected")
+	elif forensics.rejected:text=Lines.text(id+"_lab_rejected")
+	elif forensics.submitted:text=Lines.text(id+"_lab_submitted")
+	else:text={"masuka":Lines.text("masuka_pending_lab"),"batista":Lines.text("batista_pending_lab"),"debra":Lines.text("debra_pending_lab"),"doakes":Lines.text("doakes_pending_lab")}[id]
+
 	show_panel(id.to_upper()+" / R3 ADDENDUM",text,[action("Review laboratory comparisons",open_forensics.bind("report")),action("End conversation",close_panel)])
 func discuss_doakes() -> void:
 	social.question_pending=true
 	var choices=[action("Brush off Doakes's question",answer_doakes.bind(false))]
 	if not state.evidence.is_empty():choices.push_front(action("Explain the recorded case work",answer_doakes.bind(true)))
 	choices.append(action("Return to conversation",talk.bind("doakes")))
-	show_panel("DOAKES / PROFESSIONAL SCRUTINY","You're drawing attention, Morgan. Give me facts, not a story.\n\nA documented explanation can calm the conversation. It does not erase an outstanding allegation or Batista's report requirements.",choices)
+	show_panel("DOAKES / PROFESSIONAL SCRUTINY",Lines.text("doakes_scrutiny")+"\n\nA documented explanation can calm the conversation. It does not erase an outstanding allegation or Batista's report requirements.",choices)
 func answer_doakes(explain_work: bool) -> void:
 	if explain_work and state.evidence.is_empty():return
 	social.answer(explain_work);persist_social()
-	show_panel("DOAKES / RESPONSE","Then keep your work in order. I'll be watching." if explain_work else "That's not an explanation. Next time, come prepared.",[action("End conversation",close_panel)])
+	show_panel("DOAKES / RESPONSE",Lines.text("doakes_satisfied") if explain_work else Lines.text("doakes_unsatisfied"),[action("End conversation",close_panel)])
 func exercise_brief() -> void:
 	var text="OPTIONAL ARCHIVE OBSERVATION EXERCISE\n\nSecure the sealed decoy record at the north desk, then return it to intake in the south. Quinn is acting as the observer. South of the marked line is the public intake area. Beyond it, stay out of his sight: west cabinets give tall cover; east counters require timing and crouching. Watch his facing, break line of sight and use the existing peek/camera controls.\n\nAt 100% he alerts and follows his last sighting. If he reaches you, the exercise halts and you can retry. This does not change Missing Sample evidence or Batista trust. Patrols restart on entry; your record and any secured file remain saved."
 	if social.exercise_carried:text+="\n\nSaved objective: the decoy record is already secured. Return it to intake."
@@ -706,7 +762,7 @@ func enter_exercise(retry: bool=false) -> void:
 func exercise_caught() -> void:
 	if social.exercise_caught:return
 	social.exercise_caught=true;social.exercise_carried=false;social.exercise_seen=true;social.exercise_catches+=1;social.dirty=true;persist_social()
-	show_panel("EXERCISE HALTED","Quinn: I saw you in the restricted archive and reached you. The decoy record is returned under supervision. This is an observation exercise, not an arrest. Review your cover and try a different approach.\n\nYour Missing Sample investigation is unchanged.",[action("Retry exercise",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])
+	show_panel("EXERCISE HALTED",Lines.text("quinn_training")+"\n\nYour Missing Sample investigation is unchanged.",[action("Retry exercise",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])
 func exercise_file() -> void:
 	if social.exercise_carried:
 		show_panel("RECORD SECURED","Return the sealed decoy record to intake at the south desk.",[action("Continue",close_panel)])
@@ -747,14 +803,14 @@ func conclude_wetland() -> void:
 func premature_wetland() -> void:
 	if wetland.finding:show_wetland_notebook();return
 	wetland.premature=true;persist_wetland()
-	show_panel("UNSUPPORTED FIELD CLAIM","Quinn: An empty cooler isn't a sealed package. I need the tag checked against the retrieval log and the technician's screening note before I accept a correction. Your Metro report remains on record.\n\nYou can still investigate every clue and correct this finding.",[action("Review the field notebook",show_wetland_notebook)])
+	show_panel("UNSUPPORTED FIELD CLAIM",Lines.text("quinn_claim")+"\n\nYou can still investigate every clue and correct this finding.",[action("Review the field notebook",show_wetland_notebook)])
 func wetland_caught() -> void:
 	wetland.catches+=1;wetland.seen=true;wetland.escorted=true;persist_wetland()
 	office.guard.enabled=false
-	show_panel("QUINN / BANK CLOSURE","Morgan, this bank is under an erosion closure. Stay with me while you check the log. You're not under arrest, but I'm recording the unauthorized entry.\n\nThe survey log remains on the eastern field desk. No evidence is removed and your investigation stays available. You may also return to Metro and revisit later.",[action("Accept the supervised inspection",close_panel)])
+	show_panel("QUINN / BANK CLOSURE",Lines.text("quinn_bank")+"\n\nThe survey log remains on the eastern field desk. No evidence is removed and your investigation stays available. You may also return to Metro and revisit later.",[action("Accept the supervised inspection",close_panel)])
 func request_wetland_escort() -> void:
 	wetland.escorted=true;persist_wetland();office.guard.enabled=false;close_panel()
 func submit_wetland() -> void:
 	if not wetland.finding or location!="metro":return
 	wetland.completed=true;persist_wetland()
-	show_panel("MILE NINE / FOLLOW-UP FILED","Batista: The R3 tag and survey log identify an earlier environmental sample. This cooler does not establish a route for Q442; keep this comparison with the original custody review. We'll retain the field screening for confirmation. You checked the apparent contradiction rather than inventing a route.\n\nMILE NINE FOLLOW-UP COMPLETE.\nThe original Missing Sample case and any trust correction remain unchanged.\n\nBatista: There is a separate callback about a second signature. Speak to me when your custody report is also closed.",[action("End conversation",close_panel)])
+	show_panel("MILE NINE / FOLLOW-UP FILED",Lines.text("batista_field")+"\n\nMILE NINE FOLLOW-UP COMPLETE.\nThe original Missing Sample case and any trust correction remain unchanged.\n\n"+Lines.text("batista_field_callback"),[action("End conversation",close_panel)])

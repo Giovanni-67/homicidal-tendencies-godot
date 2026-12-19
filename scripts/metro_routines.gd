@@ -1,5 +1,5 @@
 extends Node
-signal ambient_line(text: String)
+signal ambient_line(index: int)
 var player: CharacterBody3D
 var office: Node3D
 var enabled := false
@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 	var together=a!=null and b!=null and a.mode=="Coworker exchange" and b.mode=="Coworker exchange" and a.global_position.distance_to(b.global_position)<2
 	if together and not exchanging:
 		exchanges+=1
-		ambient_line.emit("Debra: Leave a copy for the morning shift.  Batista: Original stays with the file.")
+		ambient_line.emit(exchanges-1)
 	exchanging=together
 func actor_for(id: String) -> Node3D:return colleagues[id].actor if colleagues.has(id) else null
 func face_speaker(id: String) -> void:

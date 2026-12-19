@@ -34,3 +34,7 @@ The exported character-review-v1 review was checked against all ten gallery fing
 The v2 gallery carries forward the six actual approvals. Their eighteen recordings are byte-identical. Only twelve clips were generated: three for each revised character. Dexter keeps his voice and gains deliberately social public dialogue, detached private reasoning and careful professional wording. Batista gets a different mature male stock candidate and more compassionate colleague dialogue. Masuka gets a less bouncy neutral male candidate, crude innuendo and defensive pride in his forensic competence. Quinn gets a different baritone candidate at a brisker pace. The last three remain candidates, not claims of proven accent or actor resemblance.
 
 The new page defaults to the four unfinished reviews; approved characters remain accessible through the filter. Dexter's button requests writing approval. The Not approved yet filter keeps a Needs changes card visible so the reviewer can enter notes. No full-library generation or game release occurs at this stage. Original review notes remain outside the repository; only the approval decisions are carried into the gallery. Temporary speech tools/models were removed after generation.
+
+## Production approval
+
+The player approved all ten revised voices in chat. The [production pass](MILESTONE-8.md) uses those profiles, scripted performances and context-specific timing. The gallery is a historical audition record. No private notes, review export, voice tool or model is needed for game playback.

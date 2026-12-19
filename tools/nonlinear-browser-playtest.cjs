@@ -49,6 +49,7 @@ async function profile(label,throttle=1){
 }
 let local;try{
  if(process.argv.includes('--serve-local'))local=await require('./test-server.cjs').start();
+ if(process.argv.includes("--audio"))await require("./audio-browser-route.cjs").installProbe(p);
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
  await choose(0);
@@ -117,6 +118,7 @@ let local;try{
   await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);
  }
  if(process.argv.includes('--finish-wetland')){await npc('batista');await pick('Submit Mile Nine follow-up finding');assert((await state()).wetland.completed);await shot('wetland-complete');await pick('End conversation');await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);}
+ if(process.argv.includes('--audio'))await require('./audio-browser-route.cjs').run({p,c,state,choose,pick,go,turn,shot,out,profile});
  if(process.argv.includes('--forensics'))await require('./forensic-browser-route.cjs')({p,c,state,choose,pick,go,turn,shot,out});
  if(process.argv.includes('--interiors'))await require('./interior-browser-route.cjs')({p,c,state,pick,go,turn,shot,out});
  if(process.argv.includes('--layout'))await require('./layout-browser-route.cjs')({p,c,state,pick,go,turn,shot,out});
