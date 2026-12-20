@@ -17,6 +17,7 @@ var voice_queue: Array = []
 var voice_id := ""
 var captions: Array = []
 var caption_index := 0
+var caption_speaker := ""
 var recent: Array[String] = []
 var chatter: AudioStreamPlayer3D
 var background_queue: Array = []
@@ -27,6 +28,7 @@ var started := false
 var event_timer := 5.0
 var step_timer := 0.0
 var cue_cooldown := 0.0
+var step_cooldown := 0.0
 var duck := 0.0
 var music_level := -80.0
 var npc_step_elapsed := 0.0
@@ -76,13 +78,18 @@ func set_room(value: String) -> void:
 	event_timer = 5.0; step_timer = 0.0
 
 func cue(id: String) -> void:
-	if cue_cooldown > 0: return
-	var key: String = ["footstep00","footstep01"].pick_random() if id=="step" else EFFECTS.get(id, id)
+	# A step and an interaction can land on the same frame. Don't let
+	# movement debounce the response to opening a notebook or a door.
+	var is_step := id == "step"
+	if (step_cooldown if is_step else cue_cooldown) > 0: return
+	var key: String = ["footstep00","footstep01"].pick_random() if is_step else EFFECTS.get(id, id)
 	if not streams.has(key): return
 	for source in effects:
 		if source.playing: continue
 		source.stream = streams[key]; source.volume_db = -18 if id == "step" else -13
-		source.pitch_scale = randf_range(.97,1.03); source.play(); cue_cooldown = .07
+		source.pitch_scale = randf_range(.97,1.03); source.play()
+		if is_step: step_cooldown = .07
+		else: cue_cooldown = .07
 		return
 
 func spatial_event(key: String, position: Vector3) -> void:
@@ -115,15 +122,23 @@ func exchange(index: int) -> void:
 	next_background()
 
 func next_background() -> void:
-	if background_queue.is_empty() or not is_instance_valid(host.routines): return
-	var line: Dictionary = background_queue.pop_front()
-	var actor: Node3D = host.routines.actor_for(line.speaker)
-	if not is_instance_valid(actor): return
-	chatter.stream = recording(line.file)
-	if chatter.stream == null: return
-	chatter.global_position = actor.global_position+Vector3.UP*1.5
-	chatter.play()
-	host.notify(line.speaker.capitalize()+": "+line.text)
+	if voice.playing or not voice_queue.is_empty():
+		background_queue.clear()
+		return
+	clear_captions()
+	if not is_instance_valid(host.routines):
+		background_queue.clear()
+		return
+	while not background_queue.is_empty():
+		var line: Dictionary = background_queue.pop_front()
+		var actor: Node3D = host.routines.actor_for(line.speaker)
+		if not is_instance_valid(actor): continue
+		chatter.stream = recording(line.file)
+		if chatter.stream == null: continue
+		chatter.global_position = actor.global_position+Vector3.UP*1.5
+		chatter.play()
+		begin_captions(line)
+		return
 
 func speak_panel(body: String, speaker: String = "") -> void:
 	# Match complete authored paragraphs only, never instructions, menu labels,
@@ -163,23 +178,39 @@ func next_voice() -> void:
 	if is_instance_valid(voice_actor):
 		voice_actor.set_speaking(true,host.player)
 		if is_instance_valid(host.routines): host.routines.face_speaker(voice_id)
-	captions = line.get("captions",[[0,line.text]])
-	caption_index = 0
-	voice_caption = voice_id.capitalize()+": "+captions[0][1]
+	begin_captions(line)
 	voice.play()
+
+func begin_captions(line: Dictionary) -> void:
+	captions = line.get("captions",[])
+	if captions.is_empty(): captions = [[0,line.text]]
+	caption_speaker = String(line.speaker).capitalize()
+	caption_index = 0
+	voice_caption = caption_speaker+": "+captions[0][1]
+
+func advance_captions(at: float) -> void:
+	while caption_index + 1 < captions.size() and at >= captions[caption_index+1][0]:
+		caption_index += 1
+		voice_caption = caption_speaker+": "+captions[caption_index][1]
+
+func clear_captions() -> void:
+	voice_caption = ""
+	caption_speaker = ""
+	caption_index = 0
+	captions = []
 
 func cancel_voice() -> void:
 	if is_instance_valid(voice): voice.stop()
 	if is_instance_valid(chatter): chatter.stop()
 	background_queue.clear()
 	voice_queue.clear()
-	voice_caption = ""
+	clear_captions()
 	voice_id = ""
-	captions = []
 	release_speaker()
 
 func tick(delta: float, active: bool, moving: bool, crouched: bool, tense: bool) -> void:
 	cue_cooldown = maxf(0,cue_cooldown-delta)
+	step_cooldown = maxf(0,step_cooldown-delta)
 	# Browser playback starts following Begin/Continue, never on page load.
 	if not started and host.playing:
 		var key := "apartment_air" if room == "apartment" else "metro_air"
@@ -188,11 +219,9 @@ func tick(delta: float, active: bool, moving: bool, crouched: bool, tense: bool)
 		music.stream = streams.get("tension"); music.stream.loop = true
 		started = true
 	var paused: bool = not host.playing or host.active_dialog in ["PAUSED","SETTINGS","AUDIO SETTINGS","HOMICIDAL TENDENCIES","KEYBINDINGS","PRESS A KEY","ASSET CREDITS","ABOUT THE PREVIEW"]
-	if caption_index + 1 < captions.size() and voice.playing:
-		var at := voice.get_playback_position()
-		while caption_index + 1 < captions.size() and at >= captions[caption_index+1][0]:
-			caption_index += 1
-			voice_caption = voice_id.capitalize()+": "+captions[caption_index][1]
+	if caption_index + 1 < captions.size():
+		if voice.playing: advance_captions(voice.get_playback_position())
+		elif chatter.playing: advance_captions(chatter.get_playback_position())
 	for source in spatial:
 		if source.stream_paused != paused: source.stream_paused = paused
 	for source in [bed,music]:

@@ -13,6 +13,7 @@ var status: Label
 var toast: Label
 var crosshair: Label
 var pending_binding := ""
+var bindings_page_two := false
 var playing := false
 var stalled := 0.0
 var search_distance := 0.0
@@ -92,6 +93,7 @@ func _ready() -> void:
 	story_flow.stage_meeting()
 	setup_routines()
 	setup_detection()
+	apply_hud_text_size()
 	setup_observer()
 	apply_profiling_flags()
 	show_main_menu()
@@ -121,6 +123,30 @@ func label_at(pos: Vector2, size: Vector2, font_size: int) -> Label:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(node)
 	return node
+func apply_hud_text_size() -> void:
+	# Keep the reticle stable; the readable HUD scales with the menus.
+	for entry in [[status,18],[prompt,24],[toast,20],[voice_subtitle,24],[detection_text,20],[detection_detail,16]]:
+		var label: Label = entry[0]
+		label.add_theme_font_size_override("font_size", roundi(int(entry[1]) * settings.text_scale))
+	status.size = Vector2(870,114)
+	prompt.size = Vector2(800,102)
+	prompt.position = Vector2(320,664)
+	voice_subtitle.size = Vector2(1170,112)
+	voice_subtitle.position.y = 780
+
+func modal_action_style(fill: Color, edge: Color, focus_ring := false) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(3 if focus_ring else 1)
+	box.set_corner_radius_all(5)
+	box.draw_center = not focus_ring
+	box.content_margin_left = 14
+	box.content_margin_right = 14
+	box.content_margin_top = 7
+	box.content_margin_bottom = 7
+	return box
+
 func setup_routines() -> void:
 	if location!="metro":return
 	routines=preload("res://scripts/metro_routines.gd").new();add_child(routines)
@@ -160,6 +186,7 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	modal.add_theme_stylebox_override("panel",style)
 	canvas.add_child(modal)
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation",14)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -168,18 +195,30 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	scroll.add_child(column)
 	var heading := Label.new()
 	heading.text = title
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.add_theme_font_size_override("font_size",int(30*settings.text_scale))
 	heading.add_theme_color_override("font_color",Color("263330") if document else Color("e7e0ca"))
 	column.add_child(heading)
 	var text := Label.new()
 	text.text = body
-	text.custom_minimum_size.x = 700
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_theme_font_size_override("font_size",int(20*settings.text_scale))
 	text.add_theme_color_override("font_color",Color("263330") if document else Color("e7e0ca"))
 	column.add_child(text)
+	var normal := modal_action_style(Color("203a3c"),Color("637674"))
+	var hover := modal_action_style(Color("2f4d4c"),Color("c6ac75"))
+	var pressed := modal_action_style(Color("122d2e"),Color("e0c687"))
+	var focus := modal_action_style(Color.TRANSPARENT,Color("ffe3a0"),true)
 	for choice in choices:
 		var button := Button.new()
+		button.add_theme_stylebox_override("normal",normal)
+		button.add_theme_stylebox_override("hover",hover)
+		button.add_theme_stylebox_override("pressed",pressed)
+		button.add_theme_stylebox_override("focus",focus)
+		button.add_theme_color_override("font_color",Color("f5f0df"))
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.text = choice.label
 		button.custom_minimum_size.y = 45
 		button.add_theme_font_size_override("font_size",int(20*settings.text_scale))
@@ -187,13 +226,17 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 		column.add_child(button)
 	if column.get_child_count()>2: column.get_child(2).grab_focus()
 	sync_browser(title)
-	fit_panel.call_deferred(modal,column)
+	fit_panel.call_deferred(modal,column,document)
 	if not document: audio.speak_panel(body)
-func fit_panel(target: PanelContainer, column: VBoxContainer) -> void:
+func fit_panel(target: PanelContainer, column: VBoxContainer, begin_at_heading := false) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(target) or target != modal: return
 	target.size.y = clampf(column.get_combined_minimum_size().y+52,180,700)
 	target.position.y = (900-target.size.y)*0.5
+	if begin_at_heading:
+		# Start at the text, not the actions below it. Tab still reveals focus.
+		var scroll: ScrollContainer = target.get_child(0)
+		scroll.scroll_vertical = 0
 func close_panel(resume_game: bool = true) -> void:
 	audio.cancel_voice()
 	audio.cue("close")
@@ -236,13 +279,28 @@ func start_case() -> void:
 	if location=="archive":change_location("metro")
 	if wetland.location=="apartment" and location!="apartment":change_location("apartment")
 	close_panel()
-	notify("Click the game if mouse capture is blocked. Esc releases the mouse. J opens your notebook.")
+	if state.stage == 0 and location == "metro":
+		notify("Start with the file on the desk in front of you. [%s] Inspect / [%s] Notebook." % [settings.key_label("interact"),settings.key_label("notebook")])
+	else:
+		notify("Click the game to look around. [%s] Notebook / Esc Pause." % settings.key_label("notebook"))
 func show_about() -> void:
-	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten stylized characters share a CC0 human asset family. Dialogue uses original scripts and stock Kokoro voices. Space skips speech. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\nWASD move / mouse look / E interact / C crouch / Z,X peek / V camera / J notebook / H hints / Esc pause",[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
+	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten stylized characters share a CC0 human asset family. Dialogue uses original scripts and stock Kokoro voices. Space skips speech. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\n%s" % controls_summary(),[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
+func controls_summary() -> String:
+	return "%s/%s/%s/%s move / mouse look / %s inspect / %s crouch / %s,%s peek / %s camera / %s notebook / %s hints / Esc pause" % [settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right"),settings.key_label("interact"),settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right"),settings.key_label("camera"),settings.key_label("notebook"),settings.key_label("hint")]
 func show_asset_credits() -> void:
 	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans.\n\nSound effects by Kenney (CC0). Original music and room sounds. Stock Kokoro voices with original dialogue. Source and license records in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
 func show_settings() -> void:
+	# Changing a setting rebuilds this screen; don't move the keyboard away.
+	var previous_focus := ""
+	if active_dialog == "SETTINGS":
+		var current := get_viewport().gui_get_focus_owner()
+		if current is Button: previous_focus = current.text
 	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nAmbient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Audio: master / dialogue / music / environment / effects",show_audio_settings),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
+	if not previous_focus.is_empty():
+		for control in modal.find_children("*","Button",true,false):
+			if control.text == previous_focus:
+				control.grab_focus()
+				break
 func show_audio_settings() -> void:
 	show_panel("AUDIO SETTINGS", "Set Dialogue to zero for subtitles only. Press Space to skip speech during a conversation. Levels are saved on this device.", [action("Back",show_settings)])
 	var column: VBoxContainer = modal.get_child(0).get_child(0)
@@ -261,6 +319,7 @@ func save_settings() -> void:
 	if not settings.save(): settings.load_warning = "Settings applied this session; local storage write failed."
 func cycle_text() -> void:
 	settings.text_scale = 1.0 if settings.text_scale > 1.4 else settings.text_scale+0.1
+	apply_hud_text_size()
 	save_settings()
 	show_settings()
 func cycle_sensitivity() -> void:
@@ -273,6 +332,7 @@ func toggle_hints() -> void:
 	show_settings()
 func show_bindings(message: String = "Select a control, then press a key. Esc cancels. Conflicting keys are rejected.", second_page: bool = false) -> void:
 	var choices: Array = []
+	bindings_page_two = second_page
 	var names := {"forward":"Move forward","back":"Move backward","left":"Move left","right":"Move right","interact":"Inspect / interact","crouch":"Crouch","peek_left":"Peek left","peek_right":"Peek right","camera":"First / third person","notebook":"Notebook","hint":"Ask Dad"}
 	var keys: Array = settings.bindings.keys()
 	var start := 6 if second_page else 0
@@ -288,7 +348,7 @@ func capture_binding(binding: String) -> void:
 	pending_binding = binding
 	show_panel("PRESS A KEY", "Changing: "+binding+"\nEsc cancels. Duplicate bindings and system shortcuts are unavailable.",[])
 func reset_bindings() -> void:
-	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.")
+	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.",bindings_page_two)
 func show_pause() -> void:
 	var choices=[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)]
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
@@ -522,13 +582,22 @@ func _input(event: InputEvent) -> void:
 			var key: int = event.physical_keycode
 			var target := pending_binding
 			pending_binding = ""
-			if key == KEY_ESCAPE: show_bindings("Change cancelled.")
-			elif event.ctrl_pressed or event.alt_pressed or event.meta_pressed: show_bindings("System shortcuts cannot be assigned.")
-			else: show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is used, reserved, or could not be saved.")
+			if key == KEY_ESCAPE: show_bindings("Change cancelled.",bindings_page_two)
+			elif event.ctrl_pressed or event.alt_pressed or event.meta_pressed: show_bindings("System shortcuts cannot be assigned.",bindings_page_two)
+			else: show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is used, reserved, or could not be saved.",bindings_page_two)
 			get_viewport().set_input_as_handled()
 			return
 		if event.physical_keycode == KEY_ESCAPE:
-			if playing: show_pause()
+			match active_dialog:
+				"PAUSED": close_panel()
+				"AUDIO SETTINGS", "KEYBINDINGS": show_settings()
+				"SETTINGS":
+					if playing: show_pause()
+					else: show_main_menu()
+				"ASSET CREDITS": show_about()
+				"ABOUT THE PREVIEW", "REOPEN THE CASE?", "ARCHIVE STEALTH EXERCISE": show_main_menu()
+				_:
+					if playing: show_pause()
 			get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
 	if transitioning or not playing or is_instance_valid(modal) or is_instance_valid(cast_review) or is_instance_valid(forensic_screen): return
@@ -554,8 +623,7 @@ func _process(delta: float) -> void:
 	audio.tick(delta,player.active,player.velocity.length()>.3,player.crouched,(location in ["archive","swamp"] and office.initialized and office.guard.awareness>10) or active_dialog.begins_with("INTERVIEW /"))
 	if voice_subtitle.text != audio.voice_caption:
 		voice_subtitle.text = audio.voice_caption
-		voice_subtitle.add_theme_font_size_override("font_size",mini(30,int(24*settings.text_scale)))
-		toast.position.y = 108 if not audio.voice_caption.is_empty() else 800
+		toast.position.y = 145 if not audio.voice_caption.is_empty() else 800
 	voice_subtitle.visible=not audio.voice_caption.is_empty()
 	browser_elapsed += delta
 	if browser_elapsed >= 0.1:

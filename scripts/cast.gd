@@ -163,6 +163,12 @@ func skin_bounds(mesh: MeshInstance3D) -> AABB:
 	var first := true
 	var result := AABB()
 	var relative: Transform3D = global_transform.affine_inverse() * skeleton.global_transform
+	# The skeleton holds one pose throughout this synchronous fit. Reuse each
+	# bind across vertices and surfaces, but never across poses or instances.
+	var bind_poses: Array[Transform3D] = []
+	var seen_binds := PackedByteArray()
+	bind_poses.resize(mesh.skin.get_bind_count())
+	seen_binds.resize(bind_poses.size())
 	for surface in range(mesh.mesh.get_surface_count()):
 		var arrays := mesh.mesh.surface_get_arrays(surface)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -175,9 +181,12 @@ func skin_bounds(mesh: MeshInstance3D) -> AABB:
 				var offset := index*influences+joint
 				if weights[offset] <= 0: continue
 				var bind: int = bones[offset]
-				var bone: int = mesh.skin.get_bind_bone(bind)
-				if bone < 0: bone = skeleton.find_bone(mesh.skin.get_bind_name(bind))
-				vertex += (skeleton.get_bone_global_pose(bone) * mesh.skin.get_bind_pose(bind) * vertices[index]) * weights[offset]
+				if seen_binds[bind] == 0:
+					var bone: int = mesh.skin.get_bind_bone(bind)
+					if bone < 0: bone = skeleton.find_bone(mesh.skin.get_bind_name(bind))
+					bind_poses[bind] = skeleton.get_bone_global_pose(bone) * mesh.skin.get_bind_pose(bind)
+					seen_binds[bind] = 1
+				vertex += (bind_poses[bind] * vertices[index]) * weights[offset]
 			vertex = relative * vertex
 			if first: result = AABB(vertex,Vector3.ZERO); first = false
 			else: result = result.expand(vertex)

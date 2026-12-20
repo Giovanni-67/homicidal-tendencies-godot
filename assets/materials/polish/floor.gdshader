@@ -4,10 +4,17 @@ uniform vec4 tint : source_color = vec4(.7,.72,.65,1.0);
 varying vec3 world;
 void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 void fragment(){
- vec3 stone=texture(aggregate,world.xz*1.8).rgb;
- float grain=dot(stone,vec3(.299,.587,.114));
- vec2 cell=fract(world.xz/0.6);
- float joint=1.0-smoothstep(.002,.006,min(min(cell.x,1.0-cell.x),min(cell.y,1.0-cell.y)));
- ALBEDO=tint.rgb*(.87+grain*.22)*(1.0-joint*.09);
- ROUGHNESS=.68;
+ // Soften aggregate at oblique angles rather than sparkling behind the cast.
+ vec2 tile = world.xz / 0.6;
+ vec2 footprint = max(fwidth(tile), vec2(0.0001));
+ float detail = 1.0 - smoothstep(0.025, 0.15, max(footprint.x, footprint.y));
+ vec3 stone = texture(aggregate, world.xz * 1.8).rgb;
+ float grain = dot(stone, vec3(0.299, 0.587, 0.114));
+ // Integrate narrow grout per axis; distant lines fade instead of growing wider.
+ vec2 edge = 0.5 - abs(fract(tile) - 0.5);
+ vec2 width = max(footprint, vec2(0.002));
+ vec2 grout = (1.0 - smoothstep(vec2(0.0), width + 0.004, edge)) * min(vec2(1.0), 0.008 / width);
+ float joint = max(grout.x, grout.y);
+ ALBEDO = tint.rgb * (0.89 + (grain - 0.45) * 0.14 * detail) * (1.0 - joint * 0.11);
+ ROUGHNESS = mix(0.69, 0.79, joint);
 }

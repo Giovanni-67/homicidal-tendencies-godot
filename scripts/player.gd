@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const INTERACTION_REACH := 3.0
 var camera: Camera3D
 var pivot: Node3D
 var cast: Node3D
@@ -42,12 +43,16 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not active: return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.002 * settings.sensitivity
-		pitch = clampf(pitch - event.relative.y * 0.002 * settings.sensitivity, -1.2, 1.2)
+		_apply_captured_look(event)
 	if event.is_action_pressed("camera"):
 		third_person = not third_person
 		if not third_person:cast.visible=false
 	if event.is_action_pressed("crouch"): set_crouched(not crouched)
+func _apply_captured_look(event: InputEventMouseMotion) -> void:
+	# screen_relative is not multiplied by the viewport's content scale.
+	var motion: Vector2 = event.screen_relative * (0.002 * settings.sensitivity)
+	yaw -= motion.x
+	pitch = clampf(pitch - motion.y, -1.2, 1.2)
 func set_crouched(value: bool) -> void:
 	crouch_blocked = false
 	if not value:
@@ -115,11 +120,14 @@ func _physics_process(delta: float) -> void:
 	elif desired.length()>.9:cast.visible=true
 func focus_hit() -> Dictionary:
 	var start := camera.global_position
-	var end := start - camera.global_basis.z * 3.0
+	# The rear camera starts behind the player; its extra ray length is
+	# view distance only. The reach and visibility checks below are shared.
+	var ray_length := INTERACTION_REACH + (start.distance_to(global_position) if third_person else 0.0)
+	var end := start - camera.global_basis.z * ray_length
 	var query := PhysicsRayQueryParameters3D.create(start, end, 3)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or not hit.collider.has_meta("interaction"): return {}
-	if global_position.distance_to(hit.position) > 3.0: return {}
+	if global_position.distance_to(hit.position) > INTERACTION_REACH: return {}
 	# A third-person camera must not interact around cover that blocks Dexter.
 	var physical := PhysicsRayQueryParameters3D.create(global_position + Vector3(0,1.3,0), hit.position, 1)
 	physical.exclude = [hit.collider.get_rid()]

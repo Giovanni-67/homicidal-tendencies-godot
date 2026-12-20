@@ -377,28 +377,40 @@ func lighting(warm: bool = false) -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("b8cbd2")
+	e.background_color = Color("c0d1d8") if warm else Color("aabdc1")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("eee6d2") if warm else Color("e5ece9")
-	e.ambient_light_energy = .3 if warm else .32
+	# Neutral sky bounce leaves room for the amber practicals and blue lab enamel.
+	e.ambient_light_color = Color("d8e1e5") if warm else Color("d3dfe0")
+	e.ambient_light_energy = .31 if warm else .32
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-34,175,0)
-	sun.light_color = Color("ffe1aa") if warm else Color("eeeadd")
-	sun.light_energy = .72 if warm else .65
+	sun.light_color = Color("ffdfa9") if warm else Color("e9ece5")
+	sun.light_energy = .63 if warm else .46
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
-	for x in [-8,5]:
-		for z in [-4,4]:
-			var light := OmniLight3D.new()
-			light.position = Vector3(x,2.65,z)
-			light.light_color = Color("fff0d5") if warm else Color("edf5ec")
-			light.light_energy = .4 if warm else .52
-			light.omni_range = 8
-			light.shadow_enabled = z == -4
-			add_child(light)
+	# Same four local lights and two local shadow maps as before. The apartment
+	# uses light spilling off the shutters, desk and kitchen, not the Metro rig.
+	if warm:
+		room_fill(Vector3(-4.0,2.15,-6.35),Color("e5eff4"),.42,7.0,true)
+		room_fill(Vector3(6.2,2.15,-6.35),Color("e5eff4"),.33,5.8,false)
+		room_fill(Vector3(-4.7,1.55,2.9),Color("ffdaad"),.33,5.2,true)
+		room_fill(Vector3(7.7,2.45,3.1),Color("fff0d8"),.43,6.0,false)
+	else:
+		# Match the x/z positions of four visible ceiling panels.
+		room_fill(Vector3(-9,2.92,-2),Color("e1f1f3"),.53,7.9,true)
+		room_fill(Vector3(-1,2.92,-9),Color("e9ede6"),.43,7.1,false)
+		room_fill(Vector3(7,2.92,-2),Color("eef2e7"),.51,8.3,true)
+		room_fill(Vector3(-1,2.92,5),Color("f2ecdc"),.48,8.0,false)
+
+func room_fill(pos: Vector3, color: Color, energy: float, reach: float, shadows: bool) -> void:
+	var light := OmniLight3D.new()
+	light.position=pos;light.light_color=color
+	light.light_energy=energy;light.omni_range=reach;light.shadow_enabled=shadows
+	add_child(light)
 func ceiling(extent: Vector2, center: Vector3 = Vector3.ZERO) -> void:
 	var beam := material(Color("829b9e"))
 	box(center+Vector3(0,3.3,0),Vector3(extent.x,.12,extent.y),Surfaces.surface("ceiling"),true)

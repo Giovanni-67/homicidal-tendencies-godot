@@ -11,10 +11,19 @@ var audio_started := false
 func _ready() -> void:
 	name="MileNine"
 	var env:=WorldEnvironment.new();var atmosphere:=Environment.new()
-	atmosphere.background_mode=Environment.BG_COLOR;atmosphere.background_color=Color("71847c")
+	# A warm, low horizon under cooler open sky gives the far canopy a silhouette.
+	# One low-resolution sky resource; no layered geometry or additional lights.
+	var haze:=ProceduralSkyMaterial.new()
+	haze.sky_top_color=Color("7297ad");haze.sky_horizon_color=Color("e3d8bc")
+	haze.ground_horizon_color=haze.sky_horizon_color;haze.ground_bottom_color=Color("657670")
+	haze.sky_curve=.22;haze.sun_angle_max=0.0
+	var sky:=Sky.new();sky.radiance_size=Sky.RADIANCE_SIZE_64;sky.sky_material=haze
+	atmosphere.sky=sky;atmosphere.background_mode=Environment.BG_SKY
 	atmosphere.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;atmosphere.ambient_light_color=Color("9da990");atmosphere.ambient_light_energy=.35
+	atmosphere.ambient_light_sky_contribution=0.0
 	atmosphere.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	atmosphere.fog_enabled=true;atmosphere.fog_light_color=Color("a0ada1");atmosphere.fog_density=.019
+	atmosphere.fog_enabled=true;atmosphere.fog_light_color=Color("b5c0ad");atmosphere.fog_density=.015
+	atmosphere.fog_sky_affect=.18
 	env.environment=atmosphere;add_child(env)
 	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-26,-38,0);sun.light_color=Color("ffe2b3");sun.light_energy=.8
 	sun.shadow_enabled=true;sun.directional_shadow_max_distance=34;add_child(sun)
@@ -36,14 +45,18 @@ void fragment(){float n=noise(world.xz*1.7)*0.7+noise(world.xz*28.0)*0.3;ALBEDO=
 	for x in [-8,8]:box(Vector3(x,-.005,0),Vector3(12,.012,35.8),water)
 	# Narrow raised mud trail and a low boardwalk at the service landing.
 	for section in [[Vector3(-2,.015,3),Vector3(3,.04,15)],[Vector3(-.5,.015,-10),Vector3(6,.04,7)],[Vector3(5,.015,-6),Vector3(6,.04,11)]]:box(section[0],section[1],mud)
-	for i in range(34):box(Vector3(0,.07,14-i*.22),Vector3(2.4,.16,.2),wood)
+	# Sun-bleached planks and darker damp rails distinguish this dock from
+	# apartment oak. Two materials still batch, and share the same tiny texture.
+	var deck_wood:=Surfaces.surface("oak",Color("bac2b6"))
+	var rail_wood:=Surfaces.surface("oak",Color("909c91"))
+	for i in range(34):box(Vector3(0,.07,14-i*.22),Vector3(2.4,.16,.2),deck_wood)
 	var deck:=StaticBody3D.new();deck.name="ContinuousDeckCollision";deck.collision_layer=17;deck.position=Vector3(0,0,10.37);add_child(deck)
 	var deck_collision:=CollisionShape3D.new();var deck_shape:=BoxShape3D.new();deck_shape.size=Vector3(2.4,.3,7.46);deck_collision.shape=deck_shape;deck.add_child(deck_collision)
-	box(Vector3(0,.01,6.2),Vector3(2.4,.12,1.4),wood,true).rotation.x=-.12
+	box(Vector3(0,.01,6.2),Vector3(2.4,.12,1.4),deck_wood,true).rotation.x=-.12
 	for x in [-1.15,1.15]:
 		for z in [7,10,13]:
-			box(Vector3(x,.38,z),Vector3(.12,.75,.12),wood,true)
-		box(Vector3(x,.7,10),Vector3(.08,.08,6),wood,true)
+			box(Vector3(x,.38,z),Vector3(.12,.75,.12),rail_wood,true)
+		box(Vector3(x,.7,10),Vector3(.08,.08,6),rail_wood,true)
 	# Modelled CC0 palms/shrub/grass meshes are instanced in batches; no alpha cards.
 	var rng:=RandomNumberGenerator.new();rng.seed=9016
 	var trees: Array[Transform3D]=[];var bushes: Array[Transform3D]=[];var grasses: Array[Transform3D]=[]
