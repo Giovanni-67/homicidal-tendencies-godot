@@ -68,6 +68,17 @@ func verify() -> void:
       var hand: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftHand).origin)
       if not require(hips.distance_to(prop.global_position+Vector3.UP*.61)<.1 and absf(foot.y-.08)<.09,"Seat, hips and feet must remain aligned throughout review"): return
       if not require(actor.review_paper.visible and actor.review_paper.global_position.distance_to(hand)<.27 and actor.review_paper.global_position.y>.78,"Review sheet stays in reach and clears desk"): return
+     var listener:=Node3D.new()
+     root.add_child(listener)
+     listener.global_position=actor.to_global(Vector3(.5,1,2))
+     actor.set_speaking(true,listener)
+     for frame in range(10):
+      actor._process(.05)
+      var left: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftHand).origin)
+      var right: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.RightHand).origin)
+      if not require(actor.review_paper.global_position.distance_to((left+right)*.5)<.08 and actor.review_paper.global_position.y>.78,"A seated speaker keeps the paper in hand as the torso turns"): return
+     actor.set_speaking(false)
+     listener.free()
      continue
     if not first and not require(not space.intersects(bounds),actor.get_meta("cast_id")+" body intersects furniture "+prop.name): return
   if not require(seats==(1 if actor.get_meta("cast_id")=="matthews" else 0),"Exactly one matched seat for the command desk"): return

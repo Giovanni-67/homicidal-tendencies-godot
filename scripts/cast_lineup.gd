@@ -76,7 +76,11 @@ func add_button(parent: Container, text: String, callback: Callable, width: floa
  parent.add_child(button)
 func select(index: int) -> void:
  var group: String="primary" if index==-1 else "supporting" if index==-2 else records[index].cast_group
- for i in actors.size(): actors[i].visible=records[i].cast_group==group if index<0 else i==index
+ for i in actors.size():
+  var shown: bool=records[i].cast_group==group if index<0 else i==index
+  actors[i].visible=shown
+  # Hidden lineup actors have no visible animation work to do.
+  actors[i].set_process(shown)
  if index<0:
   camera.position=Vector3(0,1.12,6.2)
   camera.fov=35

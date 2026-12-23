@@ -44,6 +44,10 @@ func verify() -> void:
 	host.add_child(director)
 	director.initialize(host,Preferences.new())
 	director.set_room("metro")
+	host.playing = false
+	director.tick(.5,true,true,false,true)
+	check(not director.started and not director.bed.playing and not director.music.playing,"Title screen cannot start world playback")
+	host.playing = true
 
 	director.cue("step")
 	director.cue("folder")
@@ -57,6 +61,28 @@ func verify() -> void:
 	check(steps == 1 and folios == 1,"A step and interaction each sound once in the same frame")
 	director.tick(.1,false,false,false,false)
 	check(director.step_cooldown == 0 and director.cue_cooldown == 0,"Both cooldowns recover")
+	check(director.started and director.bed.playing and director.bed_level > -60 and director.bed_level < -9,"Room tone fades in after Begin")
+	for source in director.effects: source.stop()
+	director.cue("step",true)
+	check(director.effects[0].volume_db == -24.0,"Crouch footsteps are quieter")
+	for id in ["folder","page","paper","door"]:
+		director.cue_cooldown = 0
+		director.cue(id)
+	var door_sounded := false
+	for source in director.effects:
+		if source.stream == director.streams.doorOpen_1: door_sounded = true
+	check(door_sounded and director.effects[0].volume_db == -24.0,"Busy interaction pool retains newest feedback without stealing the footstep")
+	director.tick(2,false,false,false,true)
+	var score_level: float = director.music_level
+	var event_time: float = director.event_timer
+	host.active_dialog = "PAUSED"
+	director.tick(10,true,true,false,false)
+	director.exchange(0)
+	check(director.music.stream_paused and director.bed.stream_paused,"Pause suspends ambience and score")
+	check(director.music_level == score_level and director.event_timer == event_time and director.voice_caption.is_empty(),"Pause freezes world timing and cannot trigger office chatter")
+	host.active_dialog = ""
+	director.tick(.1,false,false,false,true)
+	check(not director.music.stream_paused and not director.bed.stream_paused,"Resume restores streaming playback")
 
 	director.exchange(0)
 	check(director.voice_caption.begins_with("Debra: ") and director.background_queue.size() == 1,"First office speaker is captioned")
@@ -81,6 +107,9 @@ func verify() -> void:
 	check(director.voice_caption == "Debra: Two.","Caption advances at its cue")
 	director.set_room("apartment")
 	check(director.voice_caption.is_empty() and director.captions.is_empty(),"Changing room clears subtitle state")
+	check(not director.started and director.bed.stream == null and director.music_level == -80.0 and director.duck == 0,"Room change clears previous mix and transitions")
+	director.tick(.1,false,false,false,false)
+	check(director.bed.stream == director.streams.apartment_air and director.bed.playing,"New room fades in its own ambience")
 	host.queue_free()
 	await process_frame
 	await process_frame

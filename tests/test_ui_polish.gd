@@ -10,11 +10,13 @@ func check(condition: bool, message: String) -> void:
 func _initialize() -> void:
 	call_deferred("verify")
 
-func escape_key() -> InputEventKey:
+func input_key(code: Key) -> InputEventKey:
 	var key := InputEventKey.new()
-	key.physical_keycode = KEY_ESCAPE
+	key.physical_keycode = code
 	key.pressed = true
 	return key
+func escape_key() -> InputEventKey:
+	return input_key(KEY_ESCAPE)
 
 func verify() -> void:
 	var game = load("res://scenes/metro.tscn").instantiate()
@@ -33,6 +35,16 @@ func verify() -> void:
 	game.show_settings()
 	var focused := root.gui_get_focus_owner()
 	check(focused is Button and focused.text.begins_with("Text size"),"Settings redraw keeps the selected option")
+	check(is_instance_valid(game.modal_scrim) and game.modal_scrim.z_index < game.modal.z_index,"Menus dim the scene behind the reader")
+	var scrim: ColorRect = game.modal_scrim
+	game.show_audio_settings()
+	check(game.modal_scrim == scrim,"Menu-to-menu transitions reuse one backdrop")
+	var audio_column: VBoxContainer = game.modal.get_child(0).get_child(0)
+	for child in audio_column.get_children():
+		if child is Label and child.text.begins_with("Master:"):
+			check(child.get_theme_font_size("font_size") == roundi(20*game.settings.text_scale),"Audio level labels respect chosen text scale")
+	game._input(escape_key())
+	check(game.active_dialog == "SETTINGS","Esc returns from audio to settings")
 	game.show_bindings("Second page",true)
 	game.capture_binding("notebook")
 	game._input(escape_key())
@@ -48,6 +60,16 @@ func verify() -> void:
 	check(scroll.get_v_scroll_bar().max_value > scroll.size.y,"Test record actually overflows")
 	check(scroll.scroll_vertical == 0,"Long record opens at its heading, not the last paragraph")
 	check(scroll.get_child(0).size.x <= scroll.size.x + 1.0,"Enlarged document fits the visible width")
+	game._input(input_key(KEY_PAGEDOWN))
+	check(scroll.scroll_vertical > 0,"Page Down scrolls a long reader without activating its action")
+	game._input(input_key(KEY_END))
+	var bar := scroll.get_v_scroll_bar()
+	check(absf(scroll.scroll_vertical-(bar.max_value-bar.page)) <= 1.0,"End reaches the bottom of the reader")
+	game._input(input_key(KEY_PAGEUP))
+	check(scroll.scroll_vertical < bar.max_value-bar.page,"Page Up moves back through the document")
+	game._input(input_key(KEY_HOME))
+	check(scroll.scroll_vertical == 0,"Home returns to the heading")
+	check(game.active_dialog == "RECORD","Reading shortcuts leave the document open")
 	game.state.stage = 0
 	game.start_case()
 	check("[F] Inspect" in game.toast.text and "[N] Notebook" in game.toast.text,"First lead uses rebound keys")
@@ -55,6 +77,13 @@ func verify() -> void:
 	check(game.active_dialog == "PAUSED","Esc pauses the investigation")
 	game._input(escape_key())
 	check(game.active_dialog.is_empty() and game.player.active,"Esc resumes from Pause")
+	check(not is_instance_valid(game.modal_scrim),"Resuming removes the modal backdrop")
+	game.show_pause()
+	game.show_main_menu()
+	check(not game.playing and not game.player.active,"Returning to the main menu ends the active gameplay session")
+	game.show_settings()
+	game._input(escape_key())
+	check(game.active_dialog == "HOMICIDAL TENDENCIES","Settings return to title after leaving the paused case")
 	game.audio.cancel_voice()
 	game.queue_free()
 	await process_frame

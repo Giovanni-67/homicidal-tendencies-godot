@@ -13,6 +13,12 @@ func verify() -> void:
 			push_error("Missing environment landmark: "+name)
 			quit(1)
 			return
+	for name in ["ReceptionWoodFascia", "InterviewLowerWall"]:
+		var finish=office.get_node_or_null(name)
+		if finish == null or finish.get_node_or_null("Solid") != null:
+			push_error("Interior detail is missing or introduced a solid: "+name)
+			quit(1)
+			return
 	await physics_frame
 	await physics_frame
 	var world = office.get_world_3d().direct_space_state
@@ -51,6 +57,17 @@ func verify() -> void:
 	root.add_child(apartment)
 	if apartment.get_node_or_null("WhiteShelfDivider") == null:
 		push_error("Apartment shelving landmark missing")
+		quit(1)
+		return
+	for name in ["LivingRugEdge", "LivingRugField", "BedLinenFold"]:
+		var finish=apartment.get_node_or_null(name)
+		if finish == null or finish.get_node_or_null("Solid") != null:
+			push_error("Apartment finish is missing or introduced a solid: "+name)
+			quit(1)
+			return
+	var surfaces=load("res://scripts/surface_palette.gd")
+	if surfaces.surface("enamel").roughness >= surfaces.surface("linen").roughness:
+		push_error("Painted enamel and textile finishes must respond differently to light")
 		quit(1)
 		return
 	print("ENVIRONMENT ROUTES AND LANDMARKS: PASS")

@@ -45,4 +45,29 @@ func verify() -> void:
 	print("ACTUAL SKIN HEIGHT ",high-low," FEET ",low)
 	var success := high-low > 1.5 and high-low < 2.05 and absf(low) < 0.2
 	if not success: push_error("Imported skin must remain human-sized and grounded at translated owner")
+	var listener := Node3D.new()
+	root.add_child(listener)
+	listener.global_position=cast.to_global(Vector3(2,1,4))
+	cast.set_speaking(true,listener)
+	cast.pose_elapsed=0.0
+	cast._process(.05)
+	assert(cast.speech_blend>0.0 and cast.speech_blend<.7,"Speech should ease in at its first active sample")
+	assert(cast.speaking_turn>0.0,"A fixed speaker turns towards the listener")
+	# Exponential easing must be independent of the idle/active sample frequency.
+	cast.speech_blend=0.0
+	cast.speaking_turn=0.0
+	cast.sample_pose(.1)
+	var whole_turn: float=cast.speaking_turn
+	var whole_blend: float=cast.speech_blend
+	cast.speech_blend=0.0
+	cast.speaking_turn=0.0
+	cast.sample_pose(.05)
+	cast.sample_pose(.05)
+	assert(is_equal_approx(cast.speaking_turn,whole_turn) and is_equal_approx(cast.speech_blend,whole_blend),"Pose timing must not depend on sample cadence")
+	cast.set_speaking(false)
+	cast._process(.05)
+	assert(cast.speech_blend>0.0 and cast.speech_blend<whole_blend,"Speech should ease out instead of snapping")
+	for frame in range(20):cast._process(.05)
+	assert(cast.speech_blend<.01 and absf(cast.speaking_turn)<.01,"Ended speech returns to an idle pose")
+	listener.free()
 	quit(0 if success else 1)

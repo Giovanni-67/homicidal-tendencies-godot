@@ -44,9 +44,26 @@ func verify() -> void:
 	var game=load("res://scripts/metro.gd").new();root.add_child(game)
 	await process_frame;await physics_frame
 	var preserved=[case_fingerprint(game.state),game.story.record().duplicate(true),game.wetland.record().duplicate(true)]
+	var initial_stage: int=game.state.stage
+	var initial_scale: float=game.settings.text_scale
+	game.state.stage=5
 	game.open_forensics("scope");await process_frame
+	game.state.stage=initial_stage
 	check(not game.player.active and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"Workbench releases movement and mouse capture")
 	check(game.forensic_screen.widgets.has("focus") and game.forensic_screen.widgets.has("magnification"),"Microscope has actual focus and power controls")
+	var screen=game.forensic_screen
+	screen.switch_slide("r3");screen.widgets.focus.value=61
+	screen.switch_slide("control");screen.widgets.focus.value=24
+	screen.switch_slide("r3")
+	check(is_equal_approx(screen.focus_value,.61) and is_equal_approx(screen.widgets.focus.value,61.0),"Each slide retains its independent focus")
+	check(screen.widgets.focus_readout.text.contains("61%"),"Focus value has a readable indicator")
+	screen.switch_slide("control")
+	check(is_equal_approx(screen.focus_value,.24),"Switching back restores the reference adjustment")
+	check(screen.widgets.record_slide.has_theme_stylebox_override("focus"),"Workstation buttons have an explicit keyboard focus indicator")
+	game.settings.text_scale=1.5
+	screen.select("scope");await process_frame;await process_frame
+	check(screen.split_rows[0].vertical and screen.widgets.record_slide.get_theme_font_size("font_size")>=25,"Enlarged text stacks microscope controls and respects text size")
+	game.settings.text_scale=initial_scale
 	game.forensic_screen.select("object");await process_frame
 	var view=game.forensic_screen.viewport
 	check(view!=null and view.own_world_3d and game.forensic_screen.evidence_root!=null,"Evidence is an isolated rotatable 3D view")
@@ -55,6 +72,10 @@ func verify() -> void:
 	check(not is_instance_valid(view),"Inspection viewport is actually freed after changing tabs")
 	game.forensic_screen.select("photos");await process_frame
 	check(game.forensic_screen.widgets.has("photo_detail"),"Photographs support a real detail view")
+	screen.widgets.photo_detail.grab_focus()
+	screen.widgets.photo_detail.pressed.emit()
+	await process_frame
+	check(screen.photo_zoom and screen.widgets.photo_detail.has_focus(),"Enlarging photographs preserves keyboard focus")
 	game.forensic_warning="storage write failed";game.forensic_screen.select("report");await process_frame
 	check(game.forensic_screen.message.text.contains("SESSION ONLY") and game.forensic_screen.widgets.has("retry_save"),"Storage failure is not presented as a durably filed report and offers retry")
 	game.forensic_warning=""

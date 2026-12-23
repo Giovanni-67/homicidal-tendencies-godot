@@ -31,6 +31,9 @@ var cue_cooldown := 0.0
 var step_cooldown := 0.0
 var duck := 0.0
 var music_level := -80.0
+var bed_level := -60.0
+# Slot zero belongs to footsteps; the remaining slots prioritize interactions.
+var next_effect_index := 1
 var npc_step_elapsed := 0.0
 var events_played := 0
 
@@ -74,23 +77,43 @@ func apply_settings() -> void:
 func set_room(value: String) -> void:
 	if value == room: return
 	room = value; started = false; bed.stop(); music.stop(); cancel_voice()
+	bed.stream = null
+	bed_level = -60.0; bed.volume_db = bed_level
+	music_level = -80.0; music.volume_db = music_level
+	duck = 0.0
 	for source in spatial: source.stop()
-	event_timer = 5.0; step_timer = 0.0
+	effects[0].stop()
+	event_timer = 5.0; step_timer = 0.0; npc_step_elapsed = 0.0
+	step_cooldown = 0.0
 
-func cue(id: String) -> void:
-	# A step and an interaction can land on the same frame. Don't let
-	# movement debounce the response to opening a notebook or a door.
+func cue(id: String, quiet_step: bool = false) -> void:
+	# Keep footsteps from starving interface feedback. The interaction pool
+	# reuses its oldest slot when full.
 	var is_step := id == "step"
 	if (step_cooldown if is_step else cue_cooldown) > 0: return
 	var key: String = ["footstep00","footstep01"].pick_random() if is_step else EFFECTS.get(id, id)
 	if not streams.has(key): return
-	for source in effects:
-		if source.playing: continue
-		source.stream = streams[key]; source.volume_db = -18 if id == "step" else -13
-		source.pitch_scale = randf_range(.97,1.03); source.play()
-		if is_step: step_cooldown = .07
-		else: cue_cooldown = .07
-		return
+	var source: AudioStreamPlayer
+	if is_step:
+		source = effects[0]
+		if source.playing: return
+		step_cooldown = .07
+	else:
+		var chosen := next_effect_index
+		var count := effects.size()-1
+		for offset in range(count):
+			var index: int = 1+(next_effect_index-1+offset)%count
+			if not effects[index].playing:
+				chosen = index
+				break
+		source = effects[chosen]
+		next_effect_index = 1+chosen%count
+		if source.playing: source.stop()
+		cue_cooldown = .07
+	source.stream = streams[key]
+	source.volume_db = (-24.0 if quiet_step else -18.0) if is_step else -13.0
+	source.pitch_scale = randf_range(.94,.99) if is_step and quiet_step else randf_range(.97,1.03)
+	source.play()
 
 func spatial_event(key: String, position: Vector3) -> void:
 	if not streams.has(key): return
@@ -114,7 +137,7 @@ func recording(file: String) -> AudioStream:
 	return streams[path]
 
 func exchange(index: int) -> void:
-	if room != "metro" or not host.player.active or voice.playing or chatter.playing: return
+	if room != "metro" or menu_paused() or not host.player.active or voice.playing or chatter.playing: return
 	if host.player.global_position.distance_to(Vector3(4.7,1,.4)) > 10: return
 	for id in ["debra","batista"]:
 		var text := Lines.text(id+"_shift_"+str(index%3))
@@ -208,30 +231,46 @@ func cancel_voice() -> void:
 	voice_id = ""
 	release_speaker()
 
+func menu_paused() -> bool:
+	return not host.playing or host.active_dialog in ["PAUSED","SETTINGS","AUDIO SETTINGS","HOMICIDAL TENDENCIES","KEYBINDINGS","PRESS A KEY","ASSET CREDITS","ABOUT THE PREVIEW"]
+
 func tick(delta: float, active: bool, moving: bool, crouched: bool, tense: bool) -> void:
 	cue_cooldown = maxf(0,cue_cooldown-delta)
 	step_cooldown = maxf(0,step_cooldown-delta)
-	# Browser playback starts following Begin/Continue, never on page load.
-	if not started and host.playing:
-		var key := "apartment_air" if room == "apartment" else "metro_air"
-		if room != "swamp" and streams.has(key):
-			bed.stream = streams[key]; bed.stream.loop = true; bed.volume_db = -9; bed.play()
-		music.stream = streams.get("tension"); music.stream.loop = true
-		started = true
-	var paused: bool = not host.playing or host.active_dialog in ["PAUSED","SETTINGS","AUDIO SETTINGS","HOMICIDAL TENDENCIES","KEYBINDINGS","PRESS A KEY","ASSET CREDITS","ABOUT THE PREVIEW"]
-	if caption_index + 1 < captions.size():
-		if voice.playing: advance_captions(voice.get_playback_position())
-		elif chatter.playing: advance_captions(chatter.get_playback_position())
+	var paused := menu_paused()
 	for source in spatial:
 		if source.stream_paused != paused: source.stream_paused = paused
 	for source in [bed,music]:
 		if source.stream_paused != paused: source.stream_paused = paused
-	duck = move_toward(duck, -9.0 if voice.playing and settings.dialogue_volume > 0 else 0.0, delta*12)
-	bed.volume_db = -9+duck
-	music_level = move_toward(music_level, -23.0+duck if tense else -80.0, delta*12)
+	if paused:
+		# Suspend room and score at their existing level. Interface clicks
+		# still work in settings; footsteps and timed world events do not.
+		if voice.playing or chatter.playing or not voice_caption.is_empty(): cancel_voice()
+		if effects[0].playing: effects[0].stop()
+		step_timer = 0
+		return
+	# Browser playback starts following Begin/Continue, never on page load.
+	if not started:
+		var key := "apartment_air" if room == "apartment" else "metro_air"
+		if room != "swamp" and streams.has(key):
+			bed.stream = streams[key]; bed.stream.loop = true; bed.volume_db = bed_level; bed.play()
+		music.stream = streams.get("tension"); music.stream.loop = true
+		started = true
+	if caption_index + 1 < captions.size():
+		if voice.playing: advance_captions(voice.get_playback_position())
+		elif chatter.playing: advance_captions(chatter.get_playback_position())
+	# A fast duck protects the first words, with slower recovery to avoid
+	# the room and score pumping in the gaps between paragraphs.
+	var speech_audible: bool = settings.dialogue_volume > 0
+	var target_duck := -9.0 if voice.playing and speech_audible else (-3.0 if chatter.playing and speech_audible and settings.ambient_volume > 0 else 0.0)
+	duck = move_toward(duck,target_duck,delta*(36.0 if target_duck < duck else 10.0))
+	bed_level = move_toward(bed_level,-9.0,delta*48.0)
+	bed.volume_db = bed_level+duck
+	# Start/release the score gradually without restarting as tension flickers.
+	music_level = move_toward(music_level,-23.0+duck if tense else -80.0,delta*(28.0 if tense else 16.0))
 	music.volume_db = music_level
-	if started and music_level > -70 and not music.playing: music.play()
-	if music_level <= -70 and music.playing: music.stop()
+	if music_level > -70 and not music.playing: music.play()
+	if music_level <= -75 and music.playing: music.stop()
 	if not active: step_timer = 0; return
 	npc_step_elapsed += delta
 	if room=="metro" and npc_step_elapsed>=.62 and is_instance_valid(host.routines):
@@ -240,7 +279,7 @@ func tick(delta: float, active: bool, moving: bool, crouched: bool, tense: bool)
 			if colleague.velocity.length()>.4 and colleague.global_position.distance_to(host.player.global_position)<9:
 				spatial_event("footstep01",colleague.global_position); break
 	step_timer += delta if moving else -step_timer
-	if room != "swamp" and step_timer >= (.7 if crouched else .46): cue("step"); step_timer = 0
+	if room != "swamp" and step_timer >= (.7 if crouched else .46): cue("step",crouched); step_timer = 0
 	event_timer -= delta
 	if event_timer <= 0:
 		event_timer = randf_range(8,16) if room == "metro" else randf_range(22,40)

@@ -8,6 +8,7 @@ var settings = preload("res://scripts/game_settings.gd").new()
 var player: CharacterBody3D
 var canvas: CanvasLayer
 var modal: PanelContainer
+var modal_scrim: ColorRect
 var prompt: Label
 var status: Label
 var toast: Label
@@ -64,12 +65,20 @@ func _ready() -> void:
 	player.pitch = -0.32
 	canvas = CanvasLayer.new()
 	add_child(canvas)
+	# Shared contrast treatment keeps HUD readable against bright windows and dark rooms.
 	status = label_at(Vector2(28,24),Vector2(650,72),18)
+	status.add_theme_stylebox_override("normal",hud_backing())
 	prompt = label_at(Vector2(430,700),Vector2(580,70),24)
+	prompt.add_theme_stylebox_override("normal",hud_backing())
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	prompt.hide()
 	crosshair = label_at(Vector2(710,440),Vector2(20,20),18)
 	crosshair.text = "+"
 	toast = label_at(Vector2(28,800),Vector2(1050,70),20)
+	toast.add_theme_stylebox_override("normal",hud_backing())
+	toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast.hide()
 	voice_subtitle = label_at(Vector2(135,811),Vector2(1170,78),24)
 	var backing := StyleBoxFlat.new()
 	backing.bg_color = Color(.025,.063,.07,.91)
@@ -123,14 +132,26 @@ func label_at(pos: Vector2, size: Vector2, font_size: int) -> Label:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(node)
 	return node
+func hud_backing() -> StyleBoxFlat:
+	var backing := StyleBoxFlat.new()
+	backing.bg_color = Color(.025,.063,.07,.82)
+	backing.border_color = Color(.56,.53,.38,.65)
+	backing.set_border_width_all(1)
+	backing.set_corner_radius_all(6)
+	backing.content_margin_left = 12
+	backing.content_margin_right = 12
+	backing.content_margin_top = 8
+	backing.content_margin_bottom = 8
+	return backing
 func apply_hud_text_size() -> void:
 	# Keep the reticle stable; the readable HUD scales with the menus.
 	for entry in [[status,18],[prompt,24],[toast,20],[voice_subtitle,24],[detection_text,20],[detection_detail,16]]:
 		var label: Label = entry[0]
 		label.add_theme_font_size_override("font_size", roundi(int(entry[1]) * settings.text_scale))
-	status.size = Vector2(870,114)
-	prompt.size = Vector2(800,102)
-	prompt.position = Vector2(320,664)
+	status.size = Vector2(580,80) * settings.text_scale
+	prompt.size = Vector2(800,68 * settings.text_scale)
+	prompt.position = Vector2(320,766-prompt.size.y)
+	toast.size = Vector2(1050,65 * settings.text_scale)
 	voice_subtitle.size = Vector2(1170,112)
 	voice_subtitle.position.y = 780
 
@@ -171,7 +192,15 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	if is_instance_valid(modal):
 		canvas.remove_child(modal)
 		modal.queue_free()
+	if not is_instance_valid(modal_scrim):
+		modal_scrim = ColorRect.new()
+		modal_scrim.color = Color(.015,.025,.03,.55)
+		modal_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+		modal_scrim.z_index = 1
+		canvas.add_child(modal_scrim)
+		modal_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal = PanelContainer.new()
+	modal.z_index = 2
 	modal.position = Vector2(340,100)
 	modal.custom_minimum_size = Vector2(760,0)
 	modal.size = Vector2(760,700)
@@ -179,6 +208,10 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	style.bg_color = Color("e6dfc9") if document else Color("172d30")
 	style.border_color = Color("a78d58")
 	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.shadow_color = Color(0,0,0,.45)
+	style.shadow_size = 12
+	style.shadow_offset = Vector2(0,4)
 	style.content_margin_left = 28
 	style.content_margin_right = 28
 	style.content_margin_top = 24
@@ -191,6 +224,8 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
+	scroll.accessibility_name = title
+	scroll.accessibility_description = "Use Tab to move between actions. Page Up, Page Down, Home and End scroll the reader."
 	modal.add_child(scroll)
 	scroll.add_child(column)
 	var heading := Label.new()
@@ -226,7 +261,7 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 		column.add_child(button)
 	if column.get_child_count()>2: column.get_child(2).grab_focus()
 	sync_browser(title)
-	fit_panel.call_deferred(modal,column,document)
+	fit_panel.call_deferred(modal,column,document or title not in ["SETTINGS","AUDIO SETTINGS","KEYBINDINGS"])
 	if not document: audio.speak_panel(body)
 func fit_panel(target: PanelContainer, column: VBoxContainer, begin_at_heading := false) -> void:
 	await get_tree().process_frame
@@ -237,6 +272,23 @@ func fit_panel(target: PanelContainer, column: VBoxContainer, begin_at_heading :
 		# Start at the text, not the actions below it. Tab still reveals focus.
 		var scroll: ScrollContainer = target.get_child(0)
 		scroll.scroll_vertical = 0
+func scroll_modal_reader(event: InputEventKey) -> bool:
+	if not is_instance_valid(modal) or event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return false
+	# Preserve built-in slider navigation in the audio settings.
+	if get_viewport().gui_get_focus_owner() is Range: return false
+	var scroll: ScrollContainer = modal.get_child(0)
+	var bar := scroll.get_v_scroll_bar()
+	var bottom := maxf(0.0,bar.max_value-bar.page)
+	if bottom <= 0.0: return false
+	var target := float(scroll.scroll_vertical)
+	match event.physical_keycode:
+		KEY_PAGEUP: target -= bar.page*.85
+		KEY_PAGEDOWN: target += bar.page*.85
+		KEY_HOME: target = 0.0
+		KEY_END: target = bottom
+		_: return false
+	scroll.scroll_vertical = roundi(clampf(target,0.0,bottom))
+	return true
 func close_panel(resume_game: bool = true) -> void:
 	audio.cancel_voice()
 	audio.cue("close")
@@ -246,6 +298,10 @@ func close_panel(resume_game: bool = true) -> void:
 		canvas.remove_child(modal)
 		modal.queue_free()
 	modal = null
+	if is_instance_valid(modal_scrim):
+		canvas.remove_child(modal_scrim)
+		modal_scrim.queue_free()
+	modal_scrim = null
 	pending_binding = ""
 	visible_choices=[]
 	visible_body=""
@@ -254,6 +310,7 @@ func close_panel(resume_game: bool = true) -> void:
 		player.active = true
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func show_main_menu() -> void:
+	playing = false
 	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings.",[
 		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart),action("Archive stealth exercise",exercise_brief)])
 func show_cast_lineup() -> void:
@@ -286,7 +343,7 @@ func start_case() -> void:
 func show_about() -> void:
 	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten stylized characters share a CC0 human asset family. Dialogue uses original scripts and stock Kokoro voices. Space skips speech. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\n%s" % controls_summary(),[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
 func controls_summary() -> String:
-	return "%s/%s/%s/%s move / mouse look / %s inspect / %s crouch / %s,%s peek / %s camera / %s notebook / %s hints / Esc pause" % [settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right"),settings.key_label("interact"),settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right"),settings.key_label("camera"),settings.key_label("notebook"),settings.key_label("hint")]
+	return "%s/%s/%s/%s move / mouse look / %s inspect / %s crouch / %s,%s peek / %s camera / %s notebook / %s hints / Esc pause\nIn readers: Page Up / Page Down / Home / End scroll." % [settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right"),settings.key_label("interact"),settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right"),settings.key_label("camera"),settings.key_label("notebook"),settings.key_label("hint")]
 func show_asset_credits() -> void:
 	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans.\n\nSound effects by Kenney (CC0). Original music and room sounds. Stock Kokoro voices with original dialogue. Source and license records in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
 func show_settings() -> void:
@@ -306,8 +363,10 @@ func show_audio_settings() -> void:
 	var column: VBoxContainer = modal.get_child(0).get_child(0)
 	for entry in [["Master","master_volume"],["Dialogue","dialogue_volume"],["Music","music_volume"],["Environment","ambient_volume"],["Sound effects","sfx_volume"]]:
 		var caption := Label.new(); caption.text = "%s: %d%%" % [entry[0],settings.get(entry[1])*100]; column.add_child(caption)
+		caption.add_theme_font_size_override("font_size",roundi(20*settings.text_scale))
 		var slider := HSlider.new(); slider.min_value=0; slider.max_value=100; slider.step=5; slider.value=settings.get(entry[1])*100; slider.custom_minimum_size=Vector2(500,36)
 		slider.accessibility_name=entry[0]+" volume"
+		slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		column.add_child(slider)
 		slider.value_changed.connect(func(value): settings.set(entry[1],value/100.0); caption.text="%s: %d%%" % [entry[0],value]; save_settings())
 	fit_panel.call_deferred(modal,column)
@@ -561,6 +620,7 @@ func show_hint() -> void:
 	hint_tier = mini(hint_tier+1,2)
 func notify(message: String) -> void:
 	toast.text = message
+	toast.visible = not message.is_empty()
 	toast_seconds = 6.0
 func _input(event: InputEvent) -> void:
 	if transitioning:return
@@ -585,6 +645,9 @@ func _input(event: InputEvent) -> void:
 			if key == KEY_ESCAPE: show_bindings("Change cancelled.",bindings_page_two)
 			elif event.ctrl_pressed or event.alt_pressed or event.meta_pressed: show_bindings("System shortcuts cannot be assigned.",bindings_page_two)
 			else: show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is used, reserved, or could not be saved.",bindings_page_two)
+			get_viewport().set_input_as_handled()
+			return
+		if scroll_modal_reader(event):
 			get_viewport().set_input_as_handled()
 			return
 		if event.physical_keycode == KEY_ESCAPE:
@@ -615,7 +678,9 @@ func _process(delta: float) -> void:
 		search_distance += player.velocity.length()*delta
 	var hit: Dictionary = player.focus_hit() if player.active else {}
 	prompt.text = "[%s] %s" % [settings.key_label("interact"),hit.label] if not hit.is_empty() else ""
+	prompt.visible = not hit.is_empty()
 	crosshair.visible = player.active
+	status.visible = player.active
 	status.text = ("DEXTER'S APARTMENT" if location == "apartment" else "MIAMI METRO") + " / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
 	if location=="archive":status.text="ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
 	if location=="swamp":status.text="MILE NINE / FIELD FOLLOW-UP\n[%s] Notebook / [%s] Harry / Esc Pause\nWest trail open. East survey bank closed." % [settings.key_label("notebook"),settings.key_label("hint")]
@@ -630,7 +695,9 @@ func _process(delta: float) -> void:
 		browser_elapsed = 0.0
 		sync_browser(active_dialog)
 	toast_seconds -= delta
-	if toast_seconds <= 0: toast.text = ""
+	if toast_seconds <= 0:
+		toast.text = ""
+		toast.hide()
 
 func sync_browser(dialog: String) -> void:
 	active_dialog = dialog

@@ -46,9 +46,15 @@ func _ready() -> void:
 			var divider_panel := box(Vector3(x,.6,z),Vector3(.12,1.2,2.1),material(Color("51635e")),true)
 			divider_panel.name = "WorkstationDivider_"+str(x).replace(".","_")+"_"+str(int(z))
 			box(Vector3(x,1.205,z),Vector3(.13,.025,2.12),dark)
-	var reception := box(Vector3(-.2,.6,8.7),Vector3(5.4,1.2,.85),material(Color("b18b45")),true)
+	var reception := box(Vector3(-.2,.6,8.7),Vector3(5.4,1.2,.85),Surfaces.surface("oak",Color("b78f58")),true)
 	reception.name = "Reception"
 	box(Vector3(-.2,1.23,8.7),Vector3(5.6,.09,1),dark,true)
+	# Recessed timber panels, toe-kick and cap make the front feel like fitted furniture.
+	var fascia:=box(Vector3(-.2,.61,9.137),Vector3(5.22,.96,.018),Surfaces.surface("oak",Color("ccaa78")))
+	fascia.name="ReceptionWoodFascia"
+	var joinery:=material(Color("79684d"))
+	for x in [-2.72,-1.51,1.11,2.32]:box(Vector3(x,.61,9.152),Vector3(.024,.96,.022),joinery)
+	box(Vector3(-.2,.08,9.145),Vector3(5.22,.13,.028),dark)
 	mounted_sign("ReceptionIdentity","MIAMI METRO / HOMICIDE","",Vector3(-.2,.78,9.16),Vector2(3.0,.34))
 	# Blue lab benches and yellow rear cabinetry, inferred from the photo set.
 	var blue := Surfaces.surface("enamel",Color("39869c"))
@@ -143,6 +149,18 @@ func _ready() -> void:
 		door_detail(leaf,Vector3(0,.4,z*1.2),Vector3(.55,.82,.012),material(Color("78908c")),"FrostedVisionPanel")
 	box(Vector3(7.7,1.9,6.21),Vector3(1.6,.85,.035),dark)
 	box(Vector3(7.7,1.9,6.18),Vector3(1.4,.65,.02),material(Color("626f67")))
+	# The reference interview room has a muted lower wall. These thin decorative
+	# faces stay on the existing walls and stop at the door opening.
+	var lower_wall:=material(Color("788981"))
+	var wall_cap:=material(Color("586e66"))
+	var panel:=box(Vector3(8.2,.54,6.369),Vector3(5.22,1.08,.018),lower_wall)
+	panel.name="InterviewLowerWall"
+	box(Vector3(8.2,1.1,6.379),Vector3(5.22,.04,.025),wall_cap)
+	for x in [5.619,12.901]:
+		box(Vector3(x,.54,8.65),Vector3(.018,1.08,4.38),lower_wall)
+		box(Vector3(x,1.1,8.65),Vector3(.025,.04,4.38),wall_cap)
+	box(Vector3(9.26,.54,10.901),Vector3(7.18,1.08,.018),lower_wall)
+	box(Vector3(9.26,1.1,10.889),Vector3(7.18,.04,.025),wall_cap)
 	box(Vector3(3.6,1.35,10.86),Vector3(1.25,2.7,.06),wood)
 	for x in [2.91,4.29]:box(Vector3(x,1.4,10.8),Vector3(.08,2.8,.12),dark)
 	box(Vector3(3.6,2.85,10.75),Vector3(1.45,.25,.08),dark)

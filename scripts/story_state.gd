@@ -1,4 +1,5 @@
 extends RefCounted
+const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 const KEY := "homicidal-tendencies-godot.story.v1"
 var definition: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/story.json"))
 var evidence: Array[String]=[]
@@ -47,9 +48,7 @@ func save_to(path: String="user://story.json") -> bool:
 	var serialized:=JSON.stringify(record())
 	if OS.has_feature("web") and path=="user://story.json":
 		return JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(KEY)+","+JSON.stringify(serialized)+");return 'saved';}catch(e){return 'failed';}})()") == "saved"
-	var file:=FileAccess.open(path,FileAccess.WRITE)
-	if file==null:return false
-	file.store_string(serialized);return file.get_error()==OK
+	return CheckpointIO.write_text(path,serialized)
 func load_from(path: String="user://story.json") -> bool:
 	var serialized
 	if OS.has_feature("web") and path=="user://story.json":serialized=JavaScriptBridge.eval("(()=>{try{return localStorage.getItem("+JSON.stringify(KEY)+");}catch(e){return null;}})()")
@@ -58,17 +57,18 @@ func load_from(path: String="user://story.json") -> bool:
 	return restore(JSON.parse_string(serialized))
 func restore(d: Variant) -> bool:
 	# Validate into a candidate so a partial/corrupt checkpoint cannot erase progress.
-	if not d is Dictionary or d.get("version")!=1 or not d.get("evidence") is Array or not d.get("reactions") is Array:return false
+	if not d is Dictionary or not CheckpointIO.is_v1(d.get("version")) or not d.get("evidence") is Array or not d.get("reactions") is Array:return false
 	var candidate=get_script().new()
-	if not d.evidence.is_empty() and d.evidence[0]!="callback":return false
+	if not d.evidence.is_empty() and (not d.evidence[0] is String or d.evidence[0]!="callback"):return false
 	for id in d.evidence:
 		if not id is String or not candidate.collect(id):return false
 	for key in ["compared","reviewed","rash","misjudged","repaired","ended"]:
 		if not d.get(key) is bool:return false
 		candidate.set(key,d[key])
-	if d.get("approach") not in ["","witnessed","private"] or d.get("outcome") not in ["","record","leverage"]:return false
+	if not d.get("approach") is String or not d.get("outcome") is String:return false
+	if d.approach not in ["","witnessed","private"] or d.outcome not in ["","record","leverage"]:return false
 	var n=d.get("beat")
-	if not (n is int or n is float) or not is_finite(n) or n!=int(n) or n<0 or n>3:return false
+	if not (n is int or n is float) or not is_finite(n) or n<0 or n>3 or n!=int(n):return false
 	candidate.approach=d.approach;candidate.outcome=d.outcome;candidate.beat=int(n)
 	if candidate.compared and not candidate.compare():return false
 	if candidate.reviewed and not candidate.compared:return false

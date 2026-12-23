@@ -9,6 +9,11 @@ var scope: Control
 var slide_id:="r3"
 var power:=40
 var focus_value:=.15
+# Keep each optical slide's adjustment separate during a workstation session.
+var slide_focus: Dictionary={"r3":.15,"control":.15}
+var split_rows: Array[BoxContainer]=[]
+var nav: BoxContainer
+var body: BoxContainer
 var observation:=0
 var yaw_value:=0.0
 var tilt_value:=0.0
@@ -23,9 +28,10 @@ func initialize(game: Node, saved: RefCounted, page: String) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# A desktop-style workbench, separate from the dialogue/document reader.
 	add_theme_color_override("font_color",Color("182c38"))
-	var style:=StyleBoxFlat.new();style.bg_color=Color("d8d5cc");style.set_content_margin_all(24)
+	var style:=StyleBoxFlat.new();style.bg_color=Color("d8d5cc");style.set_content_margin_all(18)
 	add_theme_stylebox_override("panel",style)
 	add_theme_font_size_override("font_size",int(19*host.settings.text_scale))
+	resized.connect(adapt_layout)
 	build()
 func label(text: String, parent: Node, size_px: int=20) -> Label:
 	var node:=Label.new();node.text=text;node.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -33,21 +39,64 @@ func label(text: String, parent: Node, size_px: int=20) -> Label:
 	parent.add_child(node);return node
 func button(id: String, text: String, parent: Node, callback: Callable, enabled: bool=true) -> Button:
 	var node:=Button.new();node.text=text;node.custom_minimum_size=Vector2(0,42);node.disabled=not enabled
+	node.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	style_button(node,id==tab)
+	node.pressed.connect(func(): host.audio.cue("scope" if tab=="scope" else "computer"); callback.call());parent.add_child(node);widgets[id]=node;return node
+func style_button(node: Button, active: bool=false) -> void:
+	node.add_theme_font_size_override("font_size",roundi(17*host.settings.text_scale))
 	var face:=StyleBoxFlat.new();face.bg_color=Color("c5c4bc");face.border_color=Color("f3f0e6");face.set_border_width_all(2);face.set_content_margin_all(8)
 	node.add_theme_stylebox_override("normal",face)
 	var hover:=face.duplicate();hover.bg_color=Color("e6e3d8");node.add_theme_stylebox_override("hover",hover)
 	var selected:=face.duplicate();selected.bg_color=Color("304d63");node.add_theme_stylebox_override("pressed",selected)
 	node.add_theme_color_override("font_color",Color("182c38"));node.add_theme_color_override("font_hover_color",Color("182c38"));node.add_theme_color_override("font_pressed_color",Color.WHITE)
-	node.add_theme_color_override("font_focus_color",Color("182c38"));node.add_theme_color_override("font_disabled_color",Color("54554d"));node.add_theme_stylebox_override("disabled",face)
-	if id==tab:node.add_theme_stylebox_override("normal",selected);node.add_theme_color_override("font_color",Color.WHITE);node.add_theme_color_override("font_focus_color",Color.WHITE)
-	node.pressed.connect(func(): host.audio.cue("scope" if tab=="scope" else "computer"); callback.call());parent.add_child(node);widgets[id]=node;return node
+	var focus_style:=StyleBoxFlat.new();focus_style.bg_color=Color.TRANSPARENT;focus_style.border_color=Color("985212");focus_style.set_border_width_all(3)
+	node.add_theme_stylebox_override("focus",focus_style)
+	var disabled:=face.duplicate();disabled.bg_color=Color("d4d2ca")
+	node.add_theme_color_override("font_focus_color",Color("182c38"));node.add_theme_color_override("font_disabled_color",Color("626158"));node.add_theme_stylebox_override("disabled",disabled)
+	if active:
+		node.add_theme_stylebox_override("normal",selected);node.add_theme_stylebox_override("hover",selected)
+		node.add_theme_color_override("font_color",Color.WHITE);node.add_theme_color_override("font_hover_color",Color.WHITE);node.add_theme_color_override("font_focus_color",Color.WHITE)
+func option_style(node: OptionButton) -> void:
+	style_button(node)
+	node.custom_minimum_size.y=42
+	node.fit_to_longest_item=false
+	node.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	node.get_popup().add_theme_font_size_override("font_size",roundi(17*host.settings.text_scale))
 func slider(id: String, caption: String, parent: Node, low: float, high: float, value: float, callback: Callable) -> HSlider:
-	label(caption,parent,18)
+	var readout:=label("%s  /  %s" % [caption,format_readout(id,value)],parent,18)
 	var node:=HSlider.new();node.min_value=low;node.max_value=high;node.step=1
-	node.value=value;node.custom_minimum_size=Vector2(300,34);node.value_changed.connect(func(value): host.audio.cue("scope"); callback.call(value))
-	parent.add_child(node);widgets[id]=node;return node
+	node.value=value;node.custom_minimum_size=Vector2(230,34)
+	node.tooltip_text="Use Left and Right arrow keys for fine adjustment."
+	node.value_changed.connect(func(next):
+		readout.text="%s  /  %s" % [caption,format_readout(id,next)]
+		callback.call(next))
+	# Cue only on release, not once per value during a drag.
+	node.drag_ended.connect(func(changed):
+		if changed:host.audio.cue("scope"))
+	node.gui_input.connect(func(event):
+		if event is InputEventKey and event.pressed and not event.echo and (event.is_action("ui_left") or event.is_action("ui_right")):
+			host.audio.cue("scope"))
+	parent.add_child(node);widgets[id]=node;widgets[id+"_readout"]=readout;return node
+func format_readout(id: String, value: float) -> String:
+	return "%d%s" % [roundi(value),"%" if id in ["focus","zoom"] else " deg"]
+func adapt_layout() -> void:
+	# Avoid off-screen controls at the largest text settings and narrow viewports.
+	if not is_instance_valid(body) or not is_instance_valid(nav):return
+	var available_width:=get_viewport_rect().size.x
+	var compact:=available_width < 760
+	body.vertical=compact
+	nav.vertical=true
+	for layout in split_rows:
+		if is_instance_valid(layout):layout.vertical=available_width<1260 or host.settings.text_scale>=1.3
+func split(parent: Node, separation: int=18) -> BoxContainer:
+	var row:=BoxContainer.new();row.add_theme_constant_override("separation",separation);parent.add_child(row);split_rows.append(row)
+	return row
 func build() -> void:
-	widgets.clear()
+	var focus_id: String=""
+	var focused:=get_viewport().gui_get_focus_owner()
+	for id in widgets:
+		if widgets[id]==focused:focus_id=id;break
+	widgets.clear();split_rows.clear()
 	for child in get_children():remove_child(child);child.queue_free()
 	viewport=null;evidence_root=null;evidence_camera=null;object_caption=null
 	var shell:=VBoxContainer.new();shell.add_theme_constant_override("separation",14);add_child(shell)
@@ -55,13 +104,14 @@ func build() -> void:
 	var title:=label("MIAMI METRO  |  TRACE LABORATORY",bar,26);title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button("close","Close workstation [Esc]",bar,host.close_forensics)
 	label("R3 / retained residue addendum     •     Local workstation record     •     Fictional forensic exercises",shell,17)
-	var row:=HBoxContainer.new();row.size_flags_vertical=Control.SIZE_EXPAND_FILL;row.add_theme_constant_override("separation",24);shell.add_child(row)
-	var nav:=VBoxContainer.new();nav.custom_minimum_size.x=220;row.add_child(nav)
+	body=BoxContainer.new();body.size_flags_vertical=Control.SIZE_EXPAND_FILL;body.add_theme_constant_override("separation",18);shell.add_child(body)
+	nav=BoxContainer.new();nav.custom_minimum_size.x=190;body.add_child(nav)
 	for entry in [["scope","Microscope"],["object","Examine packet"],["photos","Compare photographs"],["records","Case records"],["report","Comparisons / report"]]:
 		button(entry[0],entry[1],nav,select.bind(entry[0]))
 	button("harry","Ask Dad about R3",nav,ask_dad)
-	var scroll:=ScrollContainer.new();scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(scroll)
+	var scroll:=ScrollContainer.new();scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;body.add_child(scroll)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus=true
 	content=VBoxContainer.new();content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;content.add_theme_constant_override("separation",12);scroll.add_child(content)
 	message=label("",shell,18);message.custom_minimum_size.y=58
 	if tab=="scope":microscope()
@@ -69,32 +119,42 @@ func build() -> void:
 	elif tab=="photos":photographs()
 	elif tab=="records":records_view()
 	else:report_view()
-	widgets.close.grab_focus()
+	adapt_layout()
+	if not focus_id.is_empty() and widgets.has(focus_id) and widgets[focus_id].focus_mode!=Control.FOCUS_NONE and not (widgets[focus_id] is BaseButton and widgets[focus_id].disabled):
+		widgets[focus_id].grab_focus()
+	else:widgets.close.grab_focus()
 func select(page: String) -> void:
 	tab=page;build();host.sync_browser("FORENSICS / "+tab.to_upper())
 func eligible() -> bool:return host.state.stage==5
 func microscope() -> void:
 	label("OPTICAL BENCH / RETAINED SLIDES",content,24)
-	var row:=HBoxContainer.new();row.add_theme_constant_override("separation",20);content.add_child(row)
-	scope=preload("res://scripts/forensic_image.gd").new();scope.custom_minimum_size=Vector2(520,365);row.add_child(scope)
+	var row:=split(content,20)
+	scope=preload("res://scripts/forensic_image.gd").new();scope.custom_minimum_size=Vector2(400,330);scope.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(scope)
 	var controls:=VBoxContainer.new();controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(controls)
 	var slides:=OptionButton.new();slides.add_item("R3 • retained residue");slides.add_item("T-19 • packing reference")
 	slides.selected=0 if slide_id=="r3" else 1
-	slides.set_item_disabled(0,not eligible());slides.item_selected.connect(func(i):slide_id="r3" if i==0 else "control";update_scope())
-	controls.add_child(slides);widgets.slides=slides
-	if not eligible():slide_id="control";slides.selected=1
+	slides.set_item_disabled(0,not eligible());slides.item_selected.connect(func(i):switch_slide("r3" if i==0 else "control"))
+	option_style(slides);controls.add_child(slides);widgets.slides=slides
+	if not eligible():slide_id="control";focus_value=slide_focus[slide_id];slides.selected=1
 	var mag:=OptionButton.new()
 	for value in [40,100,400]:mag.add_item(str(value)+"x",value)
 	mag.selected=[40,100,400].find(power);mag.item_selected.connect(func(i):power=mag.get_item_id(i);update_scope())
-	controls.add_child(mag);widgets.magnification=mag
-	slider("focus","Fine focus",controls,0,100,focus_value*100,func(v):focus_value=v/100;update_scope())
+	option_style(mag);controls.add_child(mag);widgets.magnification=mag
+	slider("focus","Fine focus",controls,0,100,focus_value*100,func(v):focus_value=v/100;slide_focus[slide_id]=focus_value;update_scope())
 	var observations:=OptionButton.new()
 	for text in ["Angular grains / grooved fibres","Grooved blue fibres only","Uniform round red cells"]:observations.add_item(text)
 	observations.selected=observation;observations.item_selected.connect(func(i):observation=i)
-	controls.add_child(observations);widgets.observation=observations
+	option_style(observations);controls.add_child(observations);widgets.observation=observations
 	button("record_slide","Record optical observation",controls,record_slide)
 	label("Observe edges and internal markings. Focus each slide independently; magnification alone cannot make a blurred field legible.",content)
 	if not eligible():message.text="R3 is retained for follow-up after the Missing Sample report. The reference slide is available for calibration now."
+	update_scope()
+func switch_slide(next: String) -> void:
+	if next==slide_id:return
+	slide_focus[slide_id]=focus_value;slide_id=next;focus_value=slide_focus[slide_id]
+	message.text=""
+	widgets.focus.set_value_no_signal(focus_value*100)
+	widgets.focus_readout.text="Fine focus  /  "+format_readout("focus",focus_value*100)
 	update_scope()
 func update_scope() -> void:
 	scope.sample=slide_id;scope.magnification=power;scope.focus=focus_value;scope.queue_redraw()
@@ -106,11 +166,11 @@ func record_slide() -> void:
 	else:message.text="The field does not yet support that observation. Check resolution, focus and the visible structures."
 func object_view() -> void:
 	label("EVIDENCE EXAMINATION / R3 RETAINED PACKET",content,24)
-	var row:=HBoxContainer.new();content.add_child(row)
-	var container:=SubViewportContainer.new();container.custom_minimum_size=Vector2(610,390);container.stretch=true
+	var row:=split(content)
+	var container:=SubViewportContainer.new();container.custom_minimum_size=Vector2(450,350);container.size_flags_horizontal=Control.SIZE_EXPAND_FILL;container.stretch=true
 	container.mouse_filter=Control.MOUSE_FILTER_IGNORE;row.add_child(container)
 	viewport=SubViewport.new();viewport.size=Vector2i(610,390);viewport.own_world_3d=true
-	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;container.add_child(viewport)
+	viewport.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE;container.add_child(viewport)
 	var scene:=Node3D.new();viewport.add_child(scene)
 	var world:=WorldEnvironment.new();var env:=Environment.new();env.background_mode=Environment.BG_COLOR;env.background_color=Color("263b46")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color.WHITE;env.ambient_light_energy=.65;world.environment=env;scene.add_child(world)
@@ -142,17 +202,21 @@ func update_object() -> void:
 func record_label() -> void:
 	if not eligible():return
 	if absf(tilt_value)>25:message.text="Level the specimen enough to read the label.";return
+	var angle:=absf(wrapf(yaw_value,-180,180))
+	var visible_id: String="obverse" if angle<22 else "reverse" if angle>158 else ""
+	if zoom_value>=1.7 and not visible_id.is_empty() and visible_id in record.findings:
+		message.text="This label is already in your notebook.";return
 	if record.inspect(yaw_value,zoom_value):save("Visible label transcribed to the notebook.")
 	else:message.text="Bring a label into a readable front-facing view. Previously transcribed labels stay recorded."
 func photographs() -> void:
 	label("PHOTOGRAPH COMPARISON / FICTIONAL CASE IMAGES",content,24)
-	var row:=HBoxContainer.new();row.add_theme_constant_override("separation",18);content.add_child(row)
+	var row:=split(content)
 	for name in ["field","reference"]:
 		var column:=VBoxContainer.new();column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(column)
 		label("FIELD TAG / TECHNICIAN" if name=="field" else "PACKING REFERENCE / LAB",column,18)
 		var picture:=TextureRect.new();picture.texture=load("res://assets/forensics/"+name+".svg")
 		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.custom_minimum_size=Vector2(380,340);column.add_child(picture)
+		picture.custom_minimum_size=Vector2(280,290);column.add_child(picture)
 		if photo_zoom:picture.texture=load("res://assets/forensics/"+name+"_detail.svg")
 	button("photo_detail","Show full views" if photo_zoom else "Enlarge the markings",content,func():photo_zoom=not photo_zoom;select("photos"))
 	button("record_photos","Record common identifier and band pattern",content,record_photos,eligible() and photo_zoom)
@@ -184,7 +248,9 @@ func facts_text() -> String:
 	for id in record.findings:lines.append(record.FACTS[id])
 	return "No laboratory observations recorded." if lines.is_empty() else "\n".join(lines)
 func compare(id: String) -> void:
-	if record.compare(id):save("Comparison recorded. Choose what the combined evidence supports.");select("report")
+	if record.compare(id):
+		host.persist_forensics();select("report")
+		if host.forensic_warning.is_empty():message.text="Comparison recorded. Choose what the combined evidence supports."
 	else:message.text="That comparison is already recorded or lacks its observations. The notebook cannot invent an examination."
 func submit(hypothesis: String) -> void:
 	if not record.report(hypothesis):message.text="This report lacks its required examinations and comparisons, or has already been filed.";return

@@ -1,4 +1,5 @@
 extends RefCounted
+const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 const Lines = preload("res://scripts/voice_lines.gd")
 const WEB_CASE_KEY := "homicidal-tendencies-godot.case.v2"
 var stage: int = 0
@@ -63,11 +64,7 @@ func save_to(path: String) -> bool:
  var checkpoint_ok=false
  if browser_case:
   checkpoint_ok=JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(WEB_CASE_KEY)+","+JSON.stringify(serialized)+");return 'saved';}catch(e){return 'failed';}})()") == "saved"
- var f=FileAccess.open(path,FileAccess.WRITE)
- if f==null: return checkpoint_ok
- f.store_string(serialized)
- var ok=f.get_error()==OK
- f.close()
+ var ok=CheckpointIO.write_text(path,serialized)
  return checkpoint_ok if browser_case else ok
 func load_from(path: String) -> bool:
  var serialized
@@ -77,10 +74,10 @@ func load_from(path: String) -> bool:
   if not FileAccess.file_exists(path): return false
   serialized=FileAccess.get_file_as_string(path)
  var d=JSON.parse_string(serialized)
- if not d is Dictionary: return false
+ if not d is Dictionary or not (d.get("version") is int or d.get("version") is float): return false
  for key in ["stage","suspicion"]:
   var n=d.get(key)
-  if not (n is float or n is int) or not is_finite(n) or n!=int(n): return false
+  if not (n is float or n is int) or not is_finite(n) or n<0 or n>100 or n!=int(n): return false
  if d.stage<0 or d.stage>5 or d.suspicion<0 or d.suspicion>100: return false
  var candidate=get_script().new()
  if d.get("version")==1:
@@ -93,7 +90,7 @@ func load_from(path: String) -> bool:
  elif d.get("version")==2:
   var saved_trust=d.get("trust")
   if not (saved_trust is int or saved_trust is float): return false
-  if not is_finite(saved_trust) or saved_trust!=int(saved_trust) or saved_trust<0 or saved_trust>2: return false
+  if not is_finite(saved_trust) or saved_trust<0 or saved_trust>2 or saved_trust!=int(saved_trust): return false
   if not d.get("evidence") is Array or not d.get("comparisons") is Array: return false
   for id in d.evidence:
    if not id is String or not candidate.collect(id): return false

@@ -1,0 +1,85 @@
+extends SceneTree
+const CaseState = preload("res://scripts/case_state.gd")
+const StoryState = preload("res://scripts/story_state.gd")
+const ForensicState = preload("res://scripts/forensic_state.gd")
+const WetlandState = preload("res://scripts/wetland_state.gd")
+const SocialState = preload("res://scripts/social_state.gd")
+const Relationships = preload("res://scripts/relationship_state.gd")
+const Settings = preload("res://scripts/game_settings.gd")
+
+var failures := 0
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
+
+func _initialize() -> void:
+	var folder := "user://checkpoint-test-" + str(Time.get_ticks_usec())
+	var absolute := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_absolute(absolute) == OK, "Isolated test directory created")
+	var case_state := CaseState.new()
+	var story := StoryState.new()
+	var lab := ForensicState.new()
+	var field := WetlandState.new()
+	var social := SocialState.new()
+	var relationships := Relationships.new()
+	var cases := [
+		[case_state, case_state.collect.bind("file")],
+		[story, story.collect.bind("callback")],
+		[lab, lab.add.bind("photos")],
+		[field, field.collect.bind("field_lead")],
+		[social, social.credit_work.bind("file")],
+		[relationships, relationships.respond.bind("batista:custody",true)]
+	]
+	for i in range(cases.size()):
+		var state = cases[i][0]
+		var path := folder + "/record-" + str(i) + ".json"
+		var pending := ProjectSettings.globalize_path(path + ".pending")
+		check(state.save_to(path), "Initial save " + str(i))
+		var before := FileAccess.get_file_as_string(path)
+		check(cases[i][1].call(), "Valid progression " + str(i))
+		# A directory at the stage path prevents writing, without touching the
+		# existing file; that complete checkpoint must survive the failure.
+		check(DirAccess.make_dir_absolute(pending) == OK, "Simulated write failure setup")
+		check(not state.save_to(path), "Write failure reported " + str(i))
+		check(FileAccess.get_file_as_string(path) == before, "Previous save unchanged " + str(i))
+		check(DirAccess.remove_absolute(pending) == OK, "Remove simulated blocker")
+		check(state.save_to(path), "Replacement save succeeds " + str(i))
+		var after := FileAccess.get_file_as_string(path)
+		check(after != before and not FileAccess.file_exists(path + ".pending"), "Replacement committed without residue " + str(i))
+		var restored = state.get_script().new()
+		check(restored.load_from(path), "Replacement reloads " + str(i))
+		check(restored.save_to(path) and FileAccess.get_file_as_string(path) == after, "Reload preserves exact state " + str(i))
+		var invalid: Dictionary = JSON.parse_string(after)
+		invalid["version"] = {"broken": true}
+		var file := FileAccess.open(path,FileAccess.WRITE)
+		if file == null:
+			check(false,"Malformed checkpoint setup")
+		else:
+			file.store_string(JSON.stringify(invalid))
+			file.close()
+			check(not restored.load_from(path), "Malformed version rejected " + str(i))
+			check(restored.save_to(path) and FileAccess.get_file_as_string(path) == after, "Malformed load preserves current progress " + str(i))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+	var controls := folder + "/controls.cfg"
+	var settings := Settings.new(controls)
+	check(settings.rebind("interact",KEY_F),"Custom controls saved")
+	var control_before := FileAccess.get_file_as_string(controls)
+	var control_pending := ProjectSettings.globalize_path(controls + ".pending")
+	check(DirAccess.make_dir_absolute(control_pending) == OK,"Blocked config stage")
+	check(not settings.rebind("interact",KEY_G),"Failed keybinding save reported")
+	check(settings.bindings.interact == KEY_F and FileAccess.get_file_as_string(controls) == control_before,"Keybinding and previous configuration preserved")
+	DirAccess.remove_absolute(control_pending)
+	var cfg := ConfigFile.new()
+	cfg.set_value("settings","hints","invalid")
+	cfg.set_value("settings","master_volume",.4)
+	check(cfg.save(controls) == OK,"Wrong-type hints fixture")
+	var recovered := Settings.new(controls)
+	check(recovered.hints_enabled and is_equal_approx(recovered.master_volume,.4) and not recovered.load_warning.is_empty(),"Invalid hint keeps default without losing valid audio settings")
+	check(recovered.save() and recovered.load_warning.is_empty(),"Successful save clears obsolete warning")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(controls))
+	DirAccess.remove_absolute(absolute)
+	print("CHECKPOINT INTEGRITY: ", "PASS" if failures == 0 else "FAIL", " (", failures, " failures)")
+	quit(0 if failures == 0 else 1)

@@ -16,10 +16,16 @@ func _ready() -> void:
 		box(Vector3(x,.94,-6.95),Vector3(opening+.2,.1,.24),paper)
 		for i in range(15):
 			box(Vector3(x,1.05+i*.115,-6.98),Vector3(opening-.02,.055,.08),paper)
+		# Narrow ladder rails give the slats a believable full-height assembly.
+		for offset in [-opening*.32,opening*.32]:
+			box(Vector3(x+offset,1.85,-6.92),Vector3(.026,1.76,.025),cream)
 		var glazing:=material(Color(.72,.8,.77,.08))
 		glazing.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		glazing.cull_mode=BaseMaterial3D.CULL_DISABLED
-		box(Vector3(x,1.85,-7.01),Vector3(opening+.05,1.9,.025),glazing,true).get_node("Solid").collision_layer=1
+		glazing.roughness=.24
+		var pane:=box(Vector3(x,1.85,-7.01),Vector3(opening+.05,1.9,.025),glazing,true)
+		pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pane.get_node("Solid").collision_layer=1
 		box(Vector3(x,2.76,-6.96),Vector3(opening+.2,.12,.12),paper)
 	for x in [-8.94,8.94]:box(Vector3(x,1.5,-6.97),Vector3(.2,3,.16),paper,true)
 	box(Vector3(0,3.075,0),Vector3(18,.15,14),cream)
@@ -42,7 +48,11 @@ func _ready() -> void:
 	furnishing("televisionModern",Vector3(-8.35,.7,-3),1.1,PI/2)
 	for i in range(2):
 		notice_board(Vector3(-8.88,2.1,-4.6+i*1.4),"coastal_print_"+str(i+1),"Framed coastal print",Vector2(.8,.95),PI/2)
-	box(Vector3(-4.0,-.005,-3.0),Vector3(5.5,.025,4.4),Surfaces.surface("linen",Color("d8c8a7")))
+	# A stitched darker edge gives the rug shape without a second collision floor.
+	var rug_edge:=box(Vector3(-4.0,-.005,-3.0),Vector3(5.5,.025,4.4),Surfaces.surface("linen",Color("a79b80")))
+	rug_edge.name="LivingRugEdge"
+	var rug_field:=box(Vector3(-4.0,.007,-3.0),Vector3(5.25,.008,4.15),Surfaces.surface("linen",Color("d8c8a7")))
+	rug_field.name="LivingRugField"
 	var sofa:=interior("sofa_02",Vector3(-5.2,0,-4.7),2.4)
 	sofa.name="LivingSofa";prop_collision(sofa)
 	var seat:=interior("modern_arm_chair_01",Vector3(-2.8,0,-4.3),.9,-.8)
@@ -129,6 +139,10 @@ func _ready() -> void:
 	box(Vector3(6.4,.23,-4.9),Vector3(2.0,.46,2.5),wood,true)
 	box(Vector3(6.4,.5,-4.9),Vector3(1.95,.22,2.45),Surfaces.surface("linen",Color("ccc8b4")))
 	box(Vector3(6.4,.65,-4.45),Vector3(1.98,.08,1.55),Surfaces.surface("linen",Color("66776d")))
+	# A folded upper edge and narrow foot seam read as linen rather than a hard slab.
+	var folded_blanket:=box(Vector3(6.4,.699,-5.12),Vector3(1.98,.018,.2),Surfaces.surface("linen",Color("86978a")))
+	folded_blanket.name="BedLinenFold"
+	box(Vector3(6.4,.693,-3.78),Vector3(1.93,.008,.035),Surfaces.surface("linen",Color("53675c")))
 	box(Vector3(6.4,.65,-6.2),Vector3(2.1,1.3,.12),wood,true)
 	for x in [5.9,6.9]:box(Vector3(x,.66,-5.8),Vector3(.8,.18,.48),Surfaces.surface("linen",Color("eee3ca")))
 	for x in [4.85,7.95]:
@@ -153,5 +167,8 @@ func _ready() -> void:
 	# Keep all new detail on existing surfaces, out of preparation/travel routes.
 	for x in [-.3,.45,2.7,3.4]:furnishing("books",Vector3(x,1.59,.6),.35)
 	for x in [-8.88,8.88]:box(Vector3(x,.06,0),Vector3(.06,.12,13.8),paper)
+	# Ground the remaining walls with the same painted skirting; no solid geometry.
+	for z in [-6.88,6.88]:box(Vector3(0,.06,z),Vector3(17.7,.12,.045),paper)
+	for x in [3.91,4.09]:box(Vector3(x,.06,-3.08),Vector3(.025,.12,7.94),paper)
 	batch_static_boxes()
 	batch_static_props()

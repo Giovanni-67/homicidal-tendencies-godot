@@ -1,4 +1,5 @@
 extends RefCounted
+const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 const MIX_KEY := "homicidal-tendencies-godot.mix.v1"
 const LEVELS := ["master_volume","dialogue_volume","music_volume","ambient_volume","sfx_volume"]
 const DEFAULTS := {"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"interact":KEY_E,"crouch":KEY_C,"peek_left":KEY_Z,"peek_right":KEY_X,"camera":KEY_V,"notebook":KEY_J,"hint":KEY_H}
@@ -15,8 +16,9 @@ var path: String
 var load_warning: String = ""
 func _init(save_path: String = "user://controls.cfg") -> void:
 	path = save_path
-	var cfg = ConfigFile.new()
-	if cfg.load(path) == OK:
+	var cfg := ConfigFile.new()
+	var load_result := cfg.load(path) if FileAccess.file_exists(path) else ERR_FILE_NOT_FOUND
+	if load_result == OK:
 		var proposed := {}
 		for action in DEFAULTS: proposed[action] = cfg.get_value("bindings", action, DEFAULTS[action])
 		if _valid(proposed): bindings = proposed
@@ -25,10 +27,14 @@ func _init(save_path: String = "user://controls.cfg") -> void:
 		if (scale_value is float or scale_value is int) and is_finite(scale_value): text_scale = clampf(scale_value, 1.0, 1.5)
 		var sens_value = cfg.get_value("settings", "sensitivity", 1.0)
 		if (sens_value is float or sens_value is int) and is_finite(sens_value): sensitivity = clampf(sens_value, 0.3, 2.0)
-		hints_enabled = cfg.get_value("settings", "hints", true) == true
+		var hints_value = cfg.get_value("settings", "hints", true)
+		if hints_value is bool: hints_enabled = hints_value
+		else: load_warning = "Invalid saved settings; defaults restored where needed."
 		for channel in LEVELS:
 			var value = cfg.get_value("settings",channel,get(channel))
 			if (value is float or value is int) and is_finite(value): set(channel,clampf(value,0,1))
+	elif load_result != ERR_FILE_NOT_FOUND:
+		load_warning = "Saved settings could not be read; defaults restored."
 	# File saves in the web export flush asynchronously. Mirror just the five
 	# sliders for immediate reloads, retaining the config as the legacy fallback.
 	if OS.has_feature("web") and path=="user://controls.cfg":
@@ -66,7 +72,9 @@ func save() -> bool:
 		cfg.set_value("settings",channel,get(channel))
 	if OS.has_feature("web") and path=="user://controls.cfg":
 		JavaScriptBridge.eval("(()=>{try{localStorage.setItem('"+MIX_KEY+"',"+JSON.stringify(JSON.stringify(levels))+")}catch(e){}})()")
-	return cfg.save(path) == OK
+	var ok := CheckpointIO.write_config(path,cfg)
+	if ok: load_warning = ""
+	return ok
 func rebind(action: String, key: int) -> bool:
 	if not DEFAULTS.has(action): return false
 	var proposed := bindings.duplicate()
