@@ -29,12 +29,30 @@ func verify() -> void:
 	var space=swamp.get_world_3d().direct_space_state
 	var bark_batches:=0
 	var leaf_batches:=0
+	var water_surfaces:=0
+	var reed_batches:=0
+	var water_material: ShaderMaterial
 	for child in swamp.get_children():
+		if child is MeshInstance3D and child.get_meta("surface_kind","")=="marsh_water":
+			water_surfaces+=1
+			check(child.mesh is BoxMesh and child.mesh.size.is_equal_approx(Vector3(12,.012,35.8)) and child.get_child_count()==0,"Water stays shallow, opaque geometry without collision")
+			check(child.material_override is ShaderMaterial,"Water retains the shared ripple shader")
+			var shader: ShaderMaterial=child.material_override
+			if water_material==null:water_material=shader
+			check(shader==water_material and is_equal_approx(float(shader.get_shader_parameter("ripple_strength")),.035) and is_equal_approx(float(shader.get_shader_parameter("sky_reflection")),.63),"Both water surfaces share bounded ripple and reflection settings")
 		if child is MultiMeshInstance3D:
 			var color: Color=child.material_override.albedo_color
 			if color==Color("65533c"):bark_batches+=1
 			if color==Color("3e552f"):leaf_batches+=1
+			if child.get_meta("vegetation_kind","")=="grass_leafsLarge":
+				reed_batches+=1
+				check(child.multimesh.instance_count==190 and child.get_child_count()==0 and child.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"New shoreline reeds remain decoration in the existing non-solid batch")
 	check(bark_batches>=2 and leaf_batches>=2,"Bark and leaves retain separate surface materials in both tree families")
+	check(water_surfaces==2 and reed_batches>0,"Wetland polish adds no layered water surfaces")
+	var deck: StaticBody3D=swamp.get_node("ContinuousDeckCollision")
+	var deck_collision: CollisionShape3D=deck.get_child(0)
+	var deck_shape: BoxShape3D=deck_collision.shape
+	check(deck.position.is_equal_approx(Vector3(0,0,10.37)) and deck_shape.size.is_equal_approx(Vector3(2.4,.3,7.46)) and deck.collision_layer==17,"Existing boardwalk collision is unchanged")
 	var ground=PhysicsRayQueryParameters3D.create(Vector3(0,2,12),Vector3(0,-1,12),1)
 	check(not space.intersect_ray(ground).is_empty(),"Arrival boardwalk has solid collision")
 	var cover=PhysicsRayQueryParameters3D.create(Vector3(5.3,.8,-4),Vector3(5.3,.8,-9),16)

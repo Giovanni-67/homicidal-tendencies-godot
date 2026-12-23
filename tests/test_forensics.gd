@@ -60,9 +60,14 @@ func verify() -> void:
 	screen.switch_slide("control")
 	check(is_equal_approx(screen.focus_value,.24),"Switching back restores the reference adjustment")
 	check(screen.widgets.record_slide.has_theme_stylebox_override("focus"),"Workstation buttons have an explicit keyboard focus indicator")
+	var slider: Control=screen.widgets.focus
+	slider.grab_focus()
+	check(slider.get_node(slider.focus_next)==screen.widgets.observation and slider.get_node(slider.focus_previous)==screen.widgets.magnification,"Keyboard traversal visits slider controls in displayed order")
+	check(screen.widgets.focus_readout.get_theme_color("font_color")==Color("82470e"),"Focused adjustment also highlights its numeric readout")
 	game.settings.text_scale=1.5
 	screen.select("scope");await process_frame;await process_frame
-	check(screen.split_rows[0].vertical and screen.widgets.record_slide.get_theme_font_size("font_size")>=25,"Enlarged text stacks microscope controls and respects text size")
+	check(not screen.uses_stacked_layout(1280,1.5) and screen.uses_stacked_layout(1024,1.5),"Desktop enlarged view keeps specimen and controls together; narrower view stacks")
+	check(screen.split_rows[0].vertical==screen.uses_stacked_layout(screen.get_viewport_rect().size.x,1.5) and screen.widgets.record_slide.get_theme_font_size("font_size")>=25,"Enlarged controls use the viewport-aware layout and text size")
 	game.settings.text_scale=initial_scale
 	game.forensic_screen.select("object");await process_frame
 	var view=game.forensic_screen.viewport
@@ -72,6 +77,8 @@ func verify() -> void:
 	check(not is_instance_valid(view),"Inspection viewport is actually freed after changing tabs")
 	game.forensic_screen.select("photos");await process_frame
 	check(game.forensic_screen.widgets.has("photo_detail"),"Photographs support a real detail view")
+	var detail: Control=screen.widgets.photo_detail
+	check(screen.widgets.record_photos.disabled and detail.get_node(detail.focus_next)==screen.widgets.close,"Keyboard traversal skips an unavailable photograph-record action and wraps")
 	screen.widgets.photo_detail.grab_focus()
 	screen.widgets.photo_detail.pressed.emit()
 	await process_frame

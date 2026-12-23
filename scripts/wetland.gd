@@ -19,13 +19,14 @@ func _ready() -> void:
 	haze.sky_curve=.22;haze.sun_angle_max=0.0
 	var sky:=Sky.new();sky.radiance_size=Sky.RADIANCE_SIZE_64;sky.sky_material=haze
 	atmosphere.sky=sky;atmosphere.background_mode=Environment.BG_SKY
-	atmosphere.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;atmosphere.ambient_light_color=Color("9da990");atmosphere.ambient_light_energy=.35
+	# Cooler diffuse sky light keeps the sunlit ochre reeds distinct from shadowed water.
+	atmosphere.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;atmosphere.ambient_light_color=Color("a4b1b6");atmosphere.ambient_light_energy=.38
 	atmosphere.ambient_light_sky_contribution=0.0
 	atmosphere.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	atmosphere.fog_enabled=true;atmosphere.fog_light_color=Color("b5c0ad");atmosphere.fog_density=.015
+	atmosphere.fog_enabled=true;atmosphere.fog_light_color=Color("bec7bb");atmosphere.fog_density=.015
 	atmosphere.fog_sky_affect=.18
 	env.environment=atmosphere;add_child(env)
-	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-26,-38,0);sun.light_color=Color("ffe2b3");sun.light_energy=.8
+	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-26,-38,0);sun.light_color=Color("ffe2b3");sun.light_energy=.88
 	sun.shadow_enabled=true;sun.directional_shadow_max_distance=34;add_child(sun)
 	# One walkable shallow bed. Bank boundaries are visible dense hedges, not hidden walls.
 	var mud:=ShaderMaterial.new();var shader:=Shader.new()
@@ -35,21 +36,61 @@ varying vec3 world;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0)),f.x),f.y);}
 void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
-void fragment(){float n=noise(world.xz*1.7)*0.7+noise(world.xz*28.0)*0.3;ALBEDO=tint.rgb*(0.68+n*0.5);ROUGHNESS=0.5+n*0.35;}
+void fragment(){
+	vec2 p=world.xz;
+	float clay=noise(p*1.7);
+	float grit=noise(p*28.0);
+	float n=clay*.7+grit*.3;
+	vec3 damp=tint.rgb*vec3(.83,.89,.81);
+	vec3 dry=tint.rgb*vec3(1.19,1.09,.94);
+	ALBEDO=mix(damp,dry,smoothstep(.24,.8,clay))*(.77+n*.38);
+	ROUGHNESS=mix(.54,.84,smoothstep(.25,.8,clay));
+}
 """
 	mud.shader=shader
 	box(Vector3(0,-.17,0),Vector3(28,.3,36),mud,true).name="ShallowMudBed"
 	var water:=ShaderMaterial.new();var waves:=Shader.new()
-	waves.code="shader_type spatial; varying vec3 world; void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;} void fragment(){float ripple=sin(world.x*3.0+TIME*.55+sin(world.z*1.7))*sin(world.z*4.5-TIME*.4); float grazing=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0); ALBEDO=mix(vec3(.055,.105,.075),vec3(.32,.39,.35),grazing*.55)+ripple*.007;NORMAL_MAP=vec3(.5+ripple*.035,.5+sin(world.x*4.0-TIME*.4)*.035,1.0);ROUGHNESS=.3;METALLIC=.05;}"
+	# Two opaque surfaces remain the entire water rendering budget. Small
+	# crossing ripples reflect the sky and fade into silt at both bank edges.
+	waves.code="""shader_type spatial;
+uniform float ripple_strength : hint_range(0.0,0.08) = 0.035;
+uniform float sky_reflection : hint_range(0.0,1.0) = 0.63;
+varying vec3 world;
+void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
+void fragment(){
+	vec2 p=world.xz;
+	float a=dot(p,vec2(4.4,2.1))-TIME*.65;
+	float b=dot(p,vec2(-2.6,5.0))+TIME*.44;
+	float ripple=sin(a)*.54+sin(b)*.32+sin(p.y*1.1+p.x*.6+TIME*.18)*.14;
+	float bank=max(1.0-smoothstep(2.0,3.9,abs(p.x)),smoothstep(11.2,14.0,abs(p.x)));
+	float sediment=.5+.5*sin(p.y*.68+p.x*.41+sin(p.y*.27)*1.1);
+	vec3 shallow=mix(vec3(.085,.125,.069),vec3(.127,.151,.080),sediment);
+	vec3 deep=vec3(.050,.104,.084);
+	vec3 base=mix(deep,shallow,bank*.85);
+	float grazing=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0);
+	float glint=pow(clamp(ripple,0.0,1.0),3.0)*grazing*.033;
+	ALBEDO=mix(base,vec3(.29,.37,.39),grazing*sky_reflection)+vec3(.009)*ripple+vec3(1.0,.89,.71)*glint;
+	NORMAL_MAP=vec3(.5+(cos(a)*.92-cos(b)*.60)*ripple_strength,.5+(cos(a)*.51+cos(b)*1.03)*ripple_strength,1.0);
+	ROUGHNESS=mix(.27,.48,bank);
+	METALLIC=.03;
+}
+"""
 	water.shader=waves
-	for x in [-8,8]:box(Vector3(x,-.005,0),Vector3(12,.012,35.8),water)
+	water.set_shader_parameter("ripple_strength",.035)
+	water.set_shader_parameter("sky_reflection",.63)
+	for x in [-8,8]:
+		var surface:=box(Vector3(x,-.005,0),Vector3(12,.012,35.8),water)
+		surface.set_meta("surface_kind","marsh_water")
 	# Narrow raised mud trail and a low boardwalk at the service landing.
 	for section in [[Vector3(-2,.015,3),Vector3(3,.04,15)],[Vector3(-.5,.015,-10),Vector3(6,.04,7)],[Vector3(5,.015,-6),Vector3(6,.04,11)]]:box(section[0],section[1],mud)
 	# Sun-bleached planks and darker damp rails distinguish this dock from
 	# apartment oak. Two materials still batch, and share the same tiny texture.
 	var deck_wood:=Surfaces.surface("oak",Color("bac2b6"))
 	var rail_wood:=Surfaces.surface("oak",Color("909c91"))
-	for i in range(34):box(Vector3(0,.07,14-i*.22),Vector3(2.4,.16,.2),deck_wood)
+	for i in range(34):
+		# Unevenly weathered boards, no extra mesh or collider.
+		var finish:=rail_wood if i%7 in [0,3] else deck_wood
+		box(Vector3(0,.07,14-i*.22),Vector3(2.4,.16,.2),finish)
 	var deck:=StaticBody3D.new();deck.name="ContinuousDeckCollision";deck.collision_layer=17;deck.position=Vector3(0,0,10.37);add_child(deck)
 	var deck_collision:=CollisionShape3D.new();var deck_shape:=BoxShape3D.new();deck_shape.size=Vector3(2.4,.3,7.46);deck_collision.shape=deck_shape;deck.add_child(deck_collision)
 	box(Vector3(0,.01,6.2),Vector3(2.4,.12,1.4),deck_wood,true).rotation.x=-.12
@@ -96,6 +137,16 @@ void fragment(){float n=noise(world.xz*1.7)*0.7+noise(world.xz*28.0)*0.3;ALBEDO=
 		var side: float=-1 if i%2==0 else 1
 		var pos:=Vector3(side*rng.randf_range(8.5,12.5),-.02,rng.randf_range(-16,16))
 		reeds.append(Transform3D(Basis(Vector3.UP,rng.randf_range(-PI,PI)).scaled(Vector3(.18,rng.randf_range(.85,1.7),.18)),pos))
+	# Low broken groups along the outer waterline, apart from the walkable
+	# trail and evidence stations. Added to the existing opaque reed batch.
+	for side in [-1,1]:
+		for island in range(5):
+			for blade in range(3):
+				var z:= -13.5+float(island)*6.4+float(blade)*.41
+				var x:=float(side)*(11.3+.32*sin(float(island)*1.7+float(blade)))
+				var pos:=Vector3(x,-.015,z)
+				var height:=.22+.12*(.5+.5*sin(float(island)+float(blade)*1.8))
+				reeds.append(Transform3D(Basis(Vector3.UP,float(blade)*1.9+float(island)).scaled(Vector3(.23,height,.23)),pos))
 	vegetation("grass_leafsLarge",reeds)
 	# Evidence remains physical, numbered and reachable from navigable ground.
 	var cooler:=box(Vector3(-2,.23,-10),Vector3(.9,.42,.5),material(Color("b7c6bf")),true);cooler.name="R3Cooler"
@@ -172,7 +223,9 @@ func vegetation(id: String, placements: Array[Transform3D]) -> void:
 			batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if id.begins_with("grass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			batch.material_override=material(Color("65533c") if bark else Color("3e552f") if id.begins_with("tree") else Color("57633b"))
 			batch.material_override.vertex_color_use_as_albedo=true
-			batch.visibility_range_end=55;add_child(batch)
+			batch.visibility_range_end=55
+			batch.set_meta("vegetation_kind",id)
+			add_child(batch)
 	source.queue_free()
 func initialize(player: CharacterBody3D, _record: RefCounted) -> void:
 	target=player

@@ -7,6 +7,12 @@ var wood := Surfaces.surface("oak",Color("cbb693"))
 var paper := material(Color("e2decb"))
 var screen := material(Color("244d53"), true)
 var actors: Array = []
+# Per-room finishes retain the imported textures, without altering cached GLTF
+# resources or creating a new material for every repeated chair/stool.
+var seating_finishes: Dictionary = {}
+var stool_finish: StandardMaterial3D
+var workstation_display_material: StandardMaterial3D
+var workstation_display_mesh: QuadMesh
 func batch_static_boxes() -> void:
 	# Only direct, stationary opaque boxes. Keep their original nodes/colliders
 	# for interactions and physics; moving doors, imported art and glass stay separate.
@@ -155,7 +161,7 @@ func wall_clock(pos: Vector3, yaw: float=0) -> void:
 		tick.rotation.z=-angle
 	var minute:=door_detail(holder,Vector3(.045,.055,.03),Vector3(.014,.15,.008),dark,"MinuteHand");minute.rotation.z=-.65
 	door_detail(holder,Vector3(-.045,.0,.04),Vector3(.12,.018,.008),dark,"HourHand")
-func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> void:
+func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
 	label.position = pos
@@ -166,6 +172,7 @@ func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> vo
 	label.shaded = true
 	label.rotation.y = yaw
 	add_child(label)
+	return label
 func interact(id: String, label: String, pos: Vector3, size: Vector3, solid: bool = false) -> void:
 	var body := StaticBody3D.new()
 	body.position = pos
@@ -198,7 +205,62 @@ func imported(path: String, pos: Vector3, desired_width: float, desired_height: 
 		placement.set_meta("prop_size",bounds.size*factor)
 	placement.position = pos
 	placement.set_meta("prop_source",path)
+	if path.ends_with("/metal_stool_01_1k.gltf"):
+		for visual in model.find_children("*","MeshInstance3D",true,false):
+			for surface in range(visual.mesh.get_surface_count()):
+				var original=visual.get_active_material(surface)
+				if not original is StandardMaterial3D:continue
+				if stool_finish==null:
+					stool_finish=original.duplicate()
+					# Keep the worn metal/wood maps but avoid crushed, mirror-dark legs
+					# in the low-intensity Compatibility renderer's interior reflections.
+					stool_finish.metallic=.38
+					stool_finish.roughness=.82
+				visual.set_surface_override_material(surface,stool_finish)
 	return placement
+
+func add_workstation_display(monitor: Node3D, width: float) -> void:
+	if workstation_display_material==null:
+		# A small, reusable, purely decorative desktop texture. No case data, text,
+		# real records, animation, or screen-capture viewport is involved.
+		var canvas:=Image.create(256,116,false,Image.FORMAT_RGBA8)
+		canvas.fill(Color("394e59"))
+		canvas.fill_rect(Rect2i(3,3,250,106),Color("819196"))
+		canvas.fill_rect(Rect2i(3,3,250,11),Color("304f61"))
+		canvas.fill_rect(Rect2i(9,7,54,3),Color("c3d2d2"))
+		for x in [230,237,244]:canvas.fill_rect(Rect2i(x,6,4,4),Color("8ca7b1"))
+		canvas.fill_rect(Rect2i(7,18,52,86),Color("546b76"))
+		for y in [25,39,53,67,81]:
+			canvas.fill_rect(Rect2i(11,y,6,6),Color("a6b4b1"))
+			canvas.fill_rect(Rect2i(22,y+1,29,3),Color("91a5aa"))
+		canvas.fill_rect(Rect2i(63,18,186,86),Color("abb6b3"))
+		canvas.fill_rect(Rect2i(67,22,178,12),Color("627f89"))
+		for x in [73,125,183]:canvas.fill_rect(Rect2i(x,26,34,3),Color("bbc9c7"))
+		for i in range(6):
+			var y:=37+i*10
+			if i%2==0:canvas.fill_rect(Rect2i(67,y,178,9),Color("bbc3bd"))
+			canvas.fill_rect(Rect2i(73,y+3,31,3),Color("6a8188"))
+			canvas.fill_rect(Rect2i(125,y+3,35+(i%3)*5,3),Color("889e9e"))
+			canvas.fill_rect(Rect2i(184,y+2,7,5),Color("b4a66e") if i==2 else Color("718e83"))
+		canvas.fill_rect(Rect2i(3,108,250,5),Color("375a69"))
+		canvas.fill_rect(Rect2i(8,109,36,2),Color("829b9e"))
+		canvas.generate_mipmaps()
+		workstation_display_material=StandardMaterial3D.new()
+		workstation_display_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		workstation_display_material.albedo_texture=ImageTexture.create_from_image(canvas)
+		workstation_display_material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		workstation_display_mesh=QuadMesh.new()
+		workstation_display_mesh.size=Vector2(.92,.405)
+	# These ratios fit the reviewed monitor.glb's recessed face, not its bezel.
+	# The positive Z offset is above the original screen but behind the bezel rim.
+	var display:=MeshInstance3D.new()
+	display.name="WorkstationDisplay"
+	display.mesh=workstation_display_mesh
+	display.material_override=workstation_display_material
+	display.scale=Vector3.ONE*width
+	display.position=Vector3(0,width*.3845,width*.0016)
+	display.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	monitor.add_child(display)
 func desk(pos: Vector3, owner: String, include_chair: bool = true) -> void:
 	var table := imported("res://assets/props/metal_office_desk/metal_office_desk_1k.gltf", pos, 1.8)
 	# Fit the real desk to the authored 80cm working height; no floating overlay.
@@ -214,7 +276,12 @@ func desk(pos: Vector3, owner: String, include_chair: bool = true) -> void:
 		file.rotation.y = i * 0.12
 	desktop_prop("office-phone",pos+Vector3(.64,.805,-.15),.26)
 	box(pos+Vector3(.53,.845,.38),Vector3(.45,.09,.035),dark)
-	sign_text(owner,pos+Vector3(.53,.845,.401),9)
+	var plaque:=sign_text(owner,pos+Vector3(.53,.845,.401),9)
+	# Higher raster resolution at the same physical type size keeps desk names
+	# crisp without making sign geometry, hit targets or text content bigger.
+	plaque.font_size=36
+	plaque.pixel_size=.0015
+	plaque.shaded=false
 	if include_chair:chair(pos+Vector3(0,0,1.0), true)
 func actor(id: String, pos: Vector3, yaw: float = 0.0, seated: bool = false) -> void:
 	var model = load("res://scripts/cast.gd").new()
@@ -245,19 +312,34 @@ func chair(pos: Vector3, blue: bool = false, yaw: float = PI, occupant: String =
 	# furniture box would swallow lower interaction rays aimed at the actor.
 	if occupant.is_empty(): prop_collision(seat)
 	else: seat.set_meta("occupant",occupant)
-	if not blue:
-		for mesh in seat.find_children("*","MeshInstance3D",true,false):
-			for surface in range(mesh.mesh.get_surface_count()):
-				var original: Material = mesh.get_active_material(surface)
-				if original.resource_name == "Chair":
-					var upholstery := original.duplicate()
-					upholstery.albedo_color = Color("384543")
-					mesh.set_surface_override_material(surface,upholstery)
+	for mesh in seat.find_children("*","MeshInstance3D",true,false):
+		for surface in range(mesh.mesh.get_surface_count()):
+			var original: Material = mesh.get_active_material(surface)
+			if not original is StandardMaterial3D:continue
+			var label:=original.resource_name
+			if label not in ["Chair","Black","Grey"]:continue
+			var key:=label+str(blue if label=="Chair" else false)
+			if not seating_finishes.has(key):
+				var finish: StandardMaterial3D=original.duplicate()
+				# Painted polymer, fabric and steel should not share a shiny black
+				# metallic surface. Preserve the model's existing mesh and silhouette.
+				match label:
+					"Chair":
+						finish.albedo_color=Color("345a83") if blue else Color("384543")
+						finish.metallic=0.0;finish.roughness=.92
+					"Black":
+						finish.albedo_color=Color("364043")
+						finish.metallic=.05;finish.roughness=.78
+					"Grey":
+						finish.metallic=.35;finish.roughness=.54
+				seating_finishes[key]=finish
+			mesh.set_surface_override_material(surface,seating_finishes[key])
 
 func desktop_prop(id: String, pos: Vector3, width: float) -> Node3D:
 	var prop := imported("res://assets/props/reviewed/"+id+".glb",pos,width)
 	prop.name = id.replace("-","_")
 	prop.add_to_group("desktop_prop")
+	if id=="monitor":add_workstation_display(prop,width)
 	return prop
 
 func furnishing(id: String, pos: Vector3, width: float, yaw: float = 0.0) -> Node3D:
@@ -322,17 +404,21 @@ func mounted_sign(id: String, title: String, lines: String, pos: Vector3, size: 
 	holder.add_to_group("readable_sign");add_child(holder)
 	var frame:=MeshInstance3D.new();var mesh:=BoxMesh.new()
 	mesh.size=Vector3(size.x,size.y,.045);frame.mesh=mesh
-	var face:=material(Color("e9e5d5"));face.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	var face:=material(Color("304951") if lines.is_empty() else Color("d5d3c6"));face.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	frame.material_override=face;holder.add_child(frame)
 	for heading in [true,false]:
 		var text:=title if heading else lines
 		if text.is_empty():continue
 		var label:=Label3D.new();label.text=text
 		label.font_size=56 if heading else 40
-		label.pixel_size=.002;label.modulate=Color("172e37")
+		label.pixel_size=.002;label.modulate=Color("e4e6d9") if heading else Color("172e37")
 		label.outline_size=0;label.shaded=false
-		label.position=Vector3(0,size.y*.3 if heading and not lines.is_empty() else -.1 if not heading else 0,.026)
+		label.position=Vector3(0,size.y*.3 if heading and not lines.is_empty() else -.1 if not heading else 0,.03)
 		holder.add_child(label)
+	if not lines.is_empty():
+		var header:=material(Color("304951"));header.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		var header_pane:=door_detail(holder,Vector3(0,size.y*.3,.025),Vector3(size.x-.06,minf(.23,size.y*.30),.004),header,"SignHeader")
+		header_pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
 func fan(pos: Vector3) -> void:
 	cylinder(pos,.035,.4,cream)

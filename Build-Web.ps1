@@ -4,7 +4,7 @@ function Run-Godot([string[]]$Arguments) {
     $output = @(& $Godot --headless --path $PSScriptRoot @Arguments 2>&1)
     $code = $LASTEXITCODE
     $output | Write-Output
-    if ($code -ne 0 -or ($output -match '^(SCRIPT ERROR|ERROR):')) { throw 'Godot check failed; inspect output above.' }
+    if ($code -ne 0 -or ($output -match '^(SCRIPT ERROR|SHADER ERROR|ERROR):')) { throw 'Godot check failed; inspect output above.' }
 }
 Run-Godot @('--editor','--import')
 # Reimport new scene dependencies before retiring old image files: otherwise an

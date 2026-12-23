@@ -79,6 +79,23 @@ func _initialize() -> void:
 	var recovered := Settings.new(controls)
 	check(recovered.hints_enabled and is_equal_approx(recovered.master_volume,.4) and not recovered.load_warning.is_empty(),"Invalid hint keeps default without losing valid audio settings")
 	check(recovered.save() and recovered.load_warning.is_empty(),"Successful save clears obsolete warning")
+	# Complete web checkpoint uses the same encoding as controls.cfg. Check
+	# full restore and prove partial/wrong-type mirrors leave all fields intact.
+	recovered.text_scale = 1.1
+	recovered.sensitivity = 1.5
+	recovered.hints_enabled = false
+	check(recovered.rebind("interact",KEY_F),"Web checkpoint source rebind")
+	recovered.dialogue_volume = .35
+	var encoded := recovered._config().encode_to_text()
+	var mirrored := Settings.new(folder + "/new-controls.cfg")
+	check(mirrored._restore_web_config(encoded),"Complete synchronous web config restored")
+	check(mirrored.bindings.interact == KEY_F and is_equal_approx(mirrored.text_scale,1.1) and is_equal_approx(mirrored.sensitivity,1.5) and not mirrored.hints_enabled and is_equal_approx(mirrored.master_volume,.4) and is_equal_approx(mirrored.dialogue_volume,.35),"All settings and bindings preserved in web encoding")
+	var malformed := recovered._config()
+	malformed.erase_section_key("settings","text_scale")
+	malformed.set_value("settings","master_volume",0.0)
+	check(not mirrored._restore_web_config(malformed.encode_to_text()) and mirrored._config().encode_to_text() == encoded,"Partial mirror cannot mutate otherwise valid settings")
+	malformed.set_value("settings","text_scale","invalid")
+	check(not mirrored._restore_web_config(malformed.encode_to_text()) and mirrored._config().encode_to_text() == encoded,"Wrong-type web data cannot shadow valid settings")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(controls))
 	DirAccess.remove_absolute(absolute)
 	print("CHECKPOINT INTEGRITY: ", "PASS" if failures == 0 else "FAIL", " (", failures, " failures)")

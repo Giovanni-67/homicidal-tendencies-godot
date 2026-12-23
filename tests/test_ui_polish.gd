@@ -28,6 +28,12 @@ func verify() -> void:
 	check("N notebook" in game.visible_body and "F inspect" in game.visible_body,"About uses current bindings")
 	game._input(escape_key())
 	check(game.active_dialog == "HOMICIDAL TENDENCIES","Esc returns from About before play")
+	var title_column: VBoxContainer = game.modal.get_child(0).get_child(0)
+	var primary: Button = title_column.get_child(2)
+	var secondary: Button = title_column.get_child(3)
+	check(game.modal.position.x < 200 and game.modal.size.x < 760,"Title composition leaves the environment visible")
+	check(primary.get_theme_stylebox("normal").bg_color != secondary.get_theme_stylebox("normal").bg_color,"Primary case action stands out without changing choice order")
+	check(root.gui_get_focus_owner() == primary,"Title card preserves keyboard-first choice")
 
 	game.show_settings()
 	var settings_button: Button = game.modal.get_child(0).get_child(0).get_child(3)
@@ -53,6 +59,31 @@ func verify() -> void:
 	game.settings.text_scale = 1.5
 	game.apply_hud_text_size()
 	check(game.status.get_theme_font_size("font_size") == 27 and game.prompt.get_theme_font_size("font_size") == 36 and game.voice_subtitle.get_theme_font_size("font_size") == 36,"Readable HUD and captions respect 150 percent text")
+	game.prompt.text = "Short interaction"
+	game.layout_hud_label(game.prompt,800,200)
+	check(game.prompt.size.x < 600,"Short prompts do not cover unrelated portions of the scene")
+	game.notify("Short notice")
+	check(game.toast.size.x < 500,"Short notices use a compact contrast backing")
+	# Freeze gameplay updates while testing a representative one-line prompt
+	# and tutorial notice in both normal and larger text modes.
+	game.set_process(false)
+	for scale in [1.0,1.5]:
+		game.settings.text_scale = scale
+		game.prompt.text = "[E] Read chain-of-custody file"
+		game.toast.text = "Start with the file on the desk in front of you. [E] Inspect / [J] Notebook."
+		game.voice_subtitle.hide()
+		game.toast.show()
+		game.prompt.show()
+		game.apply_hud_text_size()
+		for i in range(3): await process_frame
+		game.position_hud_overlays()
+		check(game.prompt.size.y <= 60*scale and game.toast.size.y <= 65*scale,"Single-line HUD backing remains compact at each text scale")
+		check(not game.prompt.get_rect().intersects(game.toast.get_rect()),"Prompt and toast never overlap")
+		game.voice_subtitle.show()
+		game.position_hud_overlays()
+		check(not game.prompt.get_rect().intersects(game.voice_subtitle.get_rect()) and not game.toast.get_rect().intersects(game.voice_subtitle.get_rect()),"Speech captions retain a separate area")
+	game.voice_subtitle.hide()
+	game.set_process(true)
 	var paragraph := "Reader layout check. This record is intentionally long.\n\n"
 	game.show_panel("RECORD",paragraph.repeat(28),[game.action("Return to the notebook",game.show_notebook)],true)
 	for i in range(5): await process_frame

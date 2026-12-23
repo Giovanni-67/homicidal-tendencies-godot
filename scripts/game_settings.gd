@@ -1,6 +1,7 @@
 extends RefCounted
 const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 const MIX_KEY := "homicidal-tendencies-godot.mix.v1"
+const CONTROLS_KEY := "homicidal-tendencies-godot.controls.v1"
 const LEVELS := ["master_volume","dialogue_volume","music_volume","ambient_volume","sfx_volume"]
 const DEFAULTS := {"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"interact":KEY_E,"crouch":KEY_C,"peek_left":KEY_Z,"peek_right":KEY_X,"camera":KEY_V,"notebook":KEY_J,"hint":KEY_H}
 var bindings: Dictionary = DEFAULTS.duplicate()
@@ -16,29 +17,20 @@ var path: String
 var load_warning: String = ""
 func _init(save_path: String = "user://controls.cfg") -> void:
 	path = save_path
+	# The browser filesystem is asynchronous. Prefer the complete, synchronous
+	# checkpoint, but fall back to the preceding native config + legacy mix.
+	var web := _uses_web_checkpoint()
+	if web and _restore_web_config(JavaScriptBridge.eval("(()=>{try{return localStorage.getItem("+JSON.stringify(CONTROLS_KEY)+")}catch(e){return null}})()")):
+		apply()
+		return
 	var cfg := ConfigFile.new()
 	var load_result := cfg.load(path) if FileAccess.file_exists(path) else ERR_FILE_NOT_FOUND
 	if load_result == OK:
-		var proposed := {}
-		for action in DEFAULTS: proposed[action] = cfg.get_value("bindings", action, DEFAULTS[action])
-		if _valid(proposed): bindings = proposed
-		else: load_warning = "Invalid saved controls; defaults restored."
-		var scale_value = cfg.get_value("settings", "text_scale", 1.0)
-		if (scale_value is float or scale_value is int) and is_finite(scale_value): text_scale = clampf(scale_value, 1.0, 1.5)
-		var sens_value = cfg.get_value("settings", "sensitivity", 1.0)
-		if (sens_value is float or sens_value is int) and is_finite(sens_value): sensitivity = clampf(sens_value, 0.3, 2.0)
-		var hints_value = cfg.get_value("settings", "hints", true)
-		if hints_value is bool: hints_enabled = hints_value
-		else: load_warning = "Invalid saved settings; defaults restored where needed."
-		for channel in LEVELS:
-			var value = cfg.get_value("settings",channel,get(channel))
-			if (value is float or value is int) and is_finite(value): set(channel,clampf(value,0,1))
+		_load_config(cfg)
 	elif load_result != ERR_FILE_NOT_FOUND:
 		load_warning = "Saved settings could not be read; defaults restored."
-	# File saves in the web export flush asynchronously. Mirror just the five
-	# sliders for immediate reloads, retaining the config as the legacy fallback.
-	if OS.has_feature("web") and path=="user://controls.cfg":
-		var raw = JavaScriptBridge.eval("(()=>{try{return localStorage.getItem('"+MIX_KEY+"')}catch(e){return null}})()")
+	if web:
+		var raw = JavaScriptBridge.eval("(()=>{try{return localStorage.getItem("+JSON.stringify(MIX_KEY)+")}catch(e){return null}})()")
 		if raw is String:
 			var parsed := JSON.new()
 			if parsed.parse(raw)==OK and parsed.data is Dictionary:
@@ -46,6 +38,52 @@ func _init(save_path: String = "user://controls.cfg") -> void:
 					var level = parsed.data.get(channel)
 					if (level is float or level is int) and is_finite(level): set(channel,clampf(level,0,1))
 	apply()
+
+func _uses_web_checkpoint() -> bool:
+	return OS.has_feature("web") and path=="user://controls.cfg"
+
+func _load_config(cfg: ConfigFile) -> void:
+	var proposed := {}
+	for action in DEFAULTS: proposed[action] = cfg.get_value("bindings", action, DEFAULTS[action])
+	if _valid(proposed): bindings = proposed
+	else: load_warning = "Invalid saved controls; defaults restored."
+	var scale_value = cfg.get_value("settings", "text_scale", 1.0)
+	if (scale_value is float or scale_value is int) and is_finite(scale_value): text_scale = clampf(scale_value, 1.0, 1.5)
+	var sens_value = cfg.get_value("settings", "sensitivity", 1.0)
+	if (sens_value is float or sens_value is int) and is_finite(sens_value): sensitivity = clampf(sens_value, 0.3, 2.0)
+	var hints_value = cfg.get_value("settings", "hints", true)
+	if hints_value is bool: hints_enabled = hints_value
+	else: load_warning = "Invalid saved settings; defaults restored where needed."
+	for channel in LEVELS:
+		var value = cfg.get_value("settings",channel,get(channel))
+		if (value is float or value is int) and is_finite(value): set(channel,clampf(value,0,1))
+
+func _valid_mirror(cfg: ConfigFile) -> bool:
+	var proposed := {}
+	for action in DEFAULTS:
+		if not cfg.has_section_key("bindings",action): return false
+		proposed[action] = cfg.get_value("bindings",action)
+	if not _valid(proposed): return false
+	if not cfg.has_section_key("settings","hints") or not cfg.get_value("settings","hints") is bool: return false
+	for field in ["text_scale","sensitivity"] + LEVELS:
+		if not cfg.has_section_key("settings",field): return false
+		var value = cfg.get_value("settings",field)
+		if not (value is int or value is float) or not is_finite(value): return false
+		var minimum := 1.0 if field=="text_scale" else .3 if field=="sensitivity" else 0.0
+		var maximum := 1.5 if field=="text_scale" else 2.0 if field=="sensitivity" else 1.0
+		if value < minimum-.00001 or value > maximum+.00001: return false
+	return true
+
+func _restore_web_config(raw: Variant) -> bool:
+	if not raw is String or raw.is_empty(): return false
+	var cfg := ConfigFile.new()
+	if cfg.parse(raw)!=OK or not _valid_mirror(cfg): return false
+	# Validate the entire mirror before touching any loaded settings. A partial
+	# or malformed checkpoint cannot shadow an older complete config.
+	_load_config(cfg)
+	load_warning = ""
+	return true
+
 func _valid(candidate: Dictionary) -> bool:
 	var used: Array = []
 	for action in DEFAULTS:
@@ -60,18 +98,31 @@ func apply() -> void:
 		var event := InputEventKey.new()
 		event.physical_keycode = bindings[action]
 		InputMap.action_add_event(action, event)
-func save() -> bool:
+
+func _config() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	for action in bindings: cfg.set_value("bindings", action, bindings[action])
 	cfg.set_value("settings", "text_scale", text_scale)
 	cfg.set_value("settings", "sensitivity", sensitivity)
 	cfg.set_value("settings", "hints", hints_enabled)
-	var levels := {}
-	for channel in LEVELS:
-		levels[channel] = get(channel)
-		cfg.set_value("settings",channel,get(channel))
-	if OS.has_feature("web") and path=="user://controls.cfg":
-		JavaScriptBridge.eval("(()=>{try{localStorage.setItem('"+MIX_KEY+"',"+JSON.stringify(JSON.stringify(levels))+")}catch(e){}})()")
+	for channel in LEVELS: cfg.set_value("settings",channel,get(channel))
+	return cfg
+
+func save() -> bool:
+	var cfg := _config()
+	if _uses_web_checkpoint():
+		if not _valid_mirror(cfg): return false
+		# Commit all preferences at once before touching the asynchronous
+		# filesystem or legacy audio key. Failed browser writes must not
+		# persist a rejected rebind via a separate fallback file.
+		var stored = JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(CONTROLS_KEY)+","+JSON.stringify(cfg.encode_to_text())+");return 'saved';}catch(e){return 'failed';}})()")
+		if stored != "saved": return false
+		var levels := {}
+		for channel in LEVELS: levels[channel] = get(channel)
+		JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(MIX_KEY)+","+JSON.stringify(JSON.stringify(levels))+")}catch(e){}})()")
+		CheckpointIO.write_config(path,cfg)
+		load_warning = ""
+		return true
 	var ok := CheckpointIO.write_config(path,cfg)
 	if ok: load_warning = ""
 	return ok

@@ -40,6 +40,7 @@ func label(text: String, parent: Node, size_px: int=20) -> Label:
 func button(id: String, text: String, parent: Node, callback: Callable, enabled: bool=true) -> Button:
 	var node:=Button.new();node.text=text;node.custom_minimum_size=Vector2(0,42);node.disabled=not enabled
 	node.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	node.focus_mode=Control.FOCUS_ALL
 	style_button(node,id==tab)
 	node.pressed.connect(func(): host.audio.cue("scope" if tab=="scope" else "computer"); callback.call());parent.add_child(node);widgets[id]=node;return node
 func style_button(node: Button, active: bool=false) -> void:
@@ -58,6 +59,7 @@ func style_button(node: Button, active: bool=false) -> void:
 		node.add_theme_color_override("font_color",Color.WHITE);node.add_theme_color_override("font_hover_color",Color.WHITE);node.add_theme_color_override("font_focus_color",Color.WHITE)
 func option_style(node: OptionButton) -> void:
 	style_button(node)
+	node.focus_mode=Control.FOCUS_ALL
 	node.custom_minimum_size.y=42
 	node.fit_to_longest_item=false
 	node.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -66,6 +68,10 @@ func slider(id: String, caption: String, parent: Node, low: float, high: float, 
 	var readout:=label("%s  /  %s" % [caption,format_readout(id,value)],parent,18)
 	var node:=HSlider.new();node.min_value=low;node.max_value=high;node.step=1
 	node.value=value;node.custom_minimum_size=Vector2(230,34)
+	node.focus_mode=Control.FOCUS_ALL
+	# Highlight the adjustment caption as well as the default slider thumb.
+	node.focus_entered.connect(func():readout.add_theme_color_override("font_color",Color("82470e")))
+	node.focus_exited.connect(func():readout.add_theme_color_override("font_color",Color("182c38")))
 	node.tooltip_text="Use Left and Right arrow keys for fine adjustment."
 	node.value_changed.connect(func(next):
 		readout.text="%s  /  %s" % [caption,format_readout(id,next)]
@@ -87,7 +93,30 @@ func adapt_layout() -> void:
 	body.vertical=compact
 	nav.vertical=true
 	for layout in split_rows:
-		if is_instance_valid(layout):layout.vertical=available_width<1260 or host.settings.text_scale>=1.3
+		if is_instance_valid(layout):layout.vertical=uses_stacked_layout(available_width,host.settings.text_scale)
+func uses_stacked_layout(available_width: float, text_scale: float) -> bool:
+	# Reserve room for margins, navigation and the scrollbar, but keep the
+	# examination field beside its controls on desktop even at 150% text.
+	# Forcing a stack here causes the field to scroll out while focusing it.
+	var usable_width:=available_width-54.0-(208.0 if available_width>=760 else 0.0)
+	return usable_width<(900.0 if text_scale>=1.3 else 800.0)
+func link_focus_order() -> void:
+	var ordered: Array[Control]=[]
+	for id in widgets:
+		var node: Control=widgets[id]
+		if node.focus_mode==Control.FOCUS_ALL and not (node is BaseButton and node.disabled):ordered.append(node)
+	if ordered.is_empty():return
+	for index in range(ordered.size()):
+		var node:=ordered[index]
+		var previous:=ordered[posmod(index-1,ordered.size())]
+		var following:=ordered[(index+1)%ordered.size()]
+		# Explicit relative links survive page rebuilds and skip unavailable actions.
+		node.focus_previous=node.get_path_to(previous)
+		node.focus_next=node.get_path_to(following)
+		# Up/down are also predictable for directional navigation; slider left/right
+		# remain untouched for fine adjustment and popup selection still owns focus.
+		node.focus_neighbor_top=node.get_path_to(previous)
+		node.focus_neighbor_bottom=node.get_path_to(following)
 func split(parent: Node, separation: int=18) -> BoxContainer:
 	var row:=BoxContainer.new();row.add_theme_constant_override("separation",separation);parent.add_child(row);split_rows.append(row)
 	return row
@@ -105,7 +134,7 @@ func build() -> void:
 	button("close","Close workstation [Esc]",bar,host.close_forensics)
 	label("R3 / retained residue addendum     •     Local workstation record     •     Fictional forensic exercises",shell,17)
 	body=BoxContainer.new();body.size_flags_vertical=Control.SIZE_EXPAND_FILL;body.add_theme_constant_override("separation",18);shell.add_child(body)
-	nav=BoxContainer.new();nav.custom_minimum_size.x=190;body.add_child(nav)
+	nav=BoxContainer.new();nav.vertical=true;nav.custom_minimum_size.x=190;body.add_child(nav)
 	for entry in [["scope","Microscope"],["object","Examine packet"],["photos","Compare photographs"],["records","Case records"],["report","Comparisons / report"]]:
 		button(entry[0],entry[1],nav,select.bind(entry[0]))
 	button("harry","Ask Dad about R3",nav,ask_dad)
@@ -120,6 +149,7 @@ func build() -> void:
 	elif tab=="records":records_view()
 	else:report_view()
 	adapt_layout()
+	link_focus_order()
 	if not focus_id.is_empty() and widgets.has(focus_id) and widgets[focus_id].focus_mode!=Control.FOCUS_NONE and not (widgets[focus_id] is BaseButton and widgets[focus_id].disabled):
 		widgets[focus_id].grab_focus()
 	else:widgets.close.grab_focus()

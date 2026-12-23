@@ -148,12 +148,51 @@ func apply_hud_text_size() -> void:
 	for entry in [[status,18],[prompt,24],[toast,20],[voice_subtitle,24],[detection_text,20],[detection_detail,16]]:
 		var label: Label = entry[0]
 		label.add_theme_font_size_override("font_size", roundi(int(entry[1]) * settings.text_scale))
-	status.size = Vector2(580,80) * settings.text_scale
-	prompt.size = Vector2(800,68 * settings.text_scale)
-	prompt.position = Vector2(320,766-prompt.size.y)
-	toast.size = Vector2(1050,65 * settings.text_scale)
+	layout_hud_label(status,870,260)
+	layout_hud_label(prompt,800,200)
+	position_toast()
 	voice_subtitle.size = Vector2(1170,112)
 	voice_subtitle.position.y = 780
+	position_hud_overlays()
+func layout_hud_label(label: Label, max_width: float, min_width: float) -> void:
+	# Fit the contrast panel to text, rather than masking unused areas of the scene.
+	# Only reflow on text or scale changes, not on every rendered frame.
+	var font := label.get_theme_font("font")
+	var font_size := label.get_theme_font_size("font_size")
+	var lines := label.text.split("\n")
+	var widest := 0.0
+	for line in lines:
+		widest = maxf(widest,font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
+	var style := label.get_theme_stylebox("normal")
+	var horizontal_padding := style.get_minimum_size().x
+	var width := clampf(ceilf(widest+horizontal_padding)+4,min_width,max_width)
+	# Disabling wrap when every authored line fits avoids a stale minimum height
+	# computed at the previous (often much narrower) label width.
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF if widest+horizontal_padding+2 <= width else TextServer.AUTOWRAP_WORD_SMART
+	label.size.x = width
+	label.size.y = 0
+	# A wrapped label can invalidate its minimum size deferred after a width
+	# change. Reapply the shrink after that notification, only for this text.
+	finish_hud_layout.call_deferred(label,label.text,font_size,width)
+func finish_hud_layout(label: Label, text: String, font_size: int, width: float) -> void:
+	if not is_instance_valid(label) or label.text!=text or label.get_theme_font_size("font_size")!=font_size: return
+	label.size = Vector2(width,0)
+	position_hud_overlays()
+func position_toast() -> void:
+	layout_hud_label(toast,1050,260)
+	position_hud_overlays()
+func position_hud_overlays() -> void:
+	# Bottom overlays share the same layout budget. Reserve actual rendered
+	# heights (including enlarged or wrapped text), not fixed assumed rows.
+	var gap := 12.0
+	var prompt_bottom := 766.0
+	if voice_subtitle.visible:
+		toast.position.y = status.position.y+status.size.y+gap
+		prompt_bottom = minf(prompt_bottom,voice_subtitle.position.y-gap)
+	else:
+		toast.position.y = 864-toast.size.y
+		if toast.visible: prompt_bottom = minf(prompt_bottom,toast.position.y-gap)
+	prompt.position = Vector2((1440-prompt.size.x)*.5,prompt_bottom-prompt.size.y)
 
 func modal_action_style(fill: Color, edge: Color, focus_ring := false) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -199,15 +238,20 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 		modal_scrim.z_index = 1
 		canvas.add_child(modal_scrim)
 		modal_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var title_menu := title=="HOMICIDAL TENDENCIES"
+	# Offset the title card so the department remains a real backdrop, not a blocked screenshot.
+	modal_scrim.color = Color(.015,.025,.03,.60 if title_menu else .55)
 	modal = PanelContainer.new()
 	modal.z_index = 2
-	modal.position = Vector2(340,100)
-	modal.custom_minimum_size = Vector2(760,0)
-	modal.size = Vector2(760,700)
+	modal.position = Vector2(72,100) if title_menu else Vector2(340,100)
+	var panel_width := 640.0 if title_menu else 760.0
+	modal.custom_minimum_size = Vector2(panel_width,0)
+	modal.size = Vector2(panel_width,700)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("e6dfc9") if document else Color("172d30")
+	style.bg_color = Color("e6dfc9") if document else Color("132729") if title_menu else Color("172d30")
 	style.border_color = Color("a78d58")
-	style.set_border_width_all(2)
+	style.set_border_width_all(1 if title_menu else 2)
+	if title_menu: style.border_width_left = 4
 	style.set_corner_radius_all(8)
 	style.shadow_color = Color(0,0,0,.45)
 	style.shadow_size = 12
@@ -220,7 +264,7 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	canvas.add_child(modal)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation",14)
+	column.add_theme_constant_override("separation",10 if title_menu else 14)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
@@ -231,14 +275,22 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	var heading := Label.new()
 	heading.text = title
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	heading.add_theme_font_size_override("font_size",int(30*settings.text_scale))
-	heading.add_theme_color_override("font_color",Color("263330") if document else Color("e7e0ca"))
+	heading.add_theme_font_size_override("font_size",int((38 if title_menu else 30)*settings.text_scale))
+	heading.add_theme_color_override("font_color",Color("263330") if document else Color("ead4a0") if title_menu else Color("e7e0ca"))
+	if title_menu or document:
+		var rule := StyleBoxFlat.new()
+		rule.bg_color = Color.TRANSPARENT
+		rule.border_color = Color("a78d58")
+		rule.border_width_bottom = 1
+		rule.content_margin_bottom = 9
+		heading.add_theme_stylebox_override("normal",rule)
 	column.add_child(heading)
 	var text := Label.new()
 	text.text = body
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_theme_font_size_override("font_size",int(20*settings.text_scale))
-	text.add_theme_color_override("font_color",Color("263330") if document else Color("e7e0ca"))
+	text.add_theme_font_size_override("font_size",int((18 if title_menu else 20)*settings.text_scale))
+	text.add_theme_color_override("font_color",Color("263330") if document else Color("ccd4cd") if title_menu else Color("e7e0ca"))
+	text.add_theme_constant_override("line_spacing",4 if title_menu or document else 3)
 	column.add_child(text)
 	var normal := modal_action_style(Color("203a3c"),Color("637674"))
 	var hover := modal_action_style(Color("2f4d4c"),Color("c6ac75"))
@@ -246,17 +298,21 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	var focus := modal_action_style(Color.TRANSPARENT,Color("ffe3a0"),true)
 	for choice in choices:
 		var button := Button.new()
-		button.add_theme_stylebox_override("normal",normal)
-		button.add_theme_stylebox_override("hover",hover)
-		button.add_theme_stylebox_override("pressed",pressed)
+		var primary := title_menu and column.get_child_count()==2
+		button.add_theme_stylebox_override("normal",modal_action_style(Color("c6ab75"),Color("e3cb96")) if primary else normal)
+		button.add_theme_stylebox_override("hover",modal_action_style(Color("e0c58d"),Color("ffe3a0")) if primary else hover)
+		button.add_theme_stylebox_override("pressed",modal_action_style(Color("b49a68"),Color("ffe3a0")) if primary else pressed)
 		button.add_theme_stylebox_override("focus",focus)
-		button.add_theme_color_override("font_color",Color("f5f0df"))
+		button.add_theme_color_override("font_color",Color("172729") if primary else Color("f5f0df"))
+		if primary:
+			for variant in ["font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:
+				button.add_theme_color_override(variant,Color("172729"))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.text = choice.label
-		button.custom_minimum_size.y = 45
-		button.add_theme_font_size_override("font_size",int(20*settings.text_scale))
+		button.custom_minimum_size.y = 52 if primary else 40 if title_menu else 45
+		button.add_theme_font_size_override("font_size",int((18 if title_menu and not primary else 20)*settings.text_scale))
 		button.pressed.connect(func(): choice.call.call(); audio.cue("menu"))
 		column.add_child(button)
 	if column.get_child_count()>2: column.get_child(2).grab_focus()
@@ -620,7 +676,8 @@ func show_hint() -> void:
 	hint_tier = mini(hint_tier+1,2)
 func notify(message: String) -> void:
 	toast.text = message
-	toast.visible = not message.is_empty()
+	position_toast()
+	toast.visible = not message.is_empty() and not is_instance_valid(modal)
 	toast_seconds = 6.0
 func _input(event: InputEvent) -> void:
 	if transitioning:return
@@ -677,27 +734,38 @@ func _process(delta: float) -> void:
 		stalled += delta
 		search_distance += player.velocity.length()*delta
 	var hit: Dictionary = player.focus_hit() if player.active else {}
-	prompt.text = "[%s] %s" % [settings.key_label("interact"),hit.label] if not hit.is_empty() else ""
+	var next_prompt := "[%s] %s" % [settings.key_label("interact"),hit.label] if not hit.is_empty() else ""
+	if prompt.text != next_prompt:
+		prompt.text = next_prompt
+		layout_hud_label(prompt,800,200)
+		position_hud_overlays()
 	prompt.visible = not hit.is_empty()
 	crosshair.visible = player.active
 	status.visible = player.active
-	status.text = ("DEXTER'S APARTMENT" if location == "apartment" else "MIAMI METRO") + " / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
-	if location=="archive":status.text="ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
-	if location=="swamp":status.text="MILE NINE / FIELD FOLLOW-UP\n[%s] Notebook / [%s] Harry / Esc Pause\nWest trail open. East survey bank closed." % [settings.key_label("notebook"),settings.key_label("hint")]
+	var next_status := ("DEXTER'S APARTMENT" if location == "apartment" else "MIAMI METRO") + " / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
+	if location=="archive":next_status="ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
+	if location=="swamp":next_status="MILE NINE / FIELD FOLLOW-UP\n[%s] Notebook / [%s] Harry / Esc Pause\nWest trail open. East survey bank closed." % [settings.key_label("notebook"),settings.key_label("hint")]
+	if status.text != next_status:
+		status.text = next_status
+		layout_hud_label(status,870,260)
+		if not voice_subtitle.text.is_empty(): position_toast()
 	if location=="swamp" and office.initialized:office.update_audio(delta,player.active,1.0)
 	audio.tick(delta,player.active,player.velocity.length()>.3,player.crouched,(location in ["archive","swamp"] and office.initialized and office.guard.awareness>10) or active_dialog.begins_with("INTERVIEW /"))
 	if voice_subtitle.text != audio.voice_caption:
 		voice_subtitle.text = audio.voice_caption
-		toast.position.y = 145 if not audio.voice_caption.is_empty() else 800
+		position_toast()
 	voice_subtitle.visible=not audio.voice_caption.is_empty()
 	browser_elapsed += delta
 	if browser_elapsed >= 0.1:
 		browser_elapsed = 0.0
 		sync_browser(active_dialog)
-	toast_seconds -= delta
-	if toast_seconds <= 0:
-		toast.text = ""
-		toast.hide()
+	# A readable document should not compete with the previous gameplay tip.
+	# Pause its remaining display time while reading, so warnings are not lost.
+	var reader_open := is_instance_valid(modal) or is_instance_valid(forensic_screen)
+	if not reader_open: toast_seconds -= delta
+	if toast_seconds <= 0: toast.text = ""
+	toast.visible = not reader_open and not toast.text.is_empty()
+	position_hud_overlays()
 
 func sync_browser(dialog: String) -> void:
 	active_dialog = dialog

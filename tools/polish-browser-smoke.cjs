@@ -90,6 +90,50 @@ function getPlaywright() {
     assert.equal(resumed.stage,1); assert.deepEqual(resumed.evidence,['file']);
     await choose('Continue case'); await waitDialog('');
     record('Real saved document and Continue survive a browser reload.');
+    step = 'return to title and persist text preference';
+    await page.keyboard.press('Escape'); await waitDialog('PAUSED');
+    await choose('Main menu'); await waitDialog('HOMICIDAL TENDENCIES');
+    await choose('Settings and controls'); await waitDialog('SETTINGS');
+    assert.match((await state()).body, /Text: 100%/);
+    await choose('Text size: cycle 100-150%');
+    await page.waitForFunction(() => JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).body.includes('Text: 110%'));
+    await page.keyboard.press('Escape'); await waitDialog('HOMICIDAL TENDENCIES');
+    await choose('Settings and controls'); await waitDialog('SETTINGS');
+    await choose('Change keybindings'); await waitDialog('KEYBINDINGS');
+    await choose('Inspect / interact: E'); await waitDialog('PRESS A KEY');
+    await page.keyboard.press('f'); await waitDialog('KEYBINDINGS');
+    assert.equal((await state()).interact, 'F');
+    await page.keyboard.press('Escape'); await waitDialog('SETTINGS');
+    await page.keyboard.press('Escape'); await waitDialog('HOMICIDAL TENDENCIES');
+    await page.reload({waitUntil:'domcontentloaded',timeout:20000});
+    await page.waitForFunction(() => !!document.querySelector('canvas')?.getAttribute('data-game-state'), null, {timeout:75000});
+    await waitDialog('HOMICIDAL TENDENCIES');
+    await choose('Settings and controls'); await waitDialog('SETTINGS');
+    assert.match((await state()).body, /Text: 110%/);
+    assert.equal((await state()).stage, 1);
+    assert.equal((await state()).interact, 'F');
+    await screenshot('04-persisted-text-settings');
+    await page.keyboard.press('Escape'); await waitDialog('HOMICIDAL TENDENCIES');
+    record('Returning to the title from Pause keeps Settings navigation correct and text size and a custom interaction binding survive reload.');
+    // Controlled QA checkpoint in a separate browser context, not a real player's save.
+    // The fresh player's real save/reload route above does not use injected state.
+    step = 'wetland renderer smoke';
+    const fieldContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    await fieldContext.addInitScript(() => {
+      localStorage.setItem('homicidal-tendencies-godot.case.v2', JSON.stringify({version:2,stage:2,evidence:['file','lab'],comparisons:[],accused:false,corrected:false,trust:2,suspicion:0}));
+      localStorage.setItem('homicidal-tendencies-godot.wetland.v1', JSON.stringify({version:1,evidence:['field_lead'],compared:false,premature:false,finding:false,completed:false,escorted:false,seen:false,catches:0,location:'swamp'}));
+    });
+    page = await fieldContext.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    await page.goto(server.url, {waitUntil:'domcontentloaded',timeout:20000});
+    await page.waitForFunction(() => !!document.querySelector('canvas')?.getAttribute('data-game-state'), null, {timeout:75000});
+    await waitDialog('HOMICIDAL TENDENCIES');
+    await choose('Continue case');
+    await page.waitForFunction(() => {const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.location==='swamp' && !!s.guard && !s.dialog;},null,{timeout:30000});
+    // Let Compatibility/WebGL draw the new water and marsh surfaces before the screenshot.
+    await screenshot('05-wetland-compatibility');
+    record('Separate QA checkpoint renders Mile Nine in Chromium with no shader errors.');
     assert.deepEqual(errors, []);
     info.passed = true;
   } catch (e) {
