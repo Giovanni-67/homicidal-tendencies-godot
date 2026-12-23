@@ -15,6 +15,26 @@ func bounds(node: Node3D) -> AABB:
 func verify() -> void:
 	var office = load("res://scripts/office.gd").new()
 	root.add_child(office)
+	var lenses: MultiMeshInstance3D=office.get_node_or_null("TrofferLenses")
+	if lenses==null or lenses.multimesh.instance_count!=9 or not lenses.multimesh.mesh is QuadMesh or lenses.material_override.albedo_texture==null or lenses.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		fail("The Metro's nine ceiling diffusers should share one textured, unshadowed batch")
+		return
+	# Dummy rendering backends do not preserve GPU instance transforms.
+	if DisplayServer.get_name()!="headless":
+		for i in range(lenses.multimesh.instance_count):
+			var xf:=lenses.multimesh.get_instance_transform(i)
+			if xf.basis.z.dot(Vector3.DOWN)<.99 or absf(xf.origin.y-3.146)>.002:
+				fail("Diffusers must face into the room, immediately below their casings")
+				return
+	var slats:=get_nodes_in_group("metro_blind_slat")
+	var rails:=get_nodes_in_group("metro_blind_rail")
+	if slats.size()!=70 or rails.size()!=10:
+		fail("The five Metro blind runs must retain their fourteen slats and two rails apiece")
+		return
+	for slat: MeshInstance3D in slats:
+		if slat.visible or slat.get_child_count()!=0 or slat.basis.y.dot(Vector3.UP)>.95 or slat.material_override.albedo_texture!=null:
+			fail("Blind slats should be tilted, batched, untextured metal, never movement or interaction targets")
+			return
 	var monitors := get_nodes_in_group("office_monitor")
 	if monitors.size() != 11:
 		fail("All eleven bullpen, lab and command monitors must use the reviewed complete assembly")

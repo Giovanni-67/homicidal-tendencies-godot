@@ -69,5 +69,29 @@ func verify() -> void:
 	assert(cast.speech_blend>0.0 and cast.speech_blend<whole_blend,"Speech should ease out instead of snapping")
 	for frame in range(20):cast._process(.05)
 	assert(cast.speech_blend<.01 and absf(cast.speaking_turn)<.01,"Ended speech returns to an idle pose")
+	# Validate the physical reference, not just proximity to the character.
+	var reader=load("res://scripts/cast.gd").new()
+	root.add_child(reader)
+	reader.setup_identity("debra")
+	reader.seat_for_review()
+	reader.set_speaking(true,listener)
+	var page: Mesh=reader.review_paper.mesh
+	assert(page==cast.get_review_form_mesh() and page.get_surface_count()==1,"One shared draw surface for every reviewer")
+	var arrays: Array=page.surface_get_arrays(0)
+	var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+	assert(vertices.size()==48 and page.get_aabb().size.y<.005,"Use a thin bent sheet, not a solid block")
+	assert(uvs[0].distance_to(uvs[1])>.1 and uvs[24].distance_to(uvs[25])<.001,"Printed front; blank reverse")
+	for i in range(8):
+		reader._process(.06)
+		var left: Vector3=reader.to_local(reader.skeleton.to_global(reader.skeleton.get_bone_global_pose(reader.bone_ids.LeftHand).origin))
+		var right: Vector3=reader.to_local(reader.skeleton.to_global(reader.skeleton.get_bone_global_pose(reader.bone_ids.RightHand).origin))
+		var held: Transform3D=reader.review_paper.transform
+		assert(absf(held.basis.x.dot((left-right).normalized()))>.999,"Page width must follow both wrists in a turning pose")
+		assert(held.origin.distance_to((left+right)*.5)<.05 and held.basis.y.y>0,"Paper stays near grip with printed face up")
+	assert(reader.original_rotations.has(reader.bone_ids.Head) and reader.original_rotations.has(reader.bone_ids.Neck),"Review focus should engage neck and head rather than faking eye motion")
+	reader.set_activity("Idle")
+	assert(not reader.review_paper.visible,"Put paper away when leaving review")
+	reader.free()
 	listener.free()
 	quit(0 if success else 1)

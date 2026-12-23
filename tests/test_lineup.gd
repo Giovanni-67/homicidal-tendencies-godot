@@ -76,6 +76,16 @@ func verify() -> void:
   actor.free()
  identities.sort()
  if not require(identities==["batista","debra","dexter","doakes","harry","lundy","masuka","matthews","quinn","rita"],"The intended ten reference cast profiles, including memory-only Harry"): return
+ var gallery=load("res://scripts/cast_lineup.gd").new()
+ root.add_child(gallery)
+ if not require(gallery.group_buttons[0].button_pressed and not gallery.group_buttons[1].button_pressed,"Initial gallery shows the primary cast selection"):return
+ gallery.select(7)
+ if not require(gallery.group_buttons[1].button_pressed and gallery.character_buttons[7].button_pressed and gallery.actors[7].visible and not gallery.actors[0].visible,"Portrait highlight matches the selected actor and group"):return
+ gallery.cycle_portrait_angle()
+ if not require(gallery.portrait_angle==1 and "Three-quarter" in gallery.portrait_button.text,"Selected portrait can rotate without losing its identity"):return
+ gallery.select(-1)
+ if not require(not gallery.character_buttons[7].button_pressed and not gallery.portrait_button.visible,"Returning to the group clears individual selection"):return
+ gallery.free()
  var office = load("res://scripts/office.gd").new()
  root.add_child(office)
  var placed: Array[String] = []

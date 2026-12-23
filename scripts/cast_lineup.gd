@@ -5,6 +5,9 @@ var actors: Array[Node3D] = []
 var records: Array = []
 var camera: Camera3D
 var heading: Label
+var supporting_heading: Label
+var group_buttons: Array[Button] = []
+var character_buttons: Array[Button] = []
 var key_light: OmniLight3D
 var fill_light: OmniLight3D
 var rim_light: OmniLight3D
@@ -16,10 +19,10 @@ const PORTRAIT_LABELS: Array[String]=["Front","Three-quarter","Side"]
 func _ready() -> void:
  records=JSON.parse_string(FileAccess.get_file_as_string("res://data/cast.json"))
  var floor_material:=StandardMaterial3D.new()
- floor_material.albedo_color=Color("536169")
+ floor_material.albedo_color=Color("39444a")
  floor_material.roughness=.95
  var backdrop:=StandardMaterial3D.new()
- backdrop.albedo_color=Color("34444b")
+ backdrop.albedo_color=Color("202d34")
  backdrop.roughness=.96
  # A continuous neutral studio backdrop keeps the surrounding precinct out of
  # frame even when viewing a portrait from the side.
@@ -43,17 +46,17 @@ func _ready() -> void:
  # hair silhouette and material finish without a new texture or mesh pass.
  key_light=OmniLight3D.new()
  key_light.light_color=Color("ffead7")
- key_light.light_energy=1.5
+ key_light.light_energy=1.28
  key_light.omni_range=12
  add_child(key_light)
  fill_light=OmniLight3D.new()
  fill_light.light_color=Color("c6dfff")
- fill_light.light_energy=.72
+ fill_light.light_energy=.55
  fill_light.omni_range=10
  add_child(fill_light)
  rim_light=OmniLight3D.new()
  rim_light.light_color=Color("e3eef1")
- rim_light.light_energy=.48
+ rim_light.light_energy=.76
  rim_light.omni_range=9
  add_child(rim_light)
  camera=Camera3D.new()
@@ -61,15 +64,34 @@ func _ready() -> void:
  camera.make_current()
  var layer:=CanvasLayer.new()
  add_child(layer)
+ # A quiet cast-selection rail keeps the character silhouette distinct from the UI.
+ var footer:=ColorRect.new()
+ footer.position=Vector2(0,686)
+ footer.size=Vector2(1440,214)
+ footer.color=Color(.028,.046,.052,.91)
+ footer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ layer.add_child(footer)
+ var rule:=ColorRect.new()
+ rule.position=Vector2(38,690)
+ rule.size=Vector2(1298,1)
+ rule.color=Color(.65,.57,.40,.65)
+ rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ layer.add_child(rule)
  heading=Label.new()
- heading.position=Vector2(36,28)
- heading.size=Vector2(1050,100)
+ heading.position=Vector2(36,32)
+ heading.size=Vector2(1050,44)
  heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- heading.add_theme_font_size_override("font_size",28)
- heading.add_theme_color_override("font_shadow_color",Color.BLACK)
- heading.add_theme_constant_override("shadow_offset_x",2)
- heading.add_theme_constant_override("shadow_offset_y",2)
+ heading.add_theme_font_size_override("font_size",30)
+ heading.add_theme_color_override("font_color",Color("f4f2e6"))
+ heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
  layer.add_child(heading)
+ supporting_heading=Label.new()
+ supporting_heading.position=Vector2(38,78)
+ supporting_heading.size=Vector2(1050,52)
+ supporting_heading.add_theme_font_size_override("font_size",18)
+ supporting_heading.add_theme_color_override("font_color",Color("cfdbdb"))
+ supporting_heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ layer.add_child(supporting_heading)
  var controls:=VBoxContainer.new()
  controls.position=Vector2(38,704)
  controls.add_theme_constant_override("separation",8)
@@ -77,31 +99,53 @@ func _ready() -> void:
  var tabs:=HBoxContainer.new()
  tabs.add_theme_constant_override("separation",12)
  controls.add_child(tabs)
- add_button(tabs,"Primary cast",select.bind(-1),250)
- add_button(tabs,"Supporting cast",select.bind(-2),250)
+ group_buttons.append(add_button(tabs,"Primary cast",select.bind(-1),250,true))
+ group_buttons.append(add_button(tabs,"Supporting cast",select.bind(-2),250,true))
  add_button(tabs,"Back",func():closed.emit(),160)
  var names:=GridContainer.new()
  names.columns=5
  names.add_theme_constant_override("h_separation",12)
  names.add_theme_constant_override("v_separation",8)
  controls.add_child(names)
- for i in records.size(): add_button(names,records[i].name,select.bind(i),250)
+ for i in records.size(): character_buttons.append(add_button(names,records[i].name,select.bind(i),250,true))
  # Appended after the name grid to preserve established keyboard navigation.
  portrait_button=Button.new()
  portrait_button.position=Vector2(1100,36)
  portrait_button.size=Vector2(284,48)
  portrait_button.add_theme_font_size_override("font_size",20)
+ style_button(portrait_button)
  portrait_button.pressed.connect(cycle_portrait_angle)
  layer.add_child(portrait_button)
  tabs.get_child(0).grab_focus()
  select(-1)
-func add_button(parent: Container, text: String, callback: Callable, width: float) -> void:
+func add_button(parent: Container, text: String, callback: Callable, width: float, selection: bool=false) -> Button:
  var button:=Button.new()
  button.text=text
  button.custom_minimum_size=Vector2(width,44)
  button.add_theme_font_size_override("font_size",20)
+ button.toggle_mode=selection
+ style_button(button)
  button.pressed.connect(callback)
  parent.add_child(button)
+ return button
+func button_finish(background: Color, border: Color, border_width: int=1) -> StyleBoxFlat:
+ var style:=StyleBoxFlat.new()
+ style.bg_color=background
+ style.border_color=border
+ style.set_border_width_all(border_width)
+ style.set_corner_radius_all(4)
+ style.content_margin_left=8
+ style.content_margin_right=8
+ return style
+func style_button(button: Button) -> void:
+ button.add_theme_stylebox_override("normal",button_finish(Color("26383c"),Color("3f5358")))
+ button.add_theme_stylebox_override("hover",button_finish(Color("3a5357"),Color("91a5a4")))
+ button.add_theme_stylebox_override("pressed",button_finish(Color("3e4846"),Color("b9a16e"),2))
+ var focus:=button_finish(Color.TRANSPARENT,Color("f2e6be"),2)
+ focus.draw_center=false
+ button.add_theme_stylebox_override("focus",focus)
+ button.add_theme_color_override("font_color",Color("e2e9e7"))
+ button.add_theme_color_override("font_pressed_color",Color("fff1c9"))
 func place_lights(center: float, portrait: bool) -> void:
  if portrait:
   key_light.position=Vector3(center-1.3,2.65,1.8)
@@ -132,6 +176,9 @@ func select(index: int) -> void:
  portrait_angle=0
  portrait_button.visible=index>=0
  var group: String="primary" if index==-1 else "supporting" if index==-2 else records[index].cast_group
+ group_buttons[0].set_pressed_no_signal(group=="primary")
+ group_buttons[1].set_pressed_no_signal(group=="supporting")
+ for i in character_buttons.size(): character_buttons[i].set_pressed_no_signal(i==index)
  for i in actors.size():
   var shown: bool=records[i].cast_group==group if index<0 else i==index
   actors[i].visible=shown
@@ -142,12 +189,14 @@ func select(index: int) -> void:
   camera.position=Vector3(0,1.12,6.2)
   camera.fov=35
   camera.look_at(global_position+Vector3(0,1.02,0))
-  heading.text=("PRIMARY CAST" if index==-1 else "SUPPORTING CAST")+" / Select a name for a closer look."
+  heading.text="PRIMARY CAST" if index==-1 else "SUPPORTING CAST"
+  supporting_heading.text="MIAMI METRO / CHARACTER GALLERY     Select a name to inspect."
   view_changed.emit("CAST LINEUP / ALL" if index==-1 else "CAST LINEUP / SUPPORTING")
  else:
   place_lights(actors[index].position.x,true)
   update_portrait_camera()
-  heading.text=records[index].name.to_upper()+" / "+records[index].role+"\nStylized character interpretation; likeness remains in development."
+  heading.text=records[index].name.to_upper()
+  supporting_heading.text=records[index].role+"      /      Stylized likeness in development"
   view_changed.emit("CAST LINEUP / "+records[index].id.to_upper())
 func _unhandled_input(event: InputEvent) -> void:
  if event.is_action_pressed("ui_cancel"):

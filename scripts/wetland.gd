@@ -62,7 +62,11 @@ void fragment(){
 	float a=dot(p,vec2(4.4,2.1))-TIME*.65;
 	float b=dot(p,vec2(-2.6,5.0))+TIME*.44;
 	float ripple=sin(a)*.54+sin(b)*.32+sin(p.y*1.1+p.x*.6+TIME*.18)*.14;
-	float bank=max(1.0-smoothstep(2.0,3.9,abs(p.x)),smoothstep(11.2,14.0,abs(p.x)));
+	// Follow the same shoreline silhouette as bank_edge() on the visual mesh.
+	float phase=p.x<0.0 ? .95 : 3.1;
+	float coves=.52*sin(p.y*.52+phase)+.31*sin(p.y*.93-phase)+.17*sin(p.y*1.62+phase);
+	float bank_distance=min(abs(p.x)-(2.72+coves*.59),(11.72+coves*.95)-abs(p.x));
+	float bank=1.0-smoothstep(0.0,1.6,bank_distance);
 	float sediment=.5+.5*sin(p.y*.68+p.x*.41+sin(p.y*.27)*1.1);
 	vec3 shallow=mix(vec3(.085,.125,.069),vec3(.127,.151,.080),sediment);
 	vec3 deep=vec3(.050,.104,.084);
@@ -83,6 +87,7 @@ void fragment(){
 		surface.set_meta("surface_kind","marsh_water")
 	# Narrow raised mud trail and a low boardwalk at the service landing.
 	for section in [[Vector3(-2,.015,3),Vector3(3,.04,15)],[Vector3(-.5,.015,-10),Vector3(6,.04,7)],[Vector3(5,.015,-6),Vector3(6,.04,11)]]:box(section[0],section[1],mud)
+	add_bank_margins()
 	# Sun-bleached planks and darker damp rails distinguish this dock from
 	# apartment oak. Two materials still batch, and share the same tiny texture.
 	var deck_wood:=Surfaces.surface("oak",Color("bac2b6"))
@@ -125,6 +130,18 @@ void fragment(){
 	for pos in [Vector3(2.5,0,-3),Vector3(5.3,0,-6.5),Vector3(8.5,0,-8.8),Vector3(-6,0,-6),Vector3(-6.8,0,2)]:
 		bushes.append(Transform3D(Basis.IDENTITY.scaled(Vector3(2.3,1.5,2.2)),pos));cover(pos,Vector3(2.0,1.2,1.9))
 	var palms: Array[Transform3D]=[];var hammocks: Array[Transform3D]=[]
+	# The low inner fringe follows the peat tongues, rather than growing on the
+	# rectangular water mesh edge. Existing grass art and draw calls only.
+	for side in [-1,1]:
+		for patch in range(7):
+			var patch_z: float=-14.7+patch*4.75+sin(patch*2.31+side)*.75
+			for offset in [-.31,.18,.45]:
+				var z: float=patch_z+offset
+				var x: float=side*(bank_edge(z,side,true)-.21)
+				# Keep occupied service pads, the deck and clue signage visually clear.
+				if (x<0 and z> -4.7 and z<10.6) or (z< -5.8 and z> -13.8):continue
+				var turn:=Basis(Vector3.UP,z*2.16)
+				grasses.append(Transform3D(turn*Basis.from_scale(Vector3(.32,.20+.09*cos(z),.28)),Vector3(x,.012,z)))
 	for i in range(trees.size()):
 		if i%3==0:palms.append(trees[i])
 		else:hammocks.append(trees[i])
@@ -194,6 +211,48 @@ void fragment(){
 		add_child(audio);ambience.append(audio)
 	footsteps=AudioStreamPlayer.new();footsteps.bus="SFX";footsteps.stream=load("res://assets/wetland/step.wav");footsteps.playback_type=AudioServer.PLAYBACK_TYPE_STREAM;add_child(footsteps)
 	batch_static_boxes()
+
+# The center path meets shallow water; the bank beyond it carries taller brush.
+# Four narrow, discontinuously colored strips share one opaque draw, with no
+# transparency sorting, generated texture, collision or per-frame updates.
+func bank_edge(z: float, side: int, inner: bool) -> float:
+	var phase:=.95 if side<0 else 3.1
+	var coves:=.52*sin(z*.52+phase)+.31*sin(z*.93-phase)+.17*sin(z*1.62+phase)
+	return 2.72+coves*.59 if inner else 11.72+coves*.95
+
+func add_bank_margins() -> void:
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count:=0
+	for inner in [true,false]:
+		for side in [-1,1]:
+			var strip_start:=count
+			for step in range(73):
+				var z: float=-17.8+step*(35.6/72.0)
+				var lip:=bank_edge(z,side,inner)
+				var root_x: float=1.76 if inner else 13.78
+				var outward: float=1.0 if inner else -1.0
+				var rise: float=.026 if inner else .11+.035*cos(z*.82+side)
+				var wet_patch:=.5+.5*sin(z*1.32+side*.9+.7*sin(z*.61))
+				var pigments: Array[Color]=[Color("686247").lerp(Color("5c6543"),wet_patch),Color("625639").lerp(Color("756247"),wet_patch),Color("494834"),Color("393f32")]
+				var profile: Array[Vector2]=[Vector2(root_x,rise*.70),Vector2(lip-outward*.34,rise),Vector2(lip,.009),Vector2(lip+outward*.14,-.023)]
+				for ring in range(4):
+					surface.set_color(pigments[ring].srgb_to_linear())
+					surface.add_vertex(Vector3(side*profile[ring].x,profile[ring].y,z))
+					count+=1
+				if step==0:continue
+				for lane in range(3):
+					var a:=strip_start+(step-1)*4+lane
+					var b:=a+1;var c:=a+4;var d:=c+1
+					# Clockwise when viewed from above on both mirrored banks.
+					for vertex in ([a,b,c,b,d,c] if side*outward>0 else [a,c,b,b,c,d]):
+						surface.add_index(vertex)
+	surface.generate_normals()
+	var banks:=MeshInstance3D.new();banks.name="MarshBankMargins";banks.mesh=surface.commit()
+	var finish:=material(Color.WHITE);finish.vertex_color_use_as_albedo=true
+	banks.material_override=finish;banks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(banks)
+
 func cover(pos: Vector3, size: Vector3) -> void:
 	# Simple conservative interior volume, aligned with the opaque modelled shrub.
 	var body:=StaticBody3D.new();body.collision_layer=17;body.position=pos+Vector3(0,size.y/2,0);add_child(body)

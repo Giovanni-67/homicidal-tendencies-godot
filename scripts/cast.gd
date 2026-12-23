@@ -24,6 +24,7 @@ var posture_blend := 0.0
 var look_target: Node3D
 var pose_clock := 0.0
 var review_paper: MeshInstance3D
+static var review_form_mesh: ArrayMesh
 static var matthews_suit_map: Texture2D
 static var matthews_suit_map_attempted := false
 const FORMAL_SUIT_ATLAS="res://assets/cast/textures/clothes-male_elegantsuit01.png"
@@ -73,10 +74,65 @@ func setup_identity(id: String) -> void:
 	setup(record.model,record.height)
 	apply_material_finish(id)
 	if id in ["batista","debra","masuka","doakes","matthews"]:
-		review_paper=MeshInstance3D.new();var sheet=BoxMesh.new();sheet.size=Vector3(.245,.008,.31)
-		var paper=StandardMaterial3D.new();paper.albedo_color=Color("ddd5bb")
-		review_paper.mesh=sheet;review_paper.material_override=paper;review_paper.position=Vector3(0,1.12,.27)
-		review_paper.visible=false;add_child(review_paper)
+		review_paper=MeshInstance3D.new()
+		review_paper.mesh=get_review_form_mesh()
+		review_paper.visible=false
+		add_child(review_paper)
+
+static func get_review_form_mesh() -> ArrayMesh:
+	if review_form_mesh != null: return review_form_mesh
+	# One reusable two-sided sheet, with a slight bow between the grip points.
+	# The reader sees the printed side; the blank reverse faces passersby.
+	var image := Image.create_empty(128,128,false,Image.FORMAT_RGB8)
+	image.fill(Color("eee8d8"))
+	var ink := Color("46565d")
+	var rule := Color("8f9690")
+	image.fill_rect(Rect2i(8,9,48,5),ink)
+	image.fill_rect(Rect2i(8,17,79,2),rule)
+	image.fill_rect(Rect2i(95,8,23,11),rule)
+	image.fill_rect(Rect2i(97,10,19,7),Color("eee8d8"))
+	for row in range(4):
+		image.fill_rect(Rect2i(8,30+row*8,23,2),ink)
+		image.fill_rect(Rect2i(35,31+row*8,81,1),rule)
+	for row in range(5): image.fill_rect(Rect2i(8,75+row*7,108,1),rule)
+	image.generate_mipmaps()
+	var finish := StandardMaterial3D.new()
+	finish.albedo_texture=ImageTexture.create_from_image(image)
+	finish.roughness=.97
+	finish.metallic_specular=.16
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(finish)
+	for reverse in [false,true]:
+		for column in range(4):
+			# Clockwise from the printed (+Y) side. Reverse winding on the back.
+			var corners := [Vector2(0,0),Vector2(1,0),Vector2(0,1),Vector2(1,0),Vector2(1,1),Vector2(0,1)]
+			if reverse: corners.reverse()
+			for corner: Vector2 in corners:
+				var across := (column+corner.x)*.25
+				var x := across-.5
+				var lift := .004*(1.0-4.0*x*x)
+				var normal := Vector3(.032*x/.216,1,0).normalized()
+				surface.set_normal(-normal if reverse else normal)
+				surface.set_uv(Vector2(.985,.985) if reverse else Vector2(1.0-across,1.0-corner.y))
+				surface.add_vertex(Vector3(.216*x,lift,(corner.y-.5)*.279))
+	review_form_mesh=surface.commit()
+	return review_form_mesh
+
+static func review_grip(left: Vector3,right: Vector3) -> Transform3D:
+	# Hands are posed in actor space. Track both wrists, so the page also
+	# turns when a seated reader looks up and rotates their torso to speak.
+	var span := left-right
+	if span.x<0: span=-span
+	var across := span.normalized() if span.length_squared()>.0001 else Vector3.RIGHT
+	var page_up := Vector3(0,.72,-.69)
+	var lengthwise := across.cross(page_up)
+	if lengthwise.length_squared()<.001: return Transform3D(Basis.IDENTITY,(left+right)*.5)
+	lengthwise=lengthwise.normalized()
+	var normal := lengthwise.cross(across).normalized()
+	var grip := (left+right)*.5 + normal*.004 + lengthwise*.044
+	return Transform3D(Basis(across,normal,lengthwise),grip)
+
 static func recolor_matthews_tie_image(source: Image) -> Image:
 	# The standard suit already includes a correctly fitted patterned tie.
 	# Only the blue/purple pixels in the pinned atlas's tie island are
@@ -278,13 +334,21 @@ func apply_pose(elapsed: float) -> void:
 		# Resolve the paper position after all spine/arm offsets, not before
 		# the head turn. This keeps the prop attached during spoken exchanges.
 		if bone_ids.has("LeftHand") and bone_ids.has("RightHand"):
-			var midpoint := Vector3.ZERO
-			for hand in ["LeftHand","RightHand"]:
-				midpoint += skeleton.to_global(skeleton.get_bone_global_pose(bone_ids[hand]).origin)*.5
-			review_paper.position = to_local(midpoint)+Vector3(0,.032,.04)
-			review_paper.rotation.x = -.77+.025*sin(phase*1.9)
+			var left := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.LeftHand).origin))
+			var right := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.RightHand).origin))
+			review_paper.transform=review_grip(left,right)
 			review_paper.visible=true
-		rotate_pose("Head",Vector3.RIGHT,lerpf(.32,.08,speech_blend))
+		# Follow the actual height of the held page, not a single fixed nod
+		# for both seated and standing readers. Eyes have no animation bones;
+		# use only a comfortable portion of the look angle in the neck/head.
+		if bone_ids.has("Head") and review_paper.visible:
+			var head := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin))
+			var to_sheet := review_paper.position-head
+			var downward := atan2(-to_sheet.y,Vector2(to_sheet.x,to_sheet.z).length())
+			var reading_pitch := lerpf(clampf(downward*.65,.10,.52),.07,speech_blend)
+			var neck_share := .28 if bone_ids.has("Neck") else 0.0
+			rotate_pose("Neck",Vector3.RIGHT,reading_pitch*neck_share)
+			rotate_pose("Head",Vector3.RIGHT,reading_pitch*(1.0-neck_share))
 
 func skin_bounds(mesh: MeshInstance3D) -> AABB:
 	# Skinned rendering uses skeleton-space transforms; multiplying the visual

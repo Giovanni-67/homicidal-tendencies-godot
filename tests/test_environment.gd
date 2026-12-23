@@ -19,6 +19,23 @@ func verify() -> void:
 			push_error("Interior detail is missing or introduced a solid: "+name)
 			quit(1)
 			return
+	# Six physical-looking handoff pockets cost one mesh draw, and add no
+	# blockers around the original reception counter or exit door.
+	var pockets:=office.get_node_or_null("ShiftExchangePockets") as MultiMeshInstance3D
+	var back:=office.get_node_or_null("ShiftExchangeBack") as MeshInstance3D
+	if pockets==null or back==null or office.get_node_or_null("ShiftExchangeTitle")==null:
+		push_error("Reception handoff station missing")
+		quit(1)
+		return
+	if pockets.multimesh.instance_count!=6 or pockets.multimesh.mesh.get_surface_count()!=1 or pockets.get_child_count()!=0 or back.get_node_or_null("Solid")!=null:
+		push_error("Handoff rack must be instanced and visual only")
+		quit(1)
+		return
+	var pocket_bounds:=pockets.multimesh.mesh.get_aabb()
+	if pocket_bounds.size.z>.16 or pocket_bounds.size.z<.1 or pockets.position.y<1.27 or pockets.position.z+pocket_bounds.position.z<10.6:
+		push_error("Handoff pockets must fit flush behind the reception counter")
+		quit(1)
+		return
 	if office.get_node("LabBenchWest/Solid").get_child(0).shape.size != Vector3(1.35,.92,13) or office.get_node("LabWestWorktop/Solid").get_child(0).shape.size != Vector3(1.45,.08,13.15):
 		push_error("Fitted cabinet fronts must preserve the original bench and countertop collisions")
 		quit(1)

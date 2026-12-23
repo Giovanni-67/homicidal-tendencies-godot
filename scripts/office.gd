@@ -61,6 +61,7 @@ func _ready() -> void:
 	for x in [-2.72,-1.51,1.11,2.32]:box(Vector3(x,.61,9.152),Vector3(.024,.96,.022),joinery)
 	box(Vector3(-.2,.08,9.145),Vector3(5.22,.13,.028),dark)
 	mounted_sign("ReceptionIdentity","MIAMI METRO / HOMICIDE","",Vector3(-.2,.78,9.16),Vector2(3.0,.34))
+	_shift_exchange()
 	# Blue lab benches and yellow rear cabinetry, inferred from the photo set.
 	var blue := Surfaces.surface("enamel",Color("39869c"))
 	var blue_frame:=Surfaces.surface("enamel",Color("24586a"))
@@ -264,6 +265,74 @@ func _ready() -> void:
 	for x in [-12.85,12.85]:box(Vector3(x,.065,0),Vector3(.04,.13,21.7),dark)
 	batch_static_boxes()
 	batch_static_props()
+
+# Formed-steel pockets are open at the top; the shallow finger cutout in the
+# lip exposes the paper behind it. The same mesh serves the entire rack.
+func _shift_pocket_mesh() -> ArrayMesh:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile: Array[Vector2]=[
+		Vector2(-.25,.24),Vector2(-.085,.24),Vector2(-.056,.203),
+		Vector2(-.034,.19),Vector2(.034,.19),Vector2(.056,.203),
+		Vector2(.085,.24),Vector2(.25,.24)]
+	var outline:=PackedVector3Array()
+	for pt in profile:
+		outline.append(Vector3(pt.x,pt.y,-.027-.44*pt.y))
+	for i in range(outline.size()-1):
+		var a:=outline[i]
+		var b:=outline[i+1]
+		var low_a:=Vector3(a.x,0,-.027)
+		var low_b:=Vector3(b.x,0,-.027)
+		# Continuous lip and a folded edge; no translucent materials or decals.
+		_shift_quad(st,low_a,low_b,b,a)
+		_shift_quad(st,a,b,b+Vector3.BACK*.009,a+Vector3.BACK*.009)
+	for side in [-1,1]:
+		var x:float=.25*side
+		var cheek:=[Vector3(x,0,-.027),Vector3(x,.24,-.1326),Vector3(x,.24,0),Vector3(x,0,0)]
+		if side>0:cheek.reverse()
+		_shift_quad(st,cheek[0],cheek[1],cheek[2],cheek[3])
+	return st.commit()
+
+func _shift_quad(st:SurfaceTool,a:Vector3,b:Vector3,c:Vector3,d:Vector3) -> void:
+	# Godot uses clockwise winding for front faces.
+	var normal:=(c-a).cross(b-a).normalized()
+	for point in [a,b,c,a,c,d]:
+		st.set_normal(normal)
+		st.add_vertex(point)
+
+func _shift_exchange() -> void:
+	# South wall behind reception, well above the counter and clear of the exit.
+	var board:=box(Vector3(-.2,1.97,10.884),Vector3(2.04,1.23,.048),dark)
+	board.name="ShiftExchangeBack"
+	box(Vector3(-.2,1.97,10.85),Vector3(1.99,1.18,.028),Surfaces.surface("oak",Color("ac9069")))
+	mounted_sign("ShiftExchangeTitle","SHIFT HANDOFF","",Vector3(-.2,2.455,10.818),Vector2(1.86,.17),PI)
+	var rack:=MultiMeshInstance3D.new()
+	rack.name="ShiftExchangePockets"
+	rack.position=Vector3(-.2,1.425,10.831)
+	var instances:=MultiMesh.new()
+	instances.transform_format=MultiMesh.TRANSFORM_3D
+	instances.mesh=_shift_pocket_mesh()
+	instances.instance_count=6
+	rack.multimesh=instances
+	var enamel:=material(Color("597978"))
+	enamel.metallic=.22
+	enamel.roughness=.42
+	enamel.cull_mode=BaseMaterial3D.CULL_DISABLED
+	rack.material_override=enamel
+	add_child(rack)
+	var folder:=material(Color("cfac72"))
+	for slot in range(6):
+		var offset:=Vector3((slot%3-1)*.63,floori(slot/3.0)*.47,0)
+		instances.set_instance_transform(slot,Transform3D(Basis.IDENTITY,offset))
+		# Leave one pocket empty so its construction reads at a glance. On
+		# the others the tab and two contrasting stocks sit inside the lip.
+		if slot==4:continue
+		var origin:=rack.position+offset
+		var h:float=.30+(slot%3)*.017
+		var tab_x:float=-.14 if slot%2==0 else .14
+		box(origin+Vector3(0,h*.5,-.043),Vector3(.435,h,.012),folder)
+		box(origin+Vector3(tab_x,h+.013,-.043),Vector3(.12,.028,.012),folder)
+		box(origin+Vector3(.008,.151,-.052),Vector3(.407,.27,.007),paper)
 
 func toggle_interview() -> bool:
 	var door := get_node("InterviewDoor")

@@ -11,18 +11,22 @@ func _ready() -> void:
 	box(Vector3(0,.45,-7),Vector3(18,.9,.15),wall,true)
 	box(Vector3(0,2.9,-7),Vector3(18,.2,.15),wall,true)
 	for x in [-8.8,-4.5,0,4.5,8.8]:box(Vector3(x,1.8,-7),Vector3(.18,2.1,.16),cream,true)
+	var glazing:=material(Color(.72,.8,.77,.08))
+	glazing.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	glazing.cull_mode=BaseMaterial3D.CULL_DISABLED
+	glazing.roughness=.24
 	for window in [[-6.65,4.12],[-2.25,4.32],[2.25,4.32],[6.65,4.12]]:
 		var x: float=window[0];var opening: float=window[1]
 		box(Vector3(x,.94,-6.95),Vector3(opening+.2,.1,.24),paper)
 		for i in range(15):
-			box(Vector3(x,1.05+i*.115,-6.98),Vector3(opening-.02,.055,.08),paper)
-		# Narrow ladder rails give the slats a believable full-height assembly.
-		for offset in [-opening*.32,opening*.32]:
-			box(Vector3(x+offset,1.85,-6.92),Vector3(.026,1.76,.025),cream)
-		var glazing:=material(Color(.72,.8,.77,.08))
-		glazing.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		glazing.cull_mode=BaseMaterial3D.CULL_DISABLED
-		glazing.roughness=.24
+			var blade:=box(Vector3(x,1.05+i*.115,-6.92),Vector3(opening-.04,.025,.13),paper)
+			blade.rotation.x=-.49
+		# Paired shutter leaves sit in front of the glass. The stiles meet the
+		# sill and header and mask the continuous blades where the leaves meet.
+		for offset in [-opening*.5,0.0,opening*.5]:
+			box(Vector3(x+offset,1.85,-6.92),Vector3(.075,1.78,.15),paper)
+		for offset in [-opening*.25,opening*.25]:
+			box(Vector3(x+offset,1.85,-6.855),Vector3(.023,1.64,.025),cream)
 		var pane:=box(Vector3(x,1.85,-7.01),Vector3(opening+.05,1.9,.025),glazing,true)
 		pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pane.get_node("Solid").collision_layer=1
@@ -39,9 +43,7 @@ func _ready() -> void:
 	for x in [-.7,1.8,4.3]:
 		var upright := box(Vector3(x,1.2,.6),Vector3(.1,2.5,.45),paper)
 		upright.rotation.z = -.13
-	for x in [-.3,.05,.4,.75,1.1,2.3,2.65,3,3.35]:
-		box(Vector3(x,.89,.6),Vector3(.13,.4,.32),material(Color(.27+x*.03,.32,.25)))
-	for x in [-.25,1.4,3.6]:cylinder(Vector3(x,2.2,.6),.1,.35,material(Color("809f9d")))
+	dress_divider()
 	# Warm lounge and furniture landmarks from the supplied photograph.
 	var media:=interior("modern_wooden_cabinet",Vector3(-8.35,0,-3),2.2,PI/2)
 	media.name="LivingMediaCabinet";media.scale.y=.7/media.get_meta("prop_size").y;prop_collision(media)
@@ -64,12 +66,13 @@ func _ready() -> void:
 	furnishing("books",Vector3(-4.8,.43,-2.9),.34)
 	var side:=interior("side_table_01",Vector3(-7,0,-4.4),.6)
 	prop_collision(side)
-	furnishing("lampRoundTable",Vector3(-7,.60,-4.4),.33)
-	interior("potted_plant_04",Vector3(-7,.60,-4.12),.19)
+	var side_top:=top_of(side)
+	furnishing("lampRoundTable",Vector3(-7.08,side_top,-4.45),.30)
+	interior("potted_plant_04",Vector3(-6.83,side_top,-4.30),.15)
 	var console:=interior("modern_wooden_cabinet",Vector3(-5.2,0,-6.3),2.1)
 	console.name="WindowConsole";prop_collision(console)
-	interior("potted_plant_04",Vector3(-5.8,.586,-6.3),.28)
-	furnishing("books",Vector3(-4.7,.586,-6.3),.4)
+	interior("potted_plant_04",Vector3(-5.8,top_of(console),-6.3),.28)
+	furnishing("books",Vector3(-4.7,top_of(console),-6.3),.4)
 	furnishing("lampRoundFloor",Vector3(-1.6,0,-5.9),.55)
 	task_light(Vector3(-1.6,1.5,-5.9),true)
 	task_light(Vector3(-7.9,1.5,-3),true)
@@ -79,8 +82,8 @@ func _ready() -> void:
 	prop_collision(reading)
 	var reading_table:=interior("side_table_01",Vector3(1.8,0,-3.6),.55)
 	prop_collision(reading_table)
-	furnishing("books",Vector3(1.8,.55,-3.6),.26)
-	furnishing("lampRoundTable",Vector3(1.95,.55,-3.6),.28)
+	furnishing("books",Vector3(1.70,top_of(reading_table),-3.54),.22)
+	furnishing("lampRoundTable",Vector3(1.93,top_of(reading_table),-3.69),.23)
 	task_light(Vector3(1.95,1.1,-3.6),true)
 	notice_board(Vector3(3.92,1.9,-4.7),"sailing_study.svg","Lounge sailing print",Vector2(1.65,1.2),-PI/2)
 	notice_board(Vector3(3.92,1.9,-2.4),"botanical_study.svg","Lounge botanical print",Vector2(.95,1.2),-PI/2)
@@ -98,8 +101,8 @@ func _ready() -> void:
 	task_light(Vector3(-4.8,1.25,2.9),true)
 	var entry_storage:=interior("modern_wooden_cabinet",Vector3(-8.5,0,3.8),1.7,PI/2)
 	prop_collision(entry_storage)
-	furnishing("books",Vector3(-8.5,.474,3.5),.35,PI/2)
-	interior("potted_plant_04",Vector3(-8.5,.474,4.2),.24)
+	furnishing("books",Vector3(-8.5,top_of(entry_storage),3.5),.35,PI/2)
+	interior("potted_plant_04",Vector3(-8.5,top_of(entry_storage),4.2),.24)
 	# A small dining group gives the shelf's south side a purpose; the aisle at z=2 stays clear.
 	var dining:=furnishing("tableRound",Vector3(1.5,0,4.75),1.4)
 	dining.name="DiningTable";dining.scale.y=.75/dining.get_meta("prop_size").y;prop_collision(dining)
@@ -129,7 +132,7 @@ func _ready() -> void:
 		var upper:=furnishing("kitchenCabinetUpper",Vector3(8.74,1.7,z),1.2,-PI/2)
 		var upper_size: Vector3=upper.get_meta("prop_size")
 		upper.scale.y=.65/upper_size.y;upper.scale.z=.34/upper_size.z;prop_collision(upper)
-	box(Vector3(8.9,1.22,2.9),Vector3(.025,.5,4.4),Surfaces.surface("enamel",Color("b8c5bb")))
+	kitchen_splashback()
 	# Breakfast preparation occupies the free counter without covering the sink or stove.
 	furnishing("books",Vector3(8.55,.95,4.65),.24,-PI/2)
 	interior("potted_plant_04",Vector3(8.65,.95,4.17),.19)
@@ -148,11 +151,11 @@ func _ready() -> void:
 	for x in [4.85,7.95]:
 		var bedside:=interior("side_table_01",Vector3(x,0,-5.7),.55)
 		prop_collision(bedside)
-		furnishing("lampRoundTable",Vector3(x,.55,-5.7),.3)
+		furnishing("lampRoundTable",Vector3(x,top_of(bedside),-5.7),.3)
 		task_light(Vector3(x,1.1,-5.7),true)
 	var dresser:=interior("modern_wooden_cabinet",Vector3(8.5,0,-2.3),1.9,-PI/2)
 	prop_collision(dresser)
-	interior("potted_plant_04",Vector3(8.5,.53,-2.8),.25)
+	interior("potted_plant_04",Vector3(8.5,top_of(dresser),-2.8),.25)
 	notice_board(Vector3(4.08,1.9,-3.8),"coastal_print_1","Bedroom coastal study",Vector2(1.2,1.35),PI/2)
 	notice_board(Vector3(-4.1,1.9,6.88),"coastal_print_2","Entry coastal study",Vector2(1.2,1.4),PI)
 	notice_board(Vector3(-.6,1.9,6.88),"sailing_study.svg","Sailing study",Vector2(1.5,1.1),PI)
@@ -172,3 +175,54 @@ func _ready() -> void:
 	for x in [3.91,4.09]:box(Vector3(x,.06,-3.08),Vector3(.025,.12,7.94),paper)
 	batch_static_boxes()
 	batch_static_props()
+
+# The prop importer gives furniture a bottom-centred pivot and records its
+# normalized bounds; use the actual model top instead of assuming width = height.
+func top_of(prop: Node3D) -> float:
+	var size: Vector3=prop.get_meta("prop_size")
+	return prop.position.y+size.y*prop.scale.y
+
+func dress_divider() -> void:
+	# Books sit on the .65 shelf, gathered into two unequal groups. The empty
+	# bays keep sightlines through the white divider instead of filling it in.
+	var covers: Array[Material]=[material(Color("4a6057")),material(Color("8d6b51")),material(Color("526572"))]
+	var spines: Array[float]=[.085,.11,.075,.105,.09,.075]
+	for start in [-.29,2.55]:
+		var left: float=start
+		var count:=6 if left<0.0 else 4
+		for i in count:
+			var height: float=[.30,.34,.28,.32][i%4]
+			var w:=spines[i]
+			box(Vector3(left+w*.5,.6825+height*.5,.60),Vector3(w,height,.28),covers[i%3])
+			left+=w+.006
+	# One grouped pair of glazed vessels rather than identical objects placed
+	# across every bay. Both seats coincide with the upper shelf surface.
+	var ceramic:=material(Color("799590"))
+	ceramic.roughness=.35
+	for form in [[-.12,.11,.23],[.105,.075,.32]]:
+		cylinder(Vector3(form[0],2.0325+form[2]*.5,.6),form[1],form[2],ceramic)
+
+func kitchen_splashback() -> void:
+	# A single tiled plane spans the back of the counter up to the cupboards.
+	# Bake the staggered grout pattern once, not one mesh or light per tile.
+	var tile:=Image.create(96,96,false,Image.FORMAT_RGB8)
+	tile.fill(Color("c5c8b8"))
+	tile.fill_rect(Rect2i(1,1,94,46),Color("a8b9b1"))
+	tile.fill_rect(Rect2i(0,49,47,46),Color("a2b5ac"))
+	tile.fill_rect(Rect2i(49,49,47,46),Color("a2b5ac"))
+	tile.generate_mipmaps()
+	var glaze:=material(Color.WHITE)
+	glaze.albedo_texture=ImageTexture.create_from_image(tile)
+	glaze.texture_repeat=true
+	glaze.uv1_scale=Vector3(11.0,1.9,1.0)
+	glaze.roughness=.41
+	var face:=MeshInstance3D.new()
+	face.name="KitchenTiledSplashback"
+	var quad:=QuadMesh.new()
+	quad.size=Vector2(4.4,.76)
+	face.mesh=quad
+	face.material_override=glaze
+	face.rotation.y=-PI/2
+	face.position=Vector3(8.916,1.32,2.9)
+	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(face)

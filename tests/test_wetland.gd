@@ -49,6 +49,21 @@ func verify() -> void:
 				check(child.multimesh.instance_count==190 and child.get_child_count()==0 and child.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"New shoreline reeds remain decoration in the existing non-solid batch")
 	check(bark_batches>=2 and leaf_batches>=2,"Bark and leaves retain separate surface materials in both tree families")
 	check(water_surfaces==2 and reed_batches>0,"Wetland polish adds no layered water surfaces")
+	var margins:=swamp.get_node_or_null("MarshBankMargins") as MeshInstance3D
+	check(margins!=null,"Mile Nine has modeled shoreline margins")
+	if margins!=null:
+		check(margins.mesh.get_surface_count()==1 and margins.get_child_count()==0 and margins.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Both banks and the center margin share one non-solid, shadow-free surface")
+		var arrays:=margins.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+		var ink: PackedColorArray=arrays[Mesh.ARRAY_COLOR]
+		var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+		var all_up:=true
+		for normal in normals:
+			if normal.y<.65:all_up=false;break
+		check(vertices.size()<1400 and indices.size()<6000 and ink.size()==vertices.size() and all_up,"Shore profiles remain small, colored and front-facing from the trail")
+		var bounds:=margins.mesh.get_aabb()
+		check(bounds.position.y<0 and bounds.end.y>.05 and bounds.end.y<.16,"Peat slopes meet the water instead of floating above the shallows")
 	var deck: StaticBody3D=swamp.get_node("ContinuousDeckCollision")
 	var deck_collision: CollisionShape3D=deck.get_child(0)
 	var deck_shape: BoxShape3D=deck_collision.shape

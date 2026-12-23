@@ -456,8 +456,31 @@ func glass_partition(pos: Vector3, length: float, along_z: bool = false, blinds:
 		var offset := -length/2+length*i/count
 		box(pos+Vector3(0,1.65,offset) if along_z else pos+Vector3(offset,1.65,0),Vector3(.07,2.7,.07),dark)
 	if blinds:
-		for y in range(14):
-			box(pos+Vector3(0,1.05+y*.105,0),Vector3(.075,.025,length-.12) if along_z else Vector3(length-.12,.025,.075),cream)
+		# Hang the assembly inside the office rather than through the glazing.
+		var across:=Vector3.BACK if along_z else Vector3.RIGHT
+		var inside:=Vector3.LEFT if along_z else Vector3.FORWARD
+		var center:=pos+inside*.091
+		var metal:=material(Color("b1b7ab"))
+		metal.metallic=.31;metal.roughness=.47
+		var rail_finish:=material(Color("737e78"))
+		var span:=length-.12
+		for i in range(14):
+			var slat:=box(center+Vector3.UP*(1.05+i*.105),Vector3(.096,.014,span) if along_z else Vector3(span,.014,.096),metal)
+			if along_z:slat.rotation.z=.42
+			else:slat.rotation.x=-.42
+			slat.add_to_group("metro_blind_slat")
+		for y in [1.005,2.48]:
+			var rail:=box(center+Vector3.UP*y,Vector3(.106,.051,span) if along_z else Vector3(span,.051,.106),rail_finish)
+			rail.add_to_group("metro_blind_rail")
+		# Vertical fabric ladders and headrail hangers are stationary and batched.
+		for i in range(count):
+			var along:=across*(span*((i+.5)/count-.5))
+			var tape_size:=Vector3(.009,1.46,.018) if along_z else Vector3(.018,1.46,.009)
+			box(center+along+inside*.04+Vector3.UP*1.74,tape_size,rail_finish)
+			var start:=center+along+Vector3.UP*2.50
+			var end:=pos+along+inside*.034+Vector3.UP*2.94
+			var hanger:=box((start+end)*.5,Vector3(.026,start.distance_to(end),.026),rail_finish)
+			hanger.quaternion=Quaternion(Vector3.UP,start.direction_to(end))
 	return pane
 func lighting(warm: bool = false) -> void:
 	var env := WorldEnvironment.new()
@@ -507,8 +530,49 @@ func ceiling(extent: Vector2, center: Vector3 = Vector3.ZERO) -> void:
 	for x in [-8,0,8]:
 		var mesh := box(center+Vector3(x,3.05,0),Vector3(.28,.42,extent.y),beam,true)
 		mesh.name = "BullpenBeam_"+str(x+8)
+	var fixtures:=PackedVector3Array()
+	var casing:=material(Color("9ba7a2"))
 	for z in [-7,0,7]:
 		box(center+Vector3(0,3.05,z),Vector3(extent.x,.42,.25),beam,true)
 		for x in [-9,-1,7]:
-			box(center+Vector3(x,3.17,z-2),Vector3(1.9,.045,.8),material(Color("eff7ea"),true))
-			for a in range(12):box(center+Vector3(x-.88+a*.16,3.13,z-2),Vector3(.015,.035,.78),material(Color("abb6b1")))
+			# Leave a reveal beside the wide cross beams. Fit the same nine
+			# fixtures inside the narrower archive instead of straddling its walls.
+			var px:=float(x)-.12
+			if px-.95 < -extent.x*.5:px=float(x)+2.12
+			var pz:=clampf(z-2.0,-extent.y*.5+.42,extent.y*.5-.42)
+			var point:=center+Vector3(px,3.17,pz)
+			box(point,Vector3(1.9,.045,.8),casing)
+			fixtures.append(point+Vector3.DOWN*.024)
+	add_troffer_lenses(fixtures)
+
+func add_troffer_lenses(points: PackedVector3Array) -> void:
+	if points.is_empty():return
+	# The two lamp bands, reflector folds and recessed cross-baffles replace
+	# twelve boxes per fixture with a single down-facing print for every lens.
+	var image:=Image.create(192,80,false,Image.FORMAT_RGB8)
+	image.fill(Color("657574"))
+	for row in range(2):
+		var y:=3+row*37
+		image.fill_rect(Rect2i(3,y,186,36),Color("85938d"))
+		image.fill_rect(Rect2i(4,y+3,184,30),Color("a8b9ae"))
+		image.fill_rect(Rect2i(6,y+7,180,22),Color("d0ded0"))
+		image.fill_rect(Rect2i(7,y+12,178,11),Color("e4edda"))
+		image.fill_rect(Rect2i(9,y+15,174,5),Color("f4f4df"))
+		for x in range(18,185,16):
+			image.fill_rect(Rect2i(x,y,2,36),Color("93a29a"))
+			image.fill_rect(Rect2i(x+2,y,1,36),Color("d3dbca"))
+	image.generate_mipmaps()
+	var lens:=StandardMaterial3D.new()
+	lens.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens.albedo_texture=ImageTexture.create_from_image(image)
+	lens.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var face:=QuadMesh.new();face.size=Vector2(1.85,.75)
+	var instances:=MultiMesh.new()
+	instances.transform_format=MultiMesh.TRANSFORM_3D
+	instances.mesh=face;instances.instance_count=points.size()
+	var down:=Basis(Vector3.RIGHT,PI*.5)
+	for i in range(points.size()):instances.set_instance_transform(i,Transform3D(down,points[i]))
+	var panel:=MultiMeshInstance3D.new()
+	panel.name="TrofferLenses";panel.multimesh=instances;panel.material_override=lens
+	panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(panel)

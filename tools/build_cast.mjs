@@ -4,18 +4,34 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const modulePath=process.env.THREE_MODULE_PATH || path.resolve(root,'../homicidal-tendencies/node_modules/three/build/three.module.js');
-const T=await import(pathToFileURL(modulePath));
-const source=path.join(root,'art-source/cast'), output=path.join(root,'assets/cast');
+const args=process.argv.slice(2), mode=args[0]||'';
+if(!['','--prepare-edits','--portrait-audit','--portrait-trial'].includes(mode))throw Error('Unknown cast command; no output written');
+if(mode==='--prepare-edits'&&args.length!==1)throw Error('Unexpected cast build arguments');
+const source=path.join(root,'art-source/cast'), shipped=path.join(root,'assets/cast');
+let output=shipped;
 const meta=JSON.parse(fs.readFileSync(path.join(source,'manifest.json')));
 const prepareOnly=process.argv.includes('--prepare-edits');
 const profiles=JSON.parse(fs.readFileSync(path.join(source,'profiles.json')));
+const portrait=mode.startsWith('--portrait-'), subject=profiles.find(p=>p.id===args[1]);
+if(portrait&&!subject)throw Error('Pass one existing cast id: '+profiles.map(p=>p.id).join(', '));
+if(mode==='--portrait-audit'){
+  if(args.length!==2)throw Error('Usage: --portrait-audit <cast-id>');
+  const raw=fs.readFileSync(path.join(shipped,subject.id+'.glb')), doc=JSON.parse(raw.subarray(20,20+raw.readUInt32LE(12)));
+  console.log(JSON.stringify({id:subject.id,bytes:raw.length,rigJoints:doc.skins[0].joints.length,clips:doc.animations.map(a=>a.name),
+    runtimeBlendTargets:Math.max(0,...doc.meshes.flatMap(m=>m.primitives.map(p=>p.targets?.length||0))),
+    authoredMorphs:subject.morphs,availableOfflineMorphs:meta.shapes.morphs.length,sourceExpressionTargets:meta.shapes.morphs.filter(m=>m.name.startsWith('expr/')).length,
+    hair:subject.hair||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0},null,2));
+  process.exit(0);
+}
+const T=await import(pathToFileURL(modulePath));
 const shape=zlib.gunzipSync(fs.readFileSync(path.join(source,'inputs',meta.shapes.file)));
 const N=meta.vertexCount, V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const color=hex=>new T.Color(hex).toArray(), sha=b=>crypto.createHash('sha256').update(b).digest('hex');
-fs.mkdirSync(output,{recursive:true});
+if(!portrait)fs.mkdirSync(output,{recursive:true});
 const decodedPlanes=new Map();
 function plane(bits,offset,count){
 	const key=`${bits}/${offset}/${count}`;
@@ -187,6 +203,21 @@ function generate(profile){
   if(profile.hair){
     const hair=fitted(profile.hair,p);let index=hair.indices;
     if(profile.hairShape)for(let i=0;i<hair.pos.length;i+=3){hair.pos[i]*=profile.hairShape[0];hair.pos[i+1]=profile.height*.94+(hair.pos[i+1]-profile.height*.94)*profile.hairShape[1];hair.pos[i+2]*=profile.hairShape[2];}
+    // Signed model-space sweep in mm. Keep nape/ear roots anchored; deform the
+    // upper front of the existing hair cards together (no new cards or textures).
+    if(profile.hairSweepMm){
+      let ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity,xmax=0;
+      for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
+        ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);xmax=Math.max(xmax,Math.abs(x));}
+      const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+      const sweep=profile.hairSweepMm/1000;
+      for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
+        const mask=ease(((y-ymin)/(ymax-ymin||1)-.40)/.34)*ease(((z-zmin)/(zmax-zmin||1)-.38)/.38);
+        const lateral=x/(xmax||1), edge=1-ease((Math.abs(lateral)-.55)/.45);
+        hair.pos[i]+=sweep*mask*edge;
+        hair.pos[i+1]-=sweep*lateral*.9*mask*edge;
+      }
+    }
     if(profile.recedingHair){const kept=[];for(let i=0;i<index.length;i+=3){const ids=[index[i],index[i+1],index[i+2]],x=ids.reduce((s,v)=>s+Math.abs(hair.pos[v*3]),0)/3,y=ids.reduce((s,v)=>s+hair.pos[v*3+1],0)/3,z=ids.reduce((s,v)=>s+hair.pos[v*3+2],0)/3;if(!(x<.045&&z>.10&&y<profile.height-.08))kept.push(...ids);}index=new Float32Array(kept);}
     parts.push(part(hair.pos,hair.uv,hair.j,hair.w,index,material('hair',hair.record.texture,profile.hairColor,true)));
   }
@@ -280,6 +311,61 @@ function write(profile,parts,rig){
   let json=Buffer.from(JSON.stringify(doc));json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);const data=Buffer.concat([bin,Buffer.alloc((4-bin.length%4)%4)]),header=Buffer.alloc(20),binHeader=Buffer.alloc(8);header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(28+json.length+data.length,8);header.writeUInt32LE(json.length,12);header.writeUInt32LE(0x4e4f534a,16);binHeader.writeUInt32LE(data.length);binHeader.writeUInt32LE(0x004e4942,4);
   const out=Buffer.concat([header,json,binHeader,data]);if(!prepareOnly)fs.writeFileSync(path.join(output,profile.id+'.glb'),out);
   return {id:profile.id,name:profile.name,height:profile.height,role:profile.role,story_role:profile.story_role,cast_group:profile.cast_group,location:profile.location,path:'assets/cast/'+profile.id+'.glb',bytes:out.length,sha256:sha(out),triangles:parts.reduce((s,p)=>s+p.index.length/3,0),joints:meta.bones.length,clips:['Idle','Walk','Work','Review','Talk']};
+}
+// Single-character A/B for authoring. Never write under the project or refresh Godot imports.
+if(mode==='--portrait-trial'){
+  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairScale=x,y,z | hairSweepMm=mm [more edits ...]');
+  const variant=structuredClone(subject), used=new Set();
+  for(const edit of args.slice(2)){
+    const match=/^([^=]+)=(.+)$/.exec(edit);
+    if(!match||used.has(match[1]))throw Error('Invalid or repeated edit: '+edit);
+    const [,name,value]=match;used.add(name);
+    if(name==='hairSweepMm'){
+      const mm=Number(value);if(!subject.hair||!value.trim()||!Number.isFinite(mm)||Math.abs(mm)>24)throw Error('Hair sweep requires a hair mesh and -24..24 mm');
+      variant.hairSweepMm=mm;
+    }else if(name==='hairScale'){
+      const scales=value.split(',').map(Number);
+      if(!subject.hair||scales.length!==3||!scales.every(n=>n>=.85&&n<=1.15))throw Error('Hair scales require a hair mesh and three values from .85 to 1.15');
+      variant.hairShape=scales;
+    }else{
+      if(!meta.shapes.morphs.some(m=>m.name===name)||!/^(head|chin|cheek|nose|mouth|eyes|eyebrows)\//.test(name))
+        throw Error('Not a pinned resting-face morph: '+name);
+      const n=Number(value);if(!value.trim()||!Number.isFinite(n)||n<0||n>1)throw Error('Invalid morph weight: '+edit);
+      variant.morphs[name]=n;
+    }
+  }
+  if(JSON.stringify(variant)===JSON.stringify(subject))throw Error('No profile change');
+  const temp=fs.realpathSync(os.tmpdir()), rel=path.relative(fs.realpathSync(root),temp);
+  if(!(rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel)))throw Error('Trial scratch directory must be outside the project');
+  output=fs.mkdtempSync(path.join(temp,'dexter-portrait-'));fs.mkdirSync(path.join(output,'textures'));
+  const baseline=generate(subject), disk=sha(fs.readFileSync(path.join(shipped,subject.id+'.glb')));
+  if(baseline.sha256!==disk)throw Error('Generated baseline differs from shipped asset; do not evaluate the trial. Scratch: '+output);
+  fs.renameSync(path.join(output,subject.id+'.glb'),path.join(output,'baseline.glb'));
+  const comparison=generate(variant);
+  if(comparison.sha256===baseline.sha256)throw Error('Variation did not change exported mesh');
+  fs.renameSync(path.join(output,subject.id+'.glb'),path.join(output,'trial.glb'));
+  const loadTrial=name=>{const bytes=fs.readFileSync(path.join(output,name)),len=bytes.readUInt32LE(12);
+    return {g:JSON.parse(bytes.subarray(20,20+len)),b:bytes.subarray(28+len)};};
+  const before=loadTrial('baseline.glb'),after=loadTrial('trial.glb');
+  const layout=g=>JSON.stringify([g.nodes.map(n=>[n.name,n.children,n.mesh,n.skin]),g.skins.map(s=>s.joints),
+    g.animations.map(a=>[a.name,a.channels]),g.meshes.map(m=>[m.name,m.primitives.map(p=>[g.accessors[p.indices].count,g.accessors[p.attributes.POSITION].count])]),
+    g.materials,g.images,g.extras.textureHashes]);
+  if(layout(before.g)!==layout(after.g))throw Error('Trial altered cast structure, topology counts, materials, animation channels or texture dependencies');
+  const h=before.g.meshes.findIndex(m=>m.primitives.some(p=>before.g.materials[p.material].name==='hair'));let hairRegion=null;
+  if(h>=0){
+    const coords=d=>attr(d,d.g.meshes[h].primitives[0].attributes.POSITION),x=coords(before),y=coords(after);let peak=0,squared=0;
+    for(let i=0;i<x.length;i+=3){const mm=1000*Math.hypot(y[i]-x[i],y[i+1]-x[i+1],y[i+2]-x[i+2]);peak=Math.max(peak,mm);squared+=mm*mm;}
+    hairRegion={vertices:x.length/3,rmsMm:Math.sqrt(squared/(x.length/3)),maxMm:peak};
+  }
+  const base=shaped(subject), next=shaped(variant), visible=new Set(Array.from(bodyMap));
+  let max=0,sum=0,count=0;
+  for(const v of visible){const i=v*3;if(base[i+1]<subject.height*.86)continue;
+    const mm=1000*Math.hypot(next[i]-base[i],next[i+1]-base[i+1],next[i+2]-base[i+2]);max=Math.max(max,mm);sum+=mm*mm;count++;}
+  const report={id:subject.id,edits:args.slice(2),baseline:{sha256:disk,bytes:baseline.bytes},trial:{sha256:comparison.sha256,bytes:comparison.bytes},
+    headRegion:{vertices:count,rmsMm:Math.sqrt(sum/count),maxMm:max},hairRegion,triangles:comparison.triangles,joints:comparison.joints,clips:comparison.clips,
+    qualification:'Resting head region (top 14% of authored height); excludes hair. Existing textures reused, including any skin paint. Not a likeness score.'};
+  fs.writeFileSync(path.join(output,'comparison.json'),JSON.stringify(report,null,2)+'\n');
+  console.log('Scratch comparison:',output,'\n'+JSON.stringify(report,null,2));process.exit(0);
 }
 const results=profiles.map(generate);
 fs.writeFileSync(path.join(source,'skin-edits.json'),JSON.stringify(skinEdits));
