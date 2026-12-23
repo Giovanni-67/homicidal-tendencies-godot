@@ -18,9 +18,16 @@ var speaking_turn := 0.0
 var speech_blend := 0.0
 var gesture_energy := .72
 var gesture_phase := 0.0
+var posture_pitch := 0.0
+var posture_head_roll := 0.0
+var posture_blend := 0.0
 var look_target: Node3D
 var pose_clock := 0.0
 var review_paper: MeshInstance3D
+static var matthews_suit_map: Texture2D
+static var matthews_suit_map_attempted := false
+const FORMAL_SUIT_ATLAS="res://assets/cast/textures/clothes-male_elegantsuit01.png"
+const TIE_ATLAS_BOUNDS=Rect2i(365,75,61,116)
 func _process(delta: float) -> void:
 	if animation==null:return
 	pose_clock += delta
@@ -50,12 +57,98 @@ func setup_identity(id: String) -> void:
 		"debra","masuka": gesture_energy=1.0
 		"batista","quinn","rita": gesture_energy=.82
 		"lundy","matthews","harry","doakes","dexter": gesture_energy=.56
+	# The imported profiles already define reference-led body shapes and
+	# costumes. Add only small differences in upper-body stance, not stature.
+	match id:
+		"dexter": posture_pitch=.020;posture_head_roll=-.012
+		"debra": posture_pitch=.028;posture_head_roll=.022
+		"masuka": posture_pitch=.042;posture_head_roll=-.022
+		"doakes": posture_pitch=-.026;posture_head_roll=0.0
+		"batista": posture_pitch=.012;posture_head_roll=.032
+		"matthews": posture_pitch=-.040;posture_head_roll=.0
+		"quinn": posture_pitch=-.012;posture_head_roll=-.034
+		"rita": posture_pitch=.014;posture_head_roll=.035
+		"lundy": posture_pitch=.028;posture_head_roll=.012
+		"harry": posture_pitch=-.018;posture_head_roll=.018
 	setup(record.model,record.height)
+	apply_material_finish(id)
 	if id in ["batista","debra","masuka","doakes","matthews"]:
 		review_paper=MeshInstance3D.new();var sheet=BoxMesh.new();sheet.size=Vector3(.245,.008,.31)
 		var paper=StandardMaterial3D.new();paper.albedo_color=Color("ddd5bb")
 		review_paper.mesh=sheet;review_paper.material_override=paper;review_paper.position=Vector3(0,1.12,.27)
 		review_paper.visible=false;add_child(review_paper)
+static func recolor_matthews_tie_image(source: Image) -> Image:
+	# The standard suit already includes a correctly fitted patterned tie.
+	# Only the blue/purple pixels in the pinned atlas's tie island are
+	# recolored burgundy; the white stripes, collar and source art are retained.
+	if source==null or source.is_empty() or source.get_size()!=Vector2i(1024,1024):return null
+	var result: Image=source.duplicate()
+	if result.is_compressed() and result.decompress()!=OK:return null
+	var changed:=false
+	for y in range(TIE_ATLAS_BOUNDS.position.y,TIE_ATLAS_BOUNDS.end.y):
+		for x in range(TIE_ATLAS_BOUNDS.position.x,TIE_ATLAS_BOUNDS.end.x):
+			var pixel:=result.get_pixel(x,y)
+			if pixel.h<.55 or pixel.h>.83 or pixel.s<.10 or pixel.b-pixel.r<.018 or pixel.b-pixel.g<.018:continue
+			result.set_pixel(x,y,Color.from_hsv(.96,clampf(pixel.s+.24,.40,.70),pixel.v,pixel.a))
+			changed=true
+	if not changed:return null
+	if result.has_mipmaps():result.generate_mipmaps()
+	return result
+static func matthews_tie_texture(source: Texture2D) -> Texture2D:
+	# Do not tint unknown UV maps or allocate a new texture on every actor.
+	if source==null or source.resource_path!=FORMAL_SUIT_ATLAS:return source
+	if not matthews_suit_map_attempted:
+		matthews_suit_map_attempted=true
+		var recolored:=recolor_matthews_tie_image(source.get_image())
+		if recolored!=null:matthews_suit_map=ImageTexture.create_from_image(recolored)
+	# Even if import/readback is unavailable, retain the fitted navy striped
+	# tie as a clean fallback instead of resurrecting the floating polygon.
+	return matthews_suit_map if is_instance_valid(matthews_suit_map) else source
+func apply_material_finish(id: String) -> void:
+	# Keep the approved skin, garment colors and authored texture maps.
+	# Local overrides distinguish cloth, polished hardware, and hair without
+	# mutating the shared imported resources or adding texture downloads.
+	var finishes: Dictionary={}
+	for mesh in root_model.find_children("*","MeshInstance3D",true,false):
+		for surface in range(mesh.mesh.get_surface_count()):
+			var original: Material=mesh.get_active_material(surface)
+			if not original is StandardMaterial3D:continue
+			# The offline generator added a second rigid, flat tie over the
+			# skinned suit. It floats in profile; suppress only that duplicate.
+			if id in ["matthews","lundy"] and original.resource_name=="tie" and mesh.mesh.get_surface_count()==1:
+				mesh.hide()
+				continue
+			var key:=original.get_instance_id()
+			if not finishes.has(key):
+				var finish: StandardMaterial3D=original.duplicate()
+				match original.resource_name:
+					"skin": finish.roughness=.69;finish.metallic_specular=.31
+					"eyes": finish.roughness=.30;finish.metallic_specular=.40
+					"hair": finish.roughness=.46 if id in ["debra","rita"] else .56;finish.metallic_specular=.33
+					"eyebrows": finish.roughness=.86;finish.metallic_specular=.22
+					"shirt","shirt-placket","undershirt":
+						finish.roughness=.92 if id in ["dexter","doakes","harry"] else .84
+						finish.metallic_specular=.26
+					"trousers": finish.roughness=.90;finish.metallic_specular=.24
+					"formal-suit":
+						finish.roughness=.82;finish.metallic_specular=.28
+						if id=="matthews":finish.albedo_texture=matthews_tie_texture(original.albedo_texture)
+					"dress": finish.roughness=.78;finish.metallic_specular=.30
+					"hat": finish.roughness=.93;finish.metallic_specular=.21
+					"tie": finish.roughness=.63;finish.metallic_specular=.38
+					"detective-shield": finish.metallic=.54;finish.roughness=.35
+					"glasses-frame": finish.roughness=.38
+					"shoes":
+						finish.roughness=.49 if id in ["matthews","lundy"] else .72
+						finish.metallic_specular=.33
+					"ID-holder": finish.roughness=.58
+					"ID-card","ID-header","ID-photo-field": finish.roughness=.62
+					"ID-lanyard": finish.roughness=.90
+					"shirt-button": finish.roughness=.60
+					_: continue
+				finishes[key]=finish
+			mesh.set_surface_override_material(surface,finishes[key])
+
 func setup(path: String, height: float = 1.78) -> void:
 	root_model = load(path).instantiate()
 	add_child(root_model)
@@ -144,7 +237,12 @@ func apply_pose(elapsed: float) -> void:
 			rotate_pose(side+"Leg",Vector3.RIGHT,1.51 if seated else 2.12*crouch_amount)
 			if not seated: rotate_pose(side+"Foot",Vector3.RIGHT,-crouch_amount)
 	var reading := activity == "Review" and is_instance_valid(review_paper)
-	rotate_pose("Spine1",Vector3.RIGHT,.13*crouch_amount + (.09 if reading else 0.0))
+	# Character posture fades away during walk, crouch and document handling
+	# so authored movement, feet and paper alignment remain authoritative.
+	var posture_target := 1.0 if not moving and not seated and activity!="Review" and crouch_amount<.01 else 0.0
+	posture_blend=lerpf(posture_blend,posture_target,1.0-exp(-elapsed*5.0))
+	rotate_pose("Spine1",Vector3.RIGHT,.13*crouch_amount + (.09 if reading else 0.0) + posture_pitch*posture_blend)
+	rotate_pose("Head",Vector3.FORWARD,posture_head_roll*posture_blend)
 	# Moving colleagues turn at the body. Fixed or seated speakers look
 	# across their work; time-based easing behaves the same at every sample rate.
 	var turn := 0.0

@@ -19,6 +19,9 @@ var yaw_value:=0.0
 var tilt_value:=0.0
 var zoom_value:=1.0
 var photo_zoom:=false
+var photo_views: Dictionary={}
+var photo_mode_text: Label
+var photo_status_text: Label
 var evidence_root: Node3D
 var evidence_camera: Camera3D
 var object_caption: Label
@@ -125,7 +128,8 @@ func build() -> void:
 	var focused:=get_viewport().gui_get_focus_owner()
 	for id in widgets:
 		if widgets[id]==focused:focus_id=id;break
-	widgets.clear();split_rows.clear()
+	widgets.clear();split_rows.clear();photo_views.clear()
+	photo_mode_text=null;photo_status_text=null
 	for child in get_children():remove_child(child);child.queue_free()
 	viewport=null;evidence_root=null;evidence_camera=null;object_caption=null
 	var shell:=VBoxContainer.new();shell.add_theme_constant_override("separation",14);add_child(shell)
@@ -240,20 +244,50 @@ func record_label() -> void:
 	else:message.text="Bring a label into a readable front-facing view. Previously transcribed labels stay recorded."
 func photographs() -> void:
 	label("PHOTOGRAPH COMPARISON / FICTIONAL CASE IMAGES",content,24)
+	# Put the paired view control before the photographs, then keep the same
+	# image/frame nodes when changing modes. A zoom must not jump to a rebuilt page.
+	var toolbar:=BoxContainer.new();toolbar.add_theme_constant_override("separation",10);content.add_child(toolbar)
+	split_rows.append(toolbar)
+	photo_mode_text=label("",toolbar,18);photo_mode_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button("photo_detail","",toolbar,toggle_photo_view)
 	var row:=split(content)
 	for name in ["field","reference"]:
 		var column:=VBoxContainer.new();column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(column)
 		label("FIELD TAG / TECHNICIAN" if name=="field" else "PACKING REFERENCE / LAB",column,18)
-		var picture:=TextureRect.new();picture.texture=load("res://assets/forensics/"+name+".svg")
+		var frame:=PanelContainer.new()
+		var matte:=StyleBoxFlat.new();matte.bg_color=Color("25353a");matte.border_color=Color("b3b6ae");matte.set_border_width_all(2);matte.set_content_margin_all(6)
+		frame.add_theme_stylebox_override("panel",matte);column.add_child(frame)
+		var picture:=TextureRect.new()
 		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.custom_minimum_size=Vector2(280,290);column.add_child(picture)
-		if photo_zoom:picture.texture=load("res://assets/forensics/"+name+"_detail.svg")
-	button("photo_detail","Show full views" if photo_zoom else "Enlarge the markings",content,func():photo_zoom=not photo_zoom;select("photos"))
+		picture.custom_minimum_size=Vector2(280,290);picture.mouse_filter=Control.MOUSE_FILTER_IGNORE;frame.add_child(picture)
+		photo_views[name]=picture
+	photo_status_text=label("",content,17)
 	button("record_photos","Record common identifier and band pattern",content,record_photos,eligible() and photo_zoom)
 	label("Authored fictional case photographs. Shared packaging markings are a comparison point; a photograph cannot identify the person who handled it.",content,18)
+	refresh_photo_mode()
+func toggle_photo_view() -> void:
+	photo_zoom=not photo_zoom;refresh_photo_mode()
+	host.sync_browser("FORENSICS / PHOTOS")
+func refresh_photo_mode() -> void:
+	for name in photo_views:
+		photo_views[name].texture=load("res://assets/forensics/"+name+("_detail" if photo_zoom else "")+".svg")
+	photo_mode_text.text="DETAIL VIEWS / both markings enlarged" if photo_zoom else "FULL VIEWS / both original photographs"
+	widgets.photo_detail.text="Show full views" if photo_zoom else "Enlarge the markings"
+	widgets.record_photos.disabled=not (eligible() and photo_zoom)
+	link_focus_order()
+	refresh_photo_status()
+func refresh_photo_status() -> void:
+	if "photos" in record.findings:
+		photo_status_text.text="Comparison recorded in the notebook." if host.forensic_warning.is_empty() else "Comparison recorded this session; checkpoint not saved."
+	elif not eligible():photo_status_text.text="Recording opens after the Missing Sample report."
+	elif not photo_zoom:photo_status_text.text="Enlarge both photographs before recording a comparison."
+	else:photo_status_text.text="Detail views are open; the comparison is not yet recorded."
 func record_photos() -> void:
-	if photo_zoom and eligible() and record.add("photos"):save("C9 and the band pattern recorded. Interpretation remains open.")
+	if not eligible():message.text="Recording opens after the Missing Sample report.";return
+	if not photo_zoom:message.text="Enlarge both photographs before recording a comparison.";return
+	if record.add("photos"):save("C9 and the band pattern recorded. Interpretation remains open.")
 	else:message.text="The photographic comparison is already recorded."
+	refresh_photo_status()
 func records_view() -> void:
 	label("CASE REGISTER / READ-ONLY ORIGINALS",content,24)
 	label("B-17 / Q442 — original custody report: "+("FILED" if host.state.stage==5 else "IN PROGRESS")+"\nMile Nine — "+("follow-up filed; R3 was an environmental duplicate" if host.wetland.completed else "field follow-up remains separate")+"\nSecond Signature — "+(host.story.outcome if not host.story.outcome.is_empty() else "no interview decision filed"),content)

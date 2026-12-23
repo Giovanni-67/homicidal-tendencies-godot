@@ -220,7 +220,71 @@ func conversation_panel(id: String, title: String, body: String, choices: Array)
 	show_panel(title,body+reactions.summary(id),extended)
 func action(label: String, fn: Callable) -> Dictionary:
 	return {"label":label,"call":fn}
-func show_panel(title: String, body: String, choices: Array, document: bool = false) -> void:
+func notebook_row(text: String, source: String = "") -> Dictionary:
+	return {"source":source,"text":text}
+func notebook_section(title: String, rows: Array) -> Dictionary:
+	return {"title":title,"rows":rows}
+func notebook_label(text: String, font_size: int, ink: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_size_override("font_size",roundi(font_size*settings.text_scale))
+	label.add_theme_color_override("font_color",ink)
+	label.add_theme_constant_override("line_spacing",3)
+	return label
+func notebook_content(sections: Array) -> VBoxContainer:
+	# Sections and their labels stay in one reader so keyboard action order,
+	# focus treatment and document scrolling are identical to ordinary panels.
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",12)
+	content.add_child(notebook_label("HOME: notes / END: review actions",14,Color("5e665b")))
+	for section in sections:
+		var card := PanelContainer.new()
+		var paper := StyleBoxFlat.new()
+		paper.bg_color = Color("f3eddc")
+		paper.border_color = Color("b5a67e")
+		paper.border_width_left = 3
+		paper.border_width_bottom = 1
+		paper.set_corner_radius_all(4)
+		paper.content_margin_left = 14
+		paper.content_margin_right = 14
+		paper.content_margin_top = 10
+		paper.content_margin_bottom = 10
+		card.add_theme_stylebox_override("panel",paper)
+		content.add_child(card)
+		var entries := VBoxContainer.new()
+		entries.add_theme_constant_override("separation",7)
+		card.add_child(entries)
+		var header := notebook_label(section.title,16,Color("4d5c53"))
+		var underline := StyleBoxFlat.new()
+		underline.bg_color = Color.TRANSPARENT
+		underline.border_color = Color("c7bfaa")
+		underline.border_width_bottom = 1
+		underline.content_margin_bottom = 6
+		header.add_theme_stylebox_override("normal",underline)
+		entries.add_child(header)
+		for row in section.rows:
+			var entry := VBoxContainer.new()
+			entry.add_theme_constant_override("separation",3)
+			entries.add_child(entry)
+			if not row.source.is_empty():
+				entry.add_child(notebook_label(row.source,14,Color("655d43")))
+			entry.add_child(notebook_label(row.text,19,Color("263330")))
+	return content
+func show_notebook_panel(title: String, sections: Array, choices: Array) -> void:
+	# Keep the browser's read-only accessible transcript synchronized with the
+	# same recorded data rather than inventing hidden evidence or duplicate prose.
+	var blocks: Array[String] = []
+	for section in sections:
+		var lines: Array[String] = [section.title]
+		for row in section.rows:
+			if not row.source.is_empty(): lines.append(row.source)
+			lines.append(row.text)
+		blocks.append("\n".join(lines))
+	show_panel(title,"\n\n".join(blocks),choices,true,sections)
+func show_panel(title: String, body: String, choices: Array, document: bool = false, notebook_sections: Array = []) -> void:
 	audio.cancel_voice()
 	if title!="HOMICIDAL TENDENCIES": audio.cue("folder" if document else "menu")
 	if is_instance_valid(harry) and not title.begins_with("HARRY"):harry.dismiss()
@@ -285,13 +349,16 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 		rule.content_margin_bottom = 9
 		heading.add_theme_stylebox_override("normal",rule)
 	column.add_child(heading)
-	var text := Label.new()
-	text.text = body
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_theme_font_size_override("font_size",int((18 if title_menu else 20)*settings.text_scale))
-	text.add_theme_color_override("font_color",Color("263330") if document else Color("ccd4cd") if title_menu else Color("e7e0ca"))
-	text.add_theme_constant_override("line_spacing",4 if title_menu or document else 3)
-	column.add_child(text)
+	if notebook_sections.is_empty():
+		var text := Label.new()
+		text.text = body
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_theme_font_size_override("font_size",int((18 if title_menu else 20)*settings.text_scale))
+		text.add_theme_color_override("font_color",Color("263330") if document else Color("ccd4cd") if title_menu else Color("e7e0ca"))
+		text.add_theme_constant_override("line_spacing",4 if title_menu or document else 3)
+		column.add_child(text)
+	else:
+		column.add_child(notebook_content(notebook_sections))
 	var normal := modal_action_style(Color("203a3c"),Color("637674"))
 	var hover := modal_action_style(Color("2f4d4c"),Color("c6ac75"))
 	var pressed := modal_action_style(Color("122d2e"),Color("e0c687"))
@@ -471,17 +538,28 @@ func show_pause() -> void:
 func show_notebook() -> void:
 	audio.cue("folder")
 	if location=="swamp":show_wetland_notebook();return
-	var text := "CONFIRMED RECORDS / ATTRIBUTED STATEMENTS\n"
-	text += "No evidence recorded." if state.notes.is_empty() else "\n\n".join(state.notes)
-	text += "\n\nCONTRADICTIONS / INTERPRETATIONS\n"
-	if "identifiers" in state.comparisons: text += "Same seal and time, different sample numbers and destinations. A typing error is possible; intentional relabelling is another hypothesis.\n"
-	if "custody" in state.comparisons: text += "Analysis identifies the contents; transport records a sealed arrival. Neither alone proves intent.\n"
-	if "access" in state.comparisons: text += "The access event also fits an assigned repair escort. No witness links Voss to Q442.\n"
-	if state.comparisons.is_empty(): text += "No comparisons recorded. Review records before proposing a conclusion.\n"
-	text += "\nAn allegation is sent to Batista; an unsupported claim can damage trust.\n"
-	text += "\nBatista trust: "+("intact" if state.trust==2 else "repairing" if state.trust==1 else "damaged - correction required")
-	if state.accused: text += "\nYour diversion allegation: "+("corrected on record" if state.corrected else "unsubstantiated; review access evidence and correct it with Batista")
-	if state.stage==5: text += "\nCASE CLOSED / "+("Correction filed before resolution." if state.corrected else "Evidence reviewed before escalation.")
+	var sections: Array = []
+	var overview: Array = [notebook_row("%d recorded / %d comparisons" % [state.evidence.size(),state.comparisons.size()],"CASE CLOSED" if state.stage==5 else "INVESTIGATION RECORD")]
+	overview.append(notebook_row("Batista trust: "+("intact" if state.trust==2 else "repairing" if state.trust==1 else "damaged - correction required")))
+	if state.accused: overview.append(notebook_row("Your diversion allegation: "+("corrected on record" if state.corrected else "unsubstantiated; review access evidence and correct it with Batista")))
+	if state.stage==5: overview.append(notebook_row("CASE CLOSED / "+("Correction filed before resolution." if state.corrected else "Evidence reviewed before escalation.")))
+	sections.append(notebook_section("CASE STATUS",overview))
+	var records: Array = []
+	for id in state.evidence:
+		if state.definition.documents.has(id):
+			var document: Dictionary = state.definition.documents[id]
+			records.append(notebook_row(document.fact,document.title+" / "+document.date))
+		elif state.definition.statements.has(id):
+			records.append(notebook_row(state.definition.statements[id].fact,id.to_upper()+" / ATTRIBUTED STATEMENT"))
+	if records.is_empty(): records.append(notebook_row("No evidence recorded."))
+	sections.append(notebook_section("CONFIRMED RECORDS / ATTRIBUTED STATEMENTS",records))
+	var interpretations: Array = []
+	if "identifiers" in state.comparisons: interpretations.append(notebook_row("Same seal and time, different sample numbers and destinations. A typing error is possible; intentional relabelling is another hypothesis.","DISPATCH AND INTAKE"))
+	if "custody" in state.comparisons: interpretations.append(notebook_row("Analysis identifies the contents; transport records a sealed arrival. Neither alone proves intent.","ANALYSIS AND TRANSPORT"))
+	if "access" in state.comparisons: interpretations.append(notebook_row("The access event also fits an assigned repair escort. No witness links Voss to Q442.","ACCESS, DUTY AND WITNESS"))
+	if interpretations.is_empty(): interpretations.append(notebook_row("No comparisons recorded. Review records before proposing a conclusion."))
+	interpretations.append(notebook_row("An allegation is sent to Batista; an unsupported claim can damage trust."))
+	sections.append(notebook_section("CONTRADICTIONS / INTERPRETATIONS",interpretations))
 	var choices: Array=[]
 	for pair in [["identifiers","Compare dispatch and intake"],["custody","Compare analysis and transport"],["access","Compare access, duty and witness"]]:
 		choices.append(action(pair[1],record_comparison.bind(pair[0])))
@@ -491,12 +569,15 @@ func show_notebook() -> void:
 	if not wetland.evidence.is_empty():choices.append(action("Mile Nine field follow-up",show_wetland_notebook))
 	if story_flow.available():choices.append(action("The Second Signature",story_flow.notebook))
 	if not forensics.findings.is_empty():
-		text+="\n\nLABORATORY ADDENDUM / R3\n"+"\n".join(forensics.findings.map(func(id):return forensics.FACTS[id]))
-		text+="\nInterpretations: "+("\n".join(forensics.comparisons.map(func(id):return forensics.CONNECTIONS[id])) if not forensics.comparisons.is_empty() else "not yet connected")
-		text+="\nReport: "+("SESSION ONLY / storage write failed" if not forensic_warning.is_empty() else "corrected and filed" if forensics.corrected else "filed with limits" if forensics.submitted else "returned for review" if forensics.rejected else "not submitted")
+		var lab: Array = []
+		for id in forensics.findings: lab.append(notebook_row(forensics.FACTS[id],"RECORDED OBSERVATION"))
+		lab.append(notebook_row("Interpretations: "+("\n".join(forensics.comparisons.map(func(id):return forensics.CONNECTIONS[id])) if not forensics.comparisons.is_empty() else "not yet connected")))
+		lab.append(notebook_row("Report: "+("SESSION ONLY / storage write failed" if not forensic_warning.is_empty() else "corrected and filed" if forensics.corrected else "filed with limits" if forensics.submitted else "returned for review" if forensics.rejected else "not submitted")))
+		sections.append(notebook_section("LABORATORY ADDENDUM / R3",lab))
 		choices.append(action("R3 laboratory comparisons",open_forensics.bind("report")))
+	if not save_warning.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(save_warning)]))
 	choices.append(action("Close notebook",close_panel))
-	show_panel("CASE NOTEBOOK",text+"\n\n"+save_warning,choices,true)
+	show_notebook_panel("CASE NOTEBOOK",sections,choices)
 func record_comparison(id: String) -> void:
 	if state.compare(id):
 		persist_case()
@@ -521,7 +602,9 @@ func show_document() -> void:
 	if page>0: choices.append(action("Previous page",document_page.bind(-1)))
 	if page<doc.pages.size()-1: choices.append(action("Next page",document_page.bind(1)))
 	choices.append(action("Record document and close",finish_document))
-	show_panel(doc.title+" / PAGE %d OF %d" % [page+1,doc.pages.size()],doc.date+"\n"+doc.department+"\n\n"+doc.pages[page],choices,true)
+	var body: String = doc.date+"\n"+doc.department+"\n\n"+doc.pages[page]
+	if story.definition.documents.has(document_id): body = story_flow.with_save_warning(body)
+	show_panel(doc.title+" / PAGE %d OF %d" % [page+1,doc.pages.size()],body,choices,true)
 func document_page(direction: int) -> void:
 	var doc: Dictionary=document_definition()
 	audio.cue("page")
@@ -985,18 +1068,26 @@ func travel_brief() -> void:
 		show_panel("FIELD TRAVEL / LEAD REQUIRED","Read the field-origin supplement on the west laboratory bench, together with the custody request and independent analysis. Establish why Mile Nine relates to B-17 before taking the trip.",[action("Stay at Metro",close_panel)]);return
 	show_panel("MILE NINE / FOLLOW-UP","The field supplement links B-17's collection site to an unverified empty cooler marked R3. Check the container against the survey record; this does not overturn the custody correction at Metro.\n\nA short trip takes you to the open western trail. Quinn holds the unstable eastern bank. Use cover if you enter it unobserved; if challenged, request an escort. You can return from the service boardwalk at any time.\n\nProgress saves at travel and discoveries. Reloading resumes at the safe access point, with records intact.",[action("Travel to Mile Nine",change_location.bind("swamp")),action("Stay at Metro",close_panel)])
 func show_wetland_notebook() -> void:
-	var text="CONFIRMED RECORDS / FIELD FOLLOW-UP\n"
-	for id in wetland.evidence:text+="\n"+wetland.definition.documents[id].fact+"\n"
-	text+="\nINTERPRETATIONS / NOT AUTOMATIC FACTS\n"
-	if wetland.compared:text+="The protected R3/C9 tag and independent retrieval log identify the same container before the Q442 dispatch. Consider whether this supports a dumped sample or an unrelated survey container.\n"
-	else:text+="The empty cooler is an unresolved lead. Match independent identifiers and dates before deciding.\n"
-	if wetland.premature:text+="Earlier dumping claim corrected after additional verification.\n" if wetland.finding else "Your early dumping claim needs correction: obtain the screening note before revising the finding. Quinn will require verification of any further claim.\n"
-	if wetland.finding:text+="Supported interpretation recorded: the survey cooler does not establish removal of Q442. Return to Batista for the follow-up report.\n"
-	if wetland.completed:text+="MILE NINE FOLLOW-UP FILED. Original Missing Sample outcome preserved.\n"
-	text+="\nBank approach: "+("supervised inspection" if wetland.escorted else "observed" if wetland.seen else "unobserved so far")
+	var sections: Array = []
+	var overview: Array = [notebook_row("%d recorded" % wetland.evidence.size(),"FOLLOW-UP FILED" if wetland.completed else "FIELD RECORD")]
+	overview.append(notebook_row("Bank approach: "+("supervised inspection" if wetland.escorted else "observed" if wetland.seen else "unobserved so far")))
+	if wetland.completed: overview.append(notebook_row("MILE NINE FOLLOW-UP FILED. Original Missing Sample outcome preserved."))
+	sections.append(notebook_section("FIELD STATUS",overview))
+	var records: Array = []
+	for id in wetland.evidence:
+		var document: Dictionary = wetland.definition.documents[id]
+		records.append(notebook_row(document.fact,document.title+" / "+document.date))
+	if records.is_empty(): records.append(notebook_row("No field evidence recorded."))
+	sections.append(notebook_section("CONFIRMED RECORDS / FIELD FOLLOW-UP",records))
+	var interpretations: Array = []
+	if wetland.compared: interpretations.append(notebook_row("The protected R3/C9 tag and independent retrieval log identify the same container before the Q442 dispatch. Consider whether this supports a dumped sample or an unrelated survey container.","RECORDED COMPARISON"))
+	else: interpretations.append(notebook_row("The empty cooler is an unresolved lead. Match independent identifiers and dates before deciding."))
+	if wetland.premature: interpretations.append(notebook_row("Earlier dumping claim corrected after additional verification." if wetland.finding else "Your early dumping claim needs correction: obtain the screening note before revising the finding. Quinn will require verification of any further claim."))
+	if wetland.finding: interpretations.append(notebook_row("Supported interpretation recorded: the survey cooler does not establish removal of Q442. Return to Batista for the follow-up report."))
+	sections.append(notebook_section("INTERPRETATIONS / NOT AUTOMATIC FACTS",interpretations))
 	var choices=[action("Compare cooler tag and survey log",compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland),action("Close notebook",close_panel)]
 	if location!="swamp":choices.append(action("Original Missing Sample notebook",show_notebook))
-	show_panel("MILE NINE / NOTEBOOK",text,choices,true)
+	show_notebook_panel("MILE NINE / NOTEBOOK",sections,choices)
 func compare_wetland() -> void:
 	if wetland.compare():persist_wetland();show_wetland_notebook()
 	else:show_panel("COMPARISON NEEDS RECORDS","Examine the protected cooler tag and the survey retrieval log. Neither a track nor an empty container supplies both identifiers and dates.",[action("Back to field notebook",show_wetland_notebook)])

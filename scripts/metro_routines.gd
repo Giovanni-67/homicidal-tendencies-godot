@@ -10,6 +10,7 @@ var colleagues: Dictionary={}
 var exchange_elapsed := 0.0
 var exchanging := false
 var exchanges := 0
+var audio_director: Node
 const STATIONS={
 	"batista":[[Vector3(.3,0,-1.5),"Reviewing documents",Vector3(1.5,1,-1.1)],[Vector3(1.5,0,-2.6),"Working",Vector3(0,1,-4.3)],[Vector3(4.2,0,.3),"Coworker exchange",Vector3(5.2,1,.5)]],
 	"debra":[[Vector3(6.5,0,1.2),"Reviewing documents",Vector3(8.4,1,3)],[Vector3(7.7,0,1.2),"Working",Vector3(9,1,3)],[Vector3(5.2,0,.5),"Coworker exchange",Vector3(4.2,1,.3)]],
@@ -17,6 +18,7 @@ const STATIONS={
 	"masuka":[[Vector3(-6,0,-4),"Reviewing documents",Vector3(-8,1,-6)],[Vector3(-9.6,0,-1.5),"Working",Vector3(-12,1,-2)],[Vector3(-9.4,0,1.4),"Working",Vector3(-12,1,1)]]}
 func initialize(room: Node3D, target: CharacterBody3D) -> void:
 	office=room;player=target
+	audio_director=get_parent().get("audio")
 	for id in STATIONS:
 		var actor: Node3D
 		for node in office.get_children():
@@ -48,12 +50,28 @@ func _process(delta: float) -> void:
 	if a!=null and b!=null:
 		for pair in [[a,b],[b,a]]:
 			if pair[0].mode=="Coworker exchange" and pair[1].mode not in ["Walking","Yielding","Coworker exchange"] and pair[1].global_position.distance_to(player.global_position)>3:
-				pair[1].station=2;pair[1].request(pair[1].stations[2][0],"Walking")
+				pair[1].request_station(2)
 	var together=a!=null and b!=null and a.mode=="Coworker exchange" and b.mode=="Coworker exchange" and a.global_position.distance_to(b.global_position)<2
 	if together and not exchanging:
 		exchanges+=1
 		ambient_line.emit(exchanges-1)
 	exchanging=together
+func exchange_partner(body: Node3D) -> Node3D:
+	if body.mode!="Coworker exchange":return null
+	var other: Node3D
+	if body.identity=="batista":other=colleagues.get("debra")
+	elif body.identity=="debra":other=colleagues.get("batista")
+	if not is_instance_valid(other) or other.mode!="Coworker exchange":return null
+	return other if other.global_position.distance_to(body.global_position)<2.0 else null
+
+func exchange_activity(body: Node3D) -> String:
+	# Wait naturally until the coworker arrives. Once the recorded exchange
+	# plays, only the audible speaker uses the conversation animation.
+	if not is_instance_valid(exchange_partner(body)):return "Idle"
+	if is_instance_valid(audio_director) and is_instance_valid(audio_director.chatter) and audio_director.chatter.playing:
+		if audio_director.caption_speaker.to_lower()==body.identity:return "Talk"
+	return "Idle"
+
 func actor_for(id: String) -> Node3D:return colleagues[id].actor if colleagues.has(id) else null
 func face_speaker(id: String) -> void:
 	speaker=id if colleagues.has(id) else ""

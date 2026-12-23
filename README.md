@@ -6,6 +6,8 @@ A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore record
 
 **Status:** playable first story loop, from Missing Sample through Mile Nine and The Second Signature. The ten-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses are approximate. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. The Second Signature continues both completed reports through apartment preparation, a staged Quinn interview and two persistent narrative outcomes. Four priority colleagues have lightweight work routines and remembered reactions. Harry appears as an optional, nonblocking memory with spoken guidance and timed subtitles; comprehensive schedules remain outside this slice. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
 
+See the [development roadmap and release gates](docs/ROADMAP.md) for the original five phases, current quality priorities and verification limits.
+
 ## Available now
 
 - [Voices and sound](docs/MILESTONE-8.md) for ten characters, private thoughts on first discoveries, quieter apartment ambience and a responsive investigation score. Press **Space** to skip speech without selecting a response. Open **Settings and controls → Audio** for the five volume levels. Set Dialogue to zero for subtitles only.

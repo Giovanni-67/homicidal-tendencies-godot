@@ -101,6 +101,36 @@ func verify() -> void:
 	game._input(input_key(KEY_HOME))
 	check(scroll.scroll_vertical == 0,"Home returns to the heading")
 	check(game.active_dialog == "RECORD","Reading shortcuts leave the document open")
+	# Render temporary records without writing the player's durable case.
+	var initial_case: RefCounted = game.state
+	var initial_field: RefCounted = game.wetland
+	var initial_lab: RefCounted = game.forensics
+	game.state = preload("res://scripts/case_state.gd").new()
+	game.wetland = preload("res://scripts/wetland_state.gd").new()
+	game.forensics = preload("res://scripts/forensic_state.gd").new()
+	game.state.collect("file")
+	game.state.collect("debra")
+	game.show_notebook()
+	for i in range(5): await process_frame
+	var notebook_column: VBoxContainer = game.modal.get_child(0).get_child(0)
+	var notebook_body: VBoxContainer = notebook_column.get_child(1)
+	check(notebook_body.get_child_count() == 4,"Notebook groups status, evidence and interpretations")
+	check("CHAIN OF CUSTODY" in game.visible_body and "DEBRA / ATTRIBUTED STATEMENT" in game.visible_body,"Collected sources are clearly attributed")
+	check(not ("INTAKE RECEIPT" in game.visible_body) and not ("Same seal and time" in game.visible_body),"Unrecorded sources and comparisons remain undisclosed")
+	check(game.visible_choices.slice(0,3) == ["Compare dispatch and intake","Compare analysis and transport","Compare access, duty and witness"],"Notebook action order is unchanged")
+	check(root.gui_get_focus_owner() == notebook_column.get_child(2),"First notebook action remains keyboard accessible")
+	check(notebook_column.size.x <= game.modal.get_child(0).size.x+1.0 and game.modal.get_child(0).scroll_vertical==0,"Structured notebook opens at the heading and fits at 150 percent text")
+	game.state.collect("sample")
+	game.state.compare("identifiers")
+	game.show_notebook()
+	check("INTAKE RECEIPT" in game.visible_body and "DISPATCH AND INTAKE" in game.visible_body and "Same seal and time" in game.visible_body,"Recorded comparison and source become visible only after collection")
+	game.wetland.collect("field_lead")
+	game.show_wetland_notebook()
+	check("FIELD ORIGIN SUPPLEMENT" in game.visible_body and not ("SURVEY RETRIEVAL LOG" in game.visible_body),"Field notebook shows only recorded source titles")
+	check(game.visible_choices[0]=="Compare cooler tag and survey log" and game.visible_choices[3]=="Close notebook","Field notebook keeps original actions")
+	game.state = initial_case
+	game.wetland = initial_field
+	game.forensics = initial_lab
 	game.state.stage = 0
 	game.start_case()
 	check("[F] Inspect" in game.toast.text and "[N] Notebook" in game.toast.text,"First lead uses rebound keys")

@@ -1,6 +1,46 @@
 extends SceneTree
 var failures := 0
 const Story=preload("res://scripts/story_state.gd")
+const Flow=preload("res://scripts/story_flow.gd")
+
+class SaveProbe extends RefCounted:
+	var outcome := "record"
+	var reactions := ["batista","rita"]
+	var repaired := false
+	var ended := false
+	var rash := false
+	var write_ok := false
+	func finish() -> bool:
+		ended = true
+		return true
+	func save_to() -> bool: return write_ok
+	func react(_id: String) -> bool: return false
+
+class PanelProbe extends Node:
+	var body := ""
+	var toast := ""
+	func action(label: String, fn: Callable) -> Dictionary: return {"label":label,"fn":fn}
+	func show_panel(_title: String, text: String, _choices: Array, _wide: bool=false) -> void: body=text
+	func conversation_panel(_id: String,_title: String,text: String,_choices: Array) -> void: body=text
+	func close_panel() -> void:pass
+	func notify(text: String) -> void:toast=text
+
+func verify_save_warning() -> void:
+	var host := PanelProbe.new()
+	var probe := SaveProbe.new()
+	var flow := Flow.new(host,probe)
+	flow.reflection()
+	check(probe.ended and host.body.contains(flow.save_warning) and not flow.save_warning.is_empty(),"Blocked save is visible in the completion panel")
+	check(not host.body.contains("are saved on this browser/device"),"Blocked save never claims completion is saved")
+	flow.aftermath("batista")
+	check(host.body.contains(flow.save_warning),"Blocked save remains visible in conversation")
+	check(flow.with_save_warning("Document") == "Document\n\n"+flow.save_warning,"Story document uses same warning")
+	probe.write_ok=true
+	flow.reflection()
+	check(flow.save_warning.is_empty() and host.body.contains("are saved on this browser/device"),"Successful save clears warning and restores normal completion copy")
+	check(flow.with_save_warning("Document")=="Document","Successful save leaves existing panel text unchanged")
+	host.free()
+
 func check(ok: bool, message: String) -> void:
 	if not ok:push_error(message);failures+=1
 func roundtrip(s: RefCounted) -> void:
@@ -9,6 +49,7 @@ func roundtrip(s: RefCounted) -> void:
 	check(restored.load_from("user://story-test.json") and restored.record()==s.record(),"Exact story checkpoint survives reload")
 func _initialize() -> void:call_deferred("verify")
 func verify() -> void:
+	verify_save_warning()
 	var original=load("res://scripts/case_state.gd").new()
 	var field=load("res://scripts/wetland_state.gd").new()
 	var s=Story.new()

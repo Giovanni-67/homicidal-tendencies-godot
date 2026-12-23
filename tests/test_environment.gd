@@ -13,12 +13,16 @@ func verify() -> void:
 			push_error("Missing environment landmark: "+name)
 			quit(1)
 			return
-	for name in ["ReceptionWoodFascia", "InterviewLowerWall"]:
+	for name in ["ReceptionWoodFascia", "InterviewLowerWall", "LabWestToeKick", "LabWestBacksplash", "CustodyFolderCover"]:
 		var finish=office.get_node_or_null(name)
 		if finish == null or finish.get_node_or_null("Solid") != null:
 			push_error("Interior detail is missing or introduced a solid: "+name)
 			quit(1)
 			return
+	if office.get_node("LabBenchWest/Solid").get_child(0).shape.size != Vector3(1.35,.92,13) or office.get_node("LabWestWorktop/Solid").get_child(0).shape.size != Vector3(1.45,.08,13.15):
+		push_error("Fitted cabinet fronts must preserve the original bench and countertop collisions")
+		quit(1)
+		return
 	await physics_frame
 	await physics_frame
 	var world = office.get_world_3d().direct_space_state

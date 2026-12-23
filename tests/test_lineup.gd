@@ -8,6 +8,17 @@ func require(condition: bool, message: String) -> bool:
   quit(1)
  return condition
 func verify() -> void:
+ # CPU-only mask test: only blue pixels in the known tie UV island change.
+ var atlas:=Image.create(1024,1024,false,Image.FORMAT_RGBA8)
+ atlas.fill(Color("3b3b3b"))
+ atlas.set_pixel(392,119,Color("49425b"))
+ atlas.set_pixel(400,120,Color("e5e5e5"))
+ atlas.set_pixel(300,120,Color("49425b"))
+ var changed:=Cast.recolor_matthews_tie_image(atlas)
+ if not require(changed!=null and changed.get_size()==Vector2i(1024,1024),"Tie color uses the entire original atlas dimensions"):return
+ var burgundy:=changed.get_pixel(392,119)
+ if not require(burgundy.r>burgundy.b and burgundy.r>burgundy.g and changed.get_pixel(400,120).is_equal_approx(atlas.get_pixel(400,120)) and changed.get_pixel(300,120).is_equal_approx(atlas.get_pixel(300,120)) and atlas.get_pixel(392,119).b>atlas.get_pixel(392,119).r,"Only tie hue changes; stripes, outside pixels and source remain intact"):return
+ if not require(Cast.recolor_matthews_tie_image(Image.create(16,16,false,Image.FORMAT_RGBA8))==null,"Unexpected atlas dimensions are not recolored"):return
  var roster: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/cast.json"))
  var identities: Array[String] = []
  for record in roster:
@@ -19,6 +30,7 @@ func verify() -> void:
   actor.animation.advance(0)
   var full := AABB()
   var first := true
+  var hidden_ties:=0
   for mesh in actor.root_model.find_children("*","MeshInstance3D",true,false):
    var box: AABB = actor.skin_bounds(mesh)
    full = box if first else full.merge(box)
@@ -27,6 +39,25 @@ func verify() -> void:
     var mat: StandardMaterial3D = mesh.mesh.surface_get_material(surface)
     if mat.resource_name in ["skin","eyes","shirt","trousers","hair","dress","formal-suit"]:
      if not require(mat.albedo_texture != null, record.id+" missing imported texture: "+mat.resource_name): return
+    var local_finish: StandardMaterial3D=mesh.get_active_material(surface)
+    if mat.resource_name=="tie" and record.id in ["matthews","lundy"]:
+     if not require(not mesh.visible,record.id+" duplicate rigid tie is hidden, leaving the woven suit tie"):return
+     hidden_ties+=1
+    if mat.resource_name=="formal-suit" and record.id=="matthews":
+     if not require(mat.albedo_texture.resource_path==Cast.FORMAL_SUIT_ATLAS and local_finish.albedo_texture!=null and local_finish.albedo_texture.get_size()==mat.albedo_texture.get_size() and local_finish.albedo_color.is_equal_approx(mat.albedo_color),"Matthews suit keeps original atlas dimensions and source material"):return
+    elif not require(local_finish.albedo_texture==mat.albedo_texture and local_finish.albedo_color.is_equal_approx(mat.albedo_color),record.id+" finish preserves approved map and color: "+mat.resource_name):return
+    match mat.resource_name:
+     "skin":
+      if not require(local_finish!=mat and is_equal_approx(local_finish.roughness,.69) and is_equal_approx(mat.roughness,.82),record.id+" skin finish must be local, not a shared asset edit"):return
+     "eyes":
+      if not require(is_equal_approx(local_finish.roughness,.30),record.id+" restrained eye highlight"):return
+     "hair":
+      if not require(local_finish.roughness<.65,record.id+" hair is distinct from fabric"):return
+     "detective-shield","glasses-frame":
+      if not require(local_finish.roughness<.45 and local_finish.metallic>.5,record.id+" hardware has a different finish than cloth"):return
+     "shirt":
+      if record.id in ["dexter","doakes","harry"] and not require(is_equal_approx(local_finish.roughness,.92),record.id+" matte work shirt finish"):return
+  if record.id in ["matthews","lundy"] and not require(hidden_ties==1,record.id+" expected one duplicate tie mesh removed from rendering"):return
   if not require(absf(full.position.y)<.06 and absf(full.size.y-record.height)<.07 and full.size.x<1.1 and full.size.z<.7,record.id+" must be human-sized, grounded and in a relaxed idle pose: "+str(full)): return
   var skeleton: Skeleton3D = actor.root_model.find_children("*","Skeleton3D",true,false)[0]
   var head := -1
@@ -36,9 +67,12 @@ func verify() -> void:
   var before := skeleton.get_bone_pose_rotation(head)
   actor.animation.advance(1.0)
   if not require(not before.is_equal_approx(skeleton.get_bone_pose_rotation(head)),record.id+" idle must animate rather than freeze a walk frame"): return
+  actor.sample_pose(.1)
+  var idle_stance: float=actor.posture_blend
+  if not require(idle_stance>0.0 and idle_stance<1.0 and absf(actor.posture_pitch)>.001,record.id+" eases into an individual standing posture"):return
   actor.set_motion(true)
-  actor.animation.advance(.3)
-  if not require("walk" in actor.animation.current_animation.to_lower(),record.id+" needs reusable locomotion"): return
+  actor.sample_pose(.3)
+  if not require("walk" in actor.animation.current_animation.to_lower() and actor.posture_blend<idle_stance,record.id+" yields its stance to locomotion"): return
   actor.free()
  identities.sort()
  if not require(identities==["batista","debra","dexter","doakes","harry","lundy","masuka","matthews","quinn","rita"],"The intended ten reference cast profiles, including memory-only Harry"): return

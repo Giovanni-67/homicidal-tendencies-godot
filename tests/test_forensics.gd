@@ -78,11 +78,25 @@ func verify() -> void:
 	game.forensic_screen.select("photos");await process_frame
 	check(game.forensic_screen.widgets.has("photo_detail"),"Photographs support a real detail view")
 	var detail: Control=screen.widgets.photo_detail
+	var field: TextureRect=screen.photo_views.field
+	var reference: TextureRect=screen.photo_views.reference
 	check(screen.widgets.record_photos.disabled and detail.get_node(detail.focus_next)==screen.widgets.close,"Keyboard traversal skips an unavailable photograph-record action and wraps")
-	screen.widgets.photo_detail.grab_focus()
+	check(screen.photo_mode_text.text.begins_with("FULL VIEWS") and field.texture.resource_path.ends_with("/field.svg") and reference.texture.resource_path.ends_with("/reference.svg"),"Both original photographs share an explicit full-view mode")
+	game.state.stage=5
+	detail.grab_focus()
 	screen.widgets.photo_detail.pressed.emit()
 	await process_frame
-	check(screen.photo_zoom and screen.widgets.photo_detail.has_focus(),"Enlarging photographs preserves keyboard focus")
+	check(screen.photo_zoom and screen.widgets.photo_detail==detail and detail.has_focus(),"Enlarging photographs preserves the toggle and its actual keyboard focus")
+	check(screen.photo_views.field==field and screen.photo_views.reference==reference,"Enlarging both photographs updates the existing image nodes in place")
+	check(screen.photo_mode_text.text.begins_with("DETAIL VIEWS") and field.texture.resource_path.ends_with("/field_detail.svg") and reference.texture.resource_path.ends_with("/reference_detail.svg"),"Both photographs change to their paired detail assets")
+	check(not screen.widgets.record_photos.disabled and detail.get_node(detail.focus_next)==screen.widgets.record_photos,"Detail mode updates keyboard traversal to include the now-available action")
+	screen.widgets.photo_detail.pressed.emit()
+	await process_frame
+	check(not screen.photo_zoom and screen.widgets.record_photos.disabled and detail.get_node(detail.focus_next)==screen.widgets.close and detail.has_focus(),"Returning to full views updates action availability without losing focus")
+	var findings_before: Array=game.forensics.findings.duplicate()
+	screen.record_photos()
+	check(game.forensics.findings==findings_before and screen.message.text.begins_with("Enlarge both"),"Recording without detail mode explains the unavailable action without altering evidence")
+	game.state.stage=initial_stage
 	game.forensic_warning="storage write failed";game.forensic_screen.select("report");await process_frame
 	check(game.forensic_screen.message.text.contains("SESSION ONLY") and game.forensic_screen.widgets.has("retry_save"),"Storage failure is not presented as a durably filed report and offers retry")
 	game.forensic_warning=""

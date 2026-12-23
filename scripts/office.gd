@@ -3,11 +3,13 @@ func _ready() -> void:
 	set_meta("reference_layout",true)
 	lighting()
 	cream = wall_finish()
-	var floor_mat := Surfaces.surface("terrazzo",Color("91a79d"))
+	var floor_mat := Surfaces.surface("terrazzo",Color("a2ada7"))
 	box(Vector3(0,-.12,0),Vector3(26,.2,22),floor_mat,true)
-	box(Vector3(4,-.014,0),Vector3(15,.015,15.2),Surfaces.surface("terrazzo",Color("e3dfcb")))
+	box(Vector3(4,-.014,0),Vector3(15,.015,15.2),Surfaces.surface("terrazzo",Color("dbdacc")))
 	# Continuous circulation border frames the lighter bullpen floor.
-	for z in [-8,8]:box(Vector3(4,-.005,z),Vector3(17,.018,.26),material(Color("939f96")))
+	var floor_border:=material(Color("909d96"))
+	for z in [-7.65,7.65]:box(Vector3(4,-.005,z),Vector3(15.26,.018,.26),floor_border)
+	for x in [-3.5,11.5]:box(Vector3(x,-.005,0),Vector3(.26,.018,15.04),floor_border)
 	for x in [-13,13]:box(Vector3(x,1.65,0),Vector3(.18,3.3,22),cream,true)
 	for z in [-11,11]:box(Vector3(0,1.65,z),Vector3(26,3.3,.18),cream,true)
 	ceiling(Vector2(26,22))
@@ -41,11 +43,14 @@ func _ready() -> void:
 	for x in [0,4.5,9]:
 		for z in [-4.3,3.0]:desk(Vector3(x,0,z),"BATISTA" if x==0 and z==-4.3 else "HOMICIDE")
 	# Low acoustic workstation dividers. Unsupported floating returns were removed.
+	var divider_fabric:=Surfaces.surface("linen",Color("667c76"))
 	for x in [2.1,6.6]:
 		for z in [-4.3,3.0]:
-			var divider_panel := box(Vector3(x,.6,z),Vector3(.12,1.2,2.1),material(Color("51635e")),true)
+			var divider_panel := box(Vector3(x,.6,z),Vector3(.12,1.2,2.1),divider_fabric,true)
 			divider_panel.name = "WorkstationDivider_"+str(x).replace(".","_")+"_"+str(int(z))
 			box(Vector3(x,1.205,z),Vector3(.13,.025,2.12),dark)
+			box(Vector3(x,.055,z),Vector3(.132,.11,2.1),dark)
+			for edge in [-1.035,1.035]:box(Vector3(x,.62,z+edge),Vector3(.132,1.12,.028),dark)
 	var reception := box(Vector3(-.2,.6,8.7),Vector3(5.4,1.2,.85),Surfaces.surface("oak",Color("b78f58")),true)
 	reception.name = "Reception"
 	box(Vector3(-.2,1.23,8.7),Vector3(5.6,.09,1),dark,true)
@@ -58,26 +63,69 @@ func _ready() -> void:
 	mounted_sign("ReceptionIdentity","MIAMI METRO / HOMICIDE","",Vector3(-.2,.78,9.16),Vector2(3.0,.34))
 	# Blue lab benches and yellow rear cabinetry, inferred from the photo set.
 	var blue := Surfaces.surface("enamel",Color("39869c"))
+	var blue_frame:=Surfaces.surface("enamel",Color("24586a"))
 	var yellow := Surfaces.surface("enamel",Color("c9ae58"))
-	var bench := box(Vector3(-12.15,.46,-1),Vector3(1.35,.92,13),blue,true)
+	var yellow_frame:=Surfaces.surface("enamel",Color("938043"))
+	var counter_finish:=Surfaces.surface("enamel",Color("d1d7ce"))
+	var backsplash_finish:=Surfaces.surface("enamel",Color("b9c6c0"))
+	var handle_finish:=material(Color("43555a"));handle_finish.metallic=.35;handle_finish.roughness=.48
+	var bench := box(Vector3(-12.15,.46,-1),Vector3(1.35,.92,13),blue_frame,true)
 	bench.name = "LabBenchWest"
-	box(Vector3(-12.15,.96,-1),Vector3(1.45,.08,13.15),paper,true)
+	var worktop:=box(Vector3(-12.15,.96,-1),Vector3(1.45,.08,13.15),counter_finish,true)
+	worktop.name="LabWestWorktop"
+	# The original 13m solid stays intact. Ten evenly fitted bays are visual
+	# fronts only, using existing materials and the same cabinet envelope.
+	var kick:=box(Vector3(-11.458,.075,-1),Vector3(.026,.15,12.96),dark)
+	kick.name="LabWestToeKick"
+	box(Vector3(-11.427,.936,-1),Vector3(.014,.027,13.12),blue_frame)
+	for bay in range(10):
+		var z: float=-6.85+bay*1.3
+		var drawer:=box(Vector3(-11.458,.765,z),Vector3(.028,.25,1.265),blue)
+		drawer.name="LabWestDrawer_"+str(bay)
+		drawer.add_to_group("lab_west_front")
+		box(Vector3(-11.425,.765,z),Vector3(.032,.028,.29),handle_finish)
+		for side in [-1,1]:
+			var door:=box(Vector3(-11.458,.395,z+side*.325),Vector3(.028,.46,.615),blue)
+			door.name="LabWestDoor_"+str(bay)+"_"+str(side)
+			door.add_to_group("lab_west_front")
+			box(Vector3(-11.425,.535,z+side*.11),Vector3(.032,.12,.026),handle_finish)
+	# Wall-mounted finish joins the counter's rear edge, not the walking aisle.
+	var backsplash:=box(Vector3(-12.891,1.22,-1),Vector3(.04,.44,13.12),backsplash_finish)
+	backsplash.name="LabWestBacksplash"
+	box(Vector3(-12.867,1.45,-1),Vector3(.033,.035,13.12),handle_finish)
 	for z in [-6,-3,0,3]:
-		box(Vector3(-11.45,.45,z),Vector3(.025,.8,2.7),blue)
-		box(Vector3(-11.41,.75,z),Vector3(.03,.025,.4),dark)
 		var stool := imported("res://assets/props/reviewed/metal_stool_01/metal_stool_01_1k.gltf",Vector3(-10.8,0,z),0,.68)
 		prop_collision(stool)
 	for x in [-11,-9,-7,-5]:
-		box(Vector3(x,.46,-10),Vector3(1.8,.92,1.2),yellow,true)
-		box(Vector3(x,.96,-10),Vector3(1.9,.08,1.3),paper,true)
+		box(Vector3(x,.46,-10),Vector3(1.8,.92,1.2),yellow_frame,true)
+		box(Vector3(x,.96,-10),Vector3(1.9,.08,1.3),counter_finish,true)
+		box(Vector3(x,.075,-9.384),Vector3(1.76,.15,.025),dark)
+		var drawer:=box(Vector3(x,.765,-9.384),Vector3(1.74,.25,.028),yellow)
+		drawer.add_to_group("lab_rear_front")
+		box(Vector3(x,.765,-9.354),Vector3(.32,.028,.032),handle_finish)
+		for side in [-1,1]:
+			var door:=box(Vector3(x+side*.445,.395,-9.384),Vector3(.85,.46,.028),yellow)
+			door.add_to_group("lab_rear_front")
+			box(Vector3(x+side*.15,.535,-9.354),Vector3(.026,.12,.032),handle_finish)
+		box(Vector3(x,.936,-9.347),Vector3(1.87,.027,.014),yellow_frame)
 		var titles := ["CUSTODY","LAB SAFETY","INSTRUMENTS","STORAGE"]
 		var content := ["Signed intake\nSeal check","Clean bench\nSeparate samples","Calibration log\nService requests","Return originals\nLabel duplicates"]
 		var index:=int((x+11)/2)
 		var notice := mounted_sign("LabNotice"+str(index),titles[index],content[index],Vector3(x,2.0,-10.88),Vector2(1.65,.95))
 		notice.add_to_group("lab_notice")
+	box(Vector3(-8,1.22,-10.891),Vector3(7.9,.44,.04),backsplash_finish)
+	box(Vector3(-8,1.45,-10.867),Vector3(7.9,.035,.033),handle_finish)
+	# Two reference binders occupy existing storage counters, away from case surfaces.
+	for x in [-10.55,-5.42]:furnishing("books",Vector3(x,1.0,-10.28),.43)
 	desk(Vector3(-8,0,3),"DEXTER MORGAN")
 	desk(Vector3(-8,0,-6),"VINCE MASUKA")
-	box(Vector3(-8.5,.823,3.2),Vector3(.47,.045,.35),material(Color("b79962")))
+	var folder_finish:=material(Color("b79962"))
+	box(Vector3(-8.5,.807,3.2),Vector3(.47,.012,.35),folder_finish)
+	box(Vector3(-8.5,.825,3.2),Vector3(.445,.025,.327),paper)
+	var folder_cover:=box(Vector3(-8.5,.844,3.2),Vector3(.47,.012,.35),folder_finish)
+	folder_cover.name="CustodyFolderCover"
+	box(Vector3(-8.61,.844,3.018),Vector3(.16,.012,.045),folder_finish)
+	box(Vector3(-8.47,.851,3.13),Vector3(.21,.002,.063),paper)
 	interact("file","Read chain-of-custody file",Vector3(-8.5,.85,3.2),Vector3(.5,.12,.4))
 	box(Vector3(-7.35,.802,-5.8),Vector3(.4,.004,.35),paper)
 	interact("sample","Examine dispatch and lab receipt",Vector3(-7.35,.87,-5.8),Vector3(.5,.28,.4))
@@ -198,7 +246,7 @@ func _ready() -> void:
 	# Real lamp models and small labelled specimens dress the existing lab bench.
 	for z in [-3.5,1.65]:
 		furnishing("lampRoundTable",Vector3(-12.35,1.01,z),.3)
-		task_light(Vector3(-12.1,1.5,z))
+		room_fill(Vector3(-12.1,1.5,z),Color("e4ece7"),.26,2.6,false)
 	box(Vector3(-12,1.015,-6),Vector3(.48,.03,.32),dark)
 	var glass_sample:=material(Color("95b9ae"))
 	for x in range(4):
@@ -206,8 +254,12 @@ func _ready() -> void:
 			cylinder(Vector3(-12.16+x*.105,1.1,-6.07+z*.14),.027,.14,glass_sample)
 			cylinder(Vector3(-12.16+x*.105,1.18,-6.07+z*.14),.031,.025,blue)
 	for z in [-5.4,-2.7,.1,2.8]:
-		box(Vector3(-12.68,2.15,z),Vector3(.44,.7,1.8),blue,true)
-		box(Vector3(-12.44,2.15,z),Vector3(.035,.025,.5),dark)
+		box(Vector3(-12.68,2.15,z),Vector3(.44,.7,1.8),blue_frame,true)
+		for side in [-1,1]:
+			var upper_door:=box(Vector3(-12.444,2.15,z+side*.445),Vector3(.028,.65,.85),blue)
+			upper_door.add_to_group("lab_upper_front")
+			box(Vector3(-12.411,2.04,z+side*.15),Vector3(.032,.16,.026),handle_finish)
+		for y in [1.81,2.49]:box(Vector3(-12.442,y,z),Vector3(.03,.026,1.77),blue_frame)
 	# A dark skirting rail grounds walls without adding obstacles.
 	for x in [-12.85,12.85]:box(Vector3(x,.065,0),Vector3(.04,.13,21.7),dark)
 	batch_static_boxes()

@@ -48,6 +48,32 @@ func verify() -> void:
 		for station in body.stations:
 			var route=game.routines.navigation.path(body.global_position,station[0])
 			check(not route.is_empty() and route[-1].distance_to(station[0])<.75,"Station physically reachable: "+id+" "+str(station[0]))
+	# Verify blocked movement keeps the prior station intent and that
+	# coworkers waiting alone don't perform a phantom conversation.
+	var probe=game.routines.colleagues.batista
+	var doakes=game.routines.colleagues.doakes
+	var masuka=game.routines.colleagues.masuka
+	var prior_station: int=probe.station
+	var prior_mode: String=probe.mode
+	var prior_elapsed: float=probe.elapsed
+	var previous_doakes: String=doakes.mode
+	var previous_masuka: String=masuka.mode
+	doakes.mode="Walking";masuka.mode="Walking"
+	check(not probe.request_station(1) and probe.station==prior_station and probe.mode==prior_mode,"Blocked route does not advance station intent")
+	doakes.mode=previous_doakes;masuka.mode=previous_masuka
+	probe.mode="Coworker exchange"
+	check(game.routines.exchange_partner(probe)==null and probe.stationary_activity()=="Idle","A lone coworker waits rather than talking to empty space")
+	probe.mode="Working"
+	var saw_break := false
+	var saw_work := false
+	for i in range(120):
+		probe.elapsed=3.0+i*.1
+		saw_break=saw_break or probe.stationary_activity()=="Idle"
+		saw_work=saw_work or probe.stationary_activity()=="Work"
+	check(saw_break and saw_work,"Desk activity includes brief natural breaks")
+	probe.mode=prior_mode;probe.elapsed=prior_elapsed
+	probe._physics_process(.01)
+	check(probe.actor.activity=="Review","Stationary non-speakers retain work posture during a modal")
 	print("ROUTINES READY")
 	game.close_panel(false);game.routines.enabled=true
 	Engine.time_scale=6

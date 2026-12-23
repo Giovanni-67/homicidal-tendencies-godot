@@ -3,12 +3,20 @@ const Lines = preload("res://scripts/voice_lines.gd")
 # Coordinates the existing reader, dialogue and travel UI; holds no duplicate mission state.
 var host: Node
 var state: RefCounted
+var save_warning := ""
 func _init(game: Node, record: RefCounted) -> void:
 	host=game;state=record
 func choice(label: String, fn: Callable) -> Dictionary:return host.action(label,fn)
-func panel(title: String, text: String, choices: Array) -> void:host.show_panel(title,text,choices)
-func save() -> void:
-	if not state.save_to():host.notify("Story decisions are session-only; storage write failed.")
+func with_save_warning(text: String) -> String:
+	return text if save_warning.is_empty() else text+"\n\n"+save_warning
+func panel(title: String, text: String, choices: Array) -> void:host.show_panel(title,with_save_warning(text),choices)
+func conversation_panel(id: String, title: String, text: String, choices: Array) -> void:
+	host.conversation_panel(id,title,with_save_warning(text),choices)
+func save() -> bool:
+	var ok: bool = state.save_to()
+	save_warning = "" if ok else "Story decisions are session-only; storage write failed."
+	if not ok:host.notify(save_warning)
+	return ok
 func available() -> bool:return state.available(host.state,host.wetland)
 func notebook() -> void:
 	var text="CONFIRMED RECORDS / ATTRIBUTED ACCOUNTS\n"
@@ -24,7 +32,7 @@ func notebook() -> void:
 	var choices=[choice("Compare signature, timings and accounts",compare_records)]
 	if not state.outcome.is_empty():choices.append(choice("Review the evening's decision",reflection))
 	choices.append(choice("Close notebook",host.close_panel))
-	host.show_panel("THE SECOND SIGNATURE / NOTEBOOK",text,choices,true)
+	host.show_panel("THE SECOND SIGNATURE / NOTEBOOK",with_save_warning(text),choices,true)
 func compare_records() -> void:
 	if state.compare():save();notebook()
 	else:panel("INCOMPLETE COMPARISON","The callback, retained duplicate, Cruz's message and Quinn's own account are distinct sources. Batista, the laboratory bench, your telephone and Quinn can supply them in any order after the callback. The notebook cannot invent a missing account.",[choice("Back to story notebook",notebook)])
@@ -65,7 +73,7 @@ func conversation(id: String) -> bool:
 	if not available():return false
 	if not state.outcome.is_empty() and id in ["batista","debra","doakes","rita"]:aftermath(id);return true
 	if id=="batista" and state.evidence.is_empty():
-		host.conversation_panel("batista","BATISTA / A SECOND SIGNATURE",Lines.text("batista_callback"),[choice("Read the sealed callback",host.open_document.bind("callback")),choice("End conversation",host.close_panel)]);return true
+		conversation_panel("batista","BATISTA / A SECOND SIGNATURE",Lines.text("batista_callback"),[choice("Read the sealed callback",host.open_document.bind("callback")),choice("End conversation",host.close_panel)]);return true
 	if "callback" not in state.evidence:return false
 	if id=="quinn":
 		if not state.outcome.is_empty():
@@ -77,7 +85,7 @@ func conversation(id: String) -> bool:
 		var lines={"masuka":Lines.text("masuka_evening"),"debra":Lines.text("debra_evening"),"doakes":Lines.text("doakes_evening"),"batista":Lines.text("batista_evening"),"rita":Lines.text("rita_evening")}
 		var choices=[choice("Story notebook",notebook),choice("End conversation",host.close_panel)]
 		if id in ["batista","debra","doakes","masuka"]:choices.insert(0,choice("Discuss the original investigation",host.talk.bind(id)))
-		host.conversation_panel(id,id.to_upper()+" / THE EVENING",lines[id],choices);return true
+		conversation_panel(id,id.to_upper()+" / THE EVENING",lines[id],choices);return true
 	return false
 func encounter() -> void:
 	var setting="Lundy waits across the room, listening." if state.approach=="witnessed" else "The other chair is empty. The door stays unlocked."
@@ -113,18 +121,20 @@ func aftermath(id: String) -> void:
 	if id=="batista" and state.outcome=="leverage" and not state.repaired:choices.append(choice("Hand over the retained copy and acknowledge the omission",repair))
 	if id=="doakes":choices.append(choice("Discuss Doakes's concerns",host.discuss_doakes))
 	choices.append(choice("End conversation",host.close_panel))
-	host.conversation_panel(id,id.to_upper()+" / AFTER THE INTERVIEW",text,choices)
+	conversation_panel(id,id.to_upper()+" / AFTER THE INTERVIEW",text,choices)
 func repair() -> void:
 	state.repaired=true;save()
 	panel("BATISTA / LATE RECEIPT",Lines.text("batista_late"),[choice("End conversation",host.close_panel)])
 func reflection() -> void:
 	if "batista" not in state.reactions or "rita" not in state.reactions:
 		panel("PERSONAL NOTES / UNFINISHED EVENING","The encounter ended, but its consequences haven't. Speak to Batista at Metro and Rita at home before deciding what this evening meant.",[choice("Leave personal notes",host.close_panel)]);return
-	state.finish();save()
+	state.finish();var saved:=save()
 	var text="DEXTER / "+ending_title()+"\n\n"
 	text+=Lines.text("dexter_end_record")+"\n\n"+Lines.text("harry_end_record") if state.outcome=="record" else Lines.text("dexter_end_debt")+"\n\n"+Lines.text("harry_end_debt")
 	if state.repaired:text+="\n\n"+Lines.text("dexter_repaired")
-	text+="\n\nFIRST STORY LOOP COMPLETE\nMissing Sample and Mile Nine remain resolved. Your decision, preparation and reactions are saved on this browser/device. You may revisit characters; a fresh investigation resets the story."
+	text+="\n\nFIRST STORY LOOP COMPLETE\nMissing Sample and Mile Nine remain resolved."
+	if saved:text+=" Your decision, preparation and reactions are saved on this browser/device."
+	text+=" You may revisit characters; a fresh investigation resets the story."
 	panel("EPILOGUE / "+ending_title(),text,[choice("Close the notebook for tonight",host.close_panel),choice("Review story evidence",notebook)])
 func hint(tier: int) -> String:
 	if state.ended:

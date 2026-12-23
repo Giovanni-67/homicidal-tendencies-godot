@@ -38,7 +38,34 @@ async function doc(id){
  await turn(0,-.1);
  if(['transfer','access','duty'].includes(id)){await go(0,3.05);await go(2,0);}else if(id==='sample'){await go(2,-2.3);await go(0,-5.3);}else if(id==='file'){await go(0,-5.3);}else await go(0,-5.3);
 }
-async function npc(id){await turn(0,0);if((await state()).position[2]>6){await go(0,3.05);await go(2,0);}await go(0,-5.3);await go(2,-.4);await go(0,{batista:1.3,debra:6.5,doakes:9,masuka:-6}[id]);if(id==='debra')await turn(Math.PI,0);await p.keyboard.press('e');await p.waitForTimeout(200);assert.match((await state()).dialog,/BATISTA|DEBRA|DOAKES|MASUKA/);}
+async function npc(id){
+ // Current coworkers move and the central case table occupies the early
+ // prototype's fixed approach. Use the clear aisle and read-only actor
+ // position, with physical keyboard and mouse input for every interaction.
+ await turn(0,-.1);const start=await state();
+ if(start.position[2]>6){await go(0,3.05);await go(2,.75);}
+ else if(start.position[0]<-3.8){await go(0,-5.3);await go(2,.75);}
+ else await go(2,.75);
+ await p.waitForFunction(id=>!!JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).routines?.actors?.[id],id,{timeout:30000});
+ for(let attempt=0;attempt<4;attempt++){
+  await turn(0,-.1);const before=await state();
+  if(before.position[0]<-3.8){await go(0,-5.3);await go(2,.75);}else await go(2,.75);
+  const a=(await state()).routines.actors[id].position;
+  const preferred=a[0]<-5?1.4:-1.4;
+  await go(0,Math.max(-11,Math.min(11,a[0]+preferred*(attempt%2?-1:1))));
+  const b=(await state()).routines.actors[id].position;
+  await go(2,Math.max(-1.2,Math.min(.9,b[2]+1.1)));
+  const s=await state(),target=s.routines.actors[id].position;
+  const dx=target[0]-s.position[0],dz=target[2]-s.position[2];
+  await turn(Math.atan2(-dx,-dz),Math.atan2(1.15-s.camera_position[1],Math.hypot(dx,dz)));
+  await p.keyboard.press('e');await p.waitForTimeout(300);
+  const actual=(await state()).dialog;
+  if(actual.toLowerCase().includes(id))return;
+  if(actual && (await state()).choices.includes('End conversation'))await pick('End conversation');
+  else if(actual)throw Error('Unexpected panel while approaching '+id+': '+actual);
+ }
+ throw Error('Could not reach exact coworker '+id);
+}
 const profiles=[];
 async function profile(label,throttle=1){
  // Keep gameplay clocks untouched. Throttled profiles use a separate fresh context.
@@ -53,6 +80,7 @@ let local;try{
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
  await choose(0);
+ await shot('initial-gameplay');
  const wrong=process.argv.includes('--wrong');const resume=process.argv.includes('--resume-wetland')||process.argv.includes('--resume-story');if(!resume){
  for(const id of (wrong?['access','duty','transfer','lab','sample','file']:['lab','transfer','file','sample']))await doc(id);
  await npc('doakes');assert((await state()).choices.includes('Question the intact seal and route'));await pick('Ask what you personally observed');await pick('End conversation');
