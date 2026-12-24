@@ -13,6 +13,8 @@ var seating_finishes: Dictionary = {}
 var stool_finish: StandardMaterial3D
 var workstation_display_material: StandardMaterial3D
 var workstation_display_mesh: QuadMesh
+var lab_strip_housing: StandardMaterial3D
+var lab_strip_diffuser: StandardMaterial3D
 func batch_static_boxes() -> void:
 	# Only direct, stationary opaque boxes. Keep their original nodes/colliders
 	# for interactions and physics; moving doors, imported art and glass stay separate.
@@ -366,6 +368,35 @@ func task_light(pos: Vector3, warm: bool = false) -> void:
 	lamp.omni_range=2.6
 	lamp.shadow_enabled=false
 	add_child(lamp)
+
+# The original center belongs to the old block handle. Keep the new shallow
+# U-shaped pull around this point so it fits the same cabinet and passage.
+func lab_cabinet_pull(pos: Vector3, span: float, normal: Vector3, vertical: bool, mat: Material) -> void:
+	var axis:=Vector3.UP if vertical else Vector3.UP.cross(normal)
+	var width_axis:=axis.cross(normal).abs()
+	var positive_axis:=axis.abs()
+	var depth_axis:=normal.abs()
+	var grip:=box(pos+normal*.011,positive_axis*span+width_axis*.021+depth_axis*.018,mat)
+	grip.add_to_group("lab_pull_grip")
+	for side in [-1,1]:
+		var screw_mount:=box(pos-normal*.003+axis*(span*.5-.012)*side,positive_axis*.023+width_axis*.027+depth_axis*.037,mat)
+		screw_mount.add_to_group("lab_pull_mount")
+
+# A slim, flush under-cabinet strip, not an extra local light or a new power
+# system. The warm-white lens complements the existing room fill lights.
+func lab_task_strip(pos: Vector3, length: float) -> void:
+	if lab_strip_housing==null:
+		lab_strip_housing=material(Color("83918c"))
+		lab_strip_housing.roughness=.48
+		lab_strip_diffuser=material(Color("e5e7d9"))
+		lab_strip_diffuser.emission_enabled=true
+		lab_strip_diffuser.emission=Color("e8eddb")
+		lab_strip_diffuser.emission_energy_multiplier=.19
+	var housing:=box(pos,Vector3(.24,.052,length),lab_strip_housing)
+	housing.add_to_group("lab_task_strip_housing")
+	var lens:=box(pos+Vector3.DOWN*.029,Vector3(.185,.009,length-.12),lab_strip_diffuser)
+	lens.add_to_group("lab_task_strip_lens")
+	lens.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func notice_board(pos: Vector3, texture_name: String, identity: String, size: Vector2, yaw: float = 0) -> Node3D:
 	var holder := Node3D.new()

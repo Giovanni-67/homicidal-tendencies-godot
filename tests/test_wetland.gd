@@ -31,6 +31,8 @@ func verify() -> void:
 	var leaf_batches:=0
 	var water_surfaces:=0
 	var reed_batches:=0
+	var backdrop_batches:=0
+	var backdrop_triangles:=0
 	var water_material: ShaderMaterial
 	for child in swamp.get_children():
 		if child is MeshInstance3D and child.get_meta("surface_kind","")=="marsh_water":
@@ -47,8 +49,25 @@ func verify() -> void:
 			if child.get_meta("vegetation_kind","")=="grass_leafsLarge":
 				reed_batches+=1
 				check(child.multimesh.instance_count==190 and child.get_child_count()==0 and child.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"New shoreline reeds remain decoration in the existing non-solid batch")
+			if child.get_meta("backdrop_layer",false):
+				backdrop_batches+=1
+				var multi: MultiMesh=child.multimesh
+				var geometry:=multi.mesh.surface_get_arrays(0)
+				var elements: PackedInt32Array=geometry[Mesh.ARRAY_INDEX]
+				var points: PackedVector3Array=geometry[Mesh.ARRAY_VERTEX]
+				backdrop_triangles+=int((elements.size() if not elements.is_empty() else points.size())/3.0)*multi.instance_count
+				check(child.get_meta("vegetation_kind","")=="tree_oak_dark" and multi.instance_count==36 and child.get_child_count()==0 and child.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Distant hammock uses existing lightweight trees without physics or shadow draws")
 	check(bark_batches>=2 and leaf_batches>=2,"Bark and leaves retain separate surface materials in both tree families")
 	check(water_surfaces==2 and reed_batches>0,"Wetland polish adds no layered water surfaces")
+	check(backdrop_batches>0 and backdrop_batches<=3 and backdrop_triangles<=7200,"Distant canopy stays within its small draw and triangle budget")
+	# The headless renderer need not retain GPU instance transforms; verify the
+	# same placement data supplied to each batch instead.
+	var exterior:=true
+	for placement in swamp.distant_hammock_placements():
+		if absf(placement.origin.x)<19.0 and absf(placement.origin.z)<23.0:exterior=false
+	check(exterior,"Distant trees remain well outside the authored marsh enclosure")
+	var skirt:=swamp.get_node_or_null("MarshDistantGround") as MeshInstance3D
+	check(skirt!=null and skirt.get_child_count()==0 and skirt.position.y+skirt.mesh.size.y/2.0<-.02 and skirt.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Distant ground is visual-only and below the existing shallow bed")
 	var margins:=swamp.get_node_or_null("MarshBankMargins") as MeshInstance3D
 	check(margins!=null,"Mile Nine has modeled shoreline margins")
 	if margins!=null:

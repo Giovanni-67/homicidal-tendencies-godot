@@ -14,8 +14,8 @@ node tools/build_cast.mjs --portrait-trial dexter chin/chin-width-incr=0.46 chee
 
 The generator writes **only** to a fresh `dexter-portrait-*` folder under the OS temp directory, never to the game. The console prints its path. Keep `baseline.glb`, `trial.glb`, and the adjacent `textures/` directory together for viewing in a local glTF viewer. `comparison.json` records exact edits, hashes, dimensions of the change in millimeters, and model counts. If you want persistent comparisons, point TMP and TEMP (TMPDIR on Unix) at an existing scratch directory outside the game before running. No Godot import, network access, source-image changes, new packages or game export are needed.
 
-- Baseline generation must match the existing GLB byte for byte. The tool rejects trials which change material definitions, texture dependencies, node/skin layout, animation channels, or per-primitive index/position counts.
-- Morph arguments set **absolute** 0..1 weights for one pinned resting-face shape. Hair scale is an XYZ multiplier (0.85..1.15 per axis). Signed hair sweep (-24..24 mm) shifts the upper front hair cards, weighting out the lower roots, nape and sides. It does not change hair texture or add new strands.
+- Baseline generation must match the existing GLB byte for byte. The tool rejects trials which change material definitions, node/skin layout, animation channels, or per-primitive index/position counts and texture dependencies. An explicit `hairProxy` change allows **only the hair primitive** to change counts and its existing pinned texture dependency.
+- Morph arguments set **absolute** 0..1 weights for one pinned resting-face shape. Hair scale is an XYZ multiplier (0.85..1.15 per axis). Signed hair sweep (-24..24 mm) shifts the upper front hair cards, weighting out the lower roots, nape and sides. Signed fringe lift (-48..48 mm) modifies the hanging front hair with a tapered mask that excludes the crown and outermost temples. Neither deformation adds hair strands. `hairProxy=id` permits another source hair mesh only when its pinned texture has already been prepared locally; it does not fetch or generate a new asset.
 - Existing skin paint is reused. On painted/scalp/bearded characters, any accepted sculpt must go through the normal skin paint and fit checks before promotion.
 
 ## First measured comparison: Dexter
@@ -28,6 +28,16 @@ Same reference outfit, texture hashes, 28,995 triangles and source rig:
 | Face adjustments, crown scale, 21 mm sweep | 1,534,300 bytes | `24bcc7490aed9a45` |
 
 Measured over 4,245 unique body vertices in the top 14% of standing height, the face/head change is just 0.17 mm RMS and 1.56 mm at peak. Over 3,177 exported hair vertices, displacement is 11.21 mm RMS and 24.36 mm at peak, including crown scaling. In fixed-camera desktop front and three-quarter renders the face-only/crown-scale experiment was barely distinguishable; the additional sweep visibly shifted the front outline. It still reads as a short cap, and the measurements are **not** a likeness score. Both GLBs were generated offline; neither the trial nor its settings were promoted.
+
+## Second measured comparison: pinned hair silhouettes
+
+Three existing short-hair proxies were rendered side-by-side against the shipped Dexter: short02 has a textured asymmetric fringe, short03 has a heavy part over the eye, and short04 reads as slicked-back. Lifting the short03 fringe still produced an exaggerated overhang. The most useful candidate was short02 with a smaller cap, slight crown sweep and selectively raised fringe to uncover the eyes. A separate face revision slightly reduced eye size and strengthened chin/nose contour:
+
+```sh
+node tools/build_cast.mjs --portrait-trial dexter hairProxy=short02 hairScale=.98,.98,1.0 hairFringeLiftMm=18 hairSweepMm=21 eyes/l-eye-scale-decr=.18 eyes/r-eye-scale-decr=.18 nose/nose-scale-depth-incr=.35 nose/nose-hump-incr=.20 chin/chin-height-incr=.23 chin/chin-width-incr=.54
+```
+
+This trial was reproducible: SHA-256 `f5acb55539cef96abe97cee3fe43138e517b171c11fadc28eeb82ccf90584bf5`, 1,469,780 bytes (64,520 bytes smaller than baseline), 28,661 triangles, same 52 joints/5 clips, unchanged non-hair texture dependencies. The head region moved 1.42 mm RMS, 5.02 mm maximum. After side-by-side review, this specific variant was promoted in the isolated development copy, including its exact source profile and locally prepared hair texture (750,052 bytes, SHA-256 `e13650f4a15b569f253fc150e2e1c9840c89459981d38553c70680351566b600`). The cast inventory totals 30,617,366 bytes; other profiles, GLBs and textures are unchanged. The original short01 remains in use by Quinn. No exact actor likeness is inferred; an in-game fit review remains necessary before release.
 
 ## Art decisions still worth making
 

@@ -91,7 +91,7 @@ func _ready() -> void:
 	box(Vector3(-5.5,.78,3),Vector3(2.2,.07,.85),wood,true)
 	for x in [-6.4,-4.6]:box(Vector3(x,.39,3),Vector3(.045,.78,.65),dark)
 	chair(Vector3(-5.5,0,4))
-	box(Vector3(-5.5,.84,3.1),Vector3(.45,.04,.3),paper)
+	personal_notebook()
 	interact("home_notes","Review personal case notes",Vector3(-5.5,.92,3.1),Vector3(.5,.18,.4))
 	desktop_prop("office-phone",Vector3(-4.8,.82,3),.27)
 	interact("home_phone","Check the telephone",Vector3(-4.8,.98,3),Vector3(.35,.25,.3))
@@ -141,13 +141,27 @@ func _ready() -> void:
 	# A compact double bed with a textile cover, headboard and usable bedside tables.
 	box(Vector3(6.4,.23,-4.9),Vector3(2.0,.46,2.5),wood,true)
 	box(Vector3(6.4,.5,-4.9),Vector3(1.95,.22,2.45),Surfaces.surface("linen",Color("ccc8b4")))
-	box(Vector3(6.4,.65,-4.45),Vector3(1.98,.08,1.55),Surfaces.surface("linen",Color("66776d")))
+	var duvet:=Surfaces.surface("linen",Color("66776d"))
+	box(Vector3(6.4,.65,-4.45),Vector3(1.98,.08,1.55),duvet)
+	# Let the textile wrap over the mattress edge instead of ending as a
+	# rigid tabletop. All three hanging sections lie above the solid frame.
+	for x in [5.41,7.39]:
+		box(Vector3(x,.616,-4.45),Vector3(.035,.138,1.55),duvet)
+	box(Vector3(6.4,.616,-3.676),Vector3(1.98,.138,.035),duvet)
 	# A folded upper edge and narrow foot seam read as linen rather than a hard slab.
 	var folded_blanket:=box(Vector3(6.4,.699,-5.12),Vector3(1.98,.018,.2),Surfaces.surface("linen",Color("86978a")))
 	folded_blanket.name="BedLinenFold"
 	box(Vector3(6.4,.693,-3.78),Vector3(1.93,.008,.035),Surfaces.surface("linen",Color("53675c")))
 	box(Vector3(6.4,.65,-6.2),Vector3(2.1,1.3,.12),wood,true)
-	for x in [5.9,6.9]:box(Vector3(x,.66,-5.8),Vector3(.8,.18,.48),Surfaces.surface("linen",Color("eee3ca")))
+	var pillow_mesh:=rounded_pillow_mesh()
+	for x in [5.9,6.9]:
+		var cushion:=MeshInstance3D.new()
+		cushion.name="BedPillow"
+		cushion.mesh=pillow_mesh
+		cushion.material_override=Surfaces.surface("linen",Color("eee3ca"))
+		cushion.position=Vector3(x,.70,-5.8)
+		cushion.rotation.y=deg_to_rad(-4.0 if x<6.4 else 2.0)
+		add_child(cushion)
 	for x in [4.85,7.95]:
 		var bedside:=interior("side_table_01",Vector3(x,0,-5.7),.55)
 		prop_collision(bedside)
@@ -163,7 +177,7 @@ func _ready() -> void:
 	box(Vector3(-7,1.35,6.9),Vector3(1.25,2.7,.09),wood)
 	for x in [-7.67,-6.33]:box(Vector3(x,1.38,6.82),Vector3(.09,2.76,.15),paper)
 	box(Vector3(-7,2.8,6.82),Vector3(1.43,.1,.15),paper)
-	box(Vector3(-6.55,1.2,6.78),Vector3(.16,.035,.05),dark)
+	dress_entry_door()
 	interact("return_metro","Return to Miami Metro",Vector3(-7,1.4,6.8),Vector3(1.3,2.6,.1))
 
 	actor("rita",Vector3(-1.6,0,-3.2),.3)
@@ -173,8 +187,81 @@ func _ready() -> void:
 	# Ground the remaining walls with the same painted skirting; no solid geometry.
 	for z in [-6.88,6.88]:box(Vector3(0,.06,z),Vector3(17.7,.12,.045),paper)
 	for x in [3.91,4.09]:box(Vector3(x,.06,-3.08),Vector3(.025,.12,7.94),paper)
+	# A thin painted cornice ties the open-plan ceiling to the same simple
+	# white woodwork as the shutters, partition and doorway.
+	for x in [-8.88,8.88]:box(Vector3(x,2.965,0),Vector3(.11,.07,13.77),paper)
+	for z in [-6.88,6.88]:box(Vector3(0,2.965,z),Vector3(17.77,.07,.11),paper)
 	batch_static_boxes()
 	batch_static_props()
+
+func personal_notebook() -> void:
+	# The existing personal-notes interaction stays in exactly the same spot.
+	# A flat bound notebook communicates the interaction through its silhouette
+	# and ruled, blank pages without baking any case information into the art.
+	var cover:=box(Vector3(-5.5,.827,3.1),Vector3(.45,.024,.30),material(Color("43544c")))
+	cover.name="HomeNotesCover"
+	box(Vector3(-5.5,.846,3.1),Vector3(.428,.018,.278),paper)
+	var page:=Image.create(192,128,false,Image.FORMAT_RGB8)
+	page.fill(Color("e2dec9"))
+	for y in range(15,116,10):
+		page.fill_rect(Rect2i(9,y,174,1),Color("b3b8af"))
+	page.fill_rect(Rect2i(95,4,2,120),Color("aca99a"))
+	page.fill_rect(Rect2i(92,4,2,120),Color("d1cbb7"))
+	page.generate_mipmaps()
+	var ruled:=material(Color.WHITE)
+	ruled.albedo_texture=ImageTexture.create_from_image(page)
+	var spread:=MeshInstance3D.new()
+	var quad:=QuadMesh.new()
+	quad.size=Vector2(.428,.278)
+	spread.name="HomeNotesRuledPages"
+	spread.mesh=quad
+	spread.material_override=ruled
+	spread.position=Vector3(-5.5,.856,3.1)
+	spread.rotation.x=-PI/2
+	spread.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(spread)
+
+func rounded_pillow_mesh() -> ArrayMesh:
+	# Bevel a subdivided local box at its edges while retaining face UVs.
+	# One reusable mesh gives both pillows a soft highlight at a low poly cost.
+	var form:=BoxMesh.new()
+	form.size=Vector3(.8,.18,.48)
+	form.subdivide_width=16
+	form.subdivide_height=4
+	form.subdivide_depth=10
+	var arrays:=form.surface_get_arrays(0)
+	var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+	var inner:=form.size*.5-Vector3.ONE*.07
+	for i in vertices.size():
+		var corner:=vertices[i].clamp(-inner,inner)
+		var n: Vector3=(vertices[i]-corner).normalized()
+		vertices[i]=corner+n*.07
+		normals[i]=n
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	# The original box tangents no longer match the bevel normals.
+	arrays[Mesh.ARRAY_TANGENT]=null
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	return mesh
+
+func dress_entry_door() -> void:
+	var stain:=Surfaces.surface("oak",Color("b69671"))
+	var panel:=Surfaces.surface("oak",Color("c8ab83"))
+	for spec in [[1.96,1.22],[.70,.88]]:
+		# The flush decorative veneer and raised rail perimeter remain on the
+		# door's visible face; nothing projects into the movement corridor.
+		box(Vector3(-7,spec[0],6.847),Vector3(.93,spec[1],.019),panel)
+		for x in [-7.49,-6.51]:
+			box(Vector3(x,spec[0],6.835),Vector3(.042,spec[1]+.09,.025),stain)
+		for y in [spec[0]-spec[1]*.5-.025,spec[0]+spec[1]*.5+.025]:
+			box(Vector3(-7,y,6.835),Vector3(1.02,.04,.025),stain)
+	var hardware:=material(Color("8b8d7d"))
+	hardware.metallic=.5
+	hardware.roughness=.42
+	box(Vector3(-6.55,1.2,6.805),Vector3(.10,.17,.028),hardware)
+	box(Vector3(-6.61,1.2,6.768),Vector3(.16,.035,.05),hardware)
 
 # The prop importer gives furniture a bottom-centred pivot and records its
 # normalized bounds; use the actual model top instead of assuming width = height.

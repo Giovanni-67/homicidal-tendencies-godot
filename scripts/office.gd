@@ -84,12 +84,12 @@ func _ready() -> void:
 		var drawer:=box(Vector3(-11.458,.765,z),Vector3(.028,.25,1.265),blue)
 		drawer.name="LabWestDrawer_"+str(bay)
 		drawer.add_to_group("lab_west_front")
-		box(Vector3(-11.425,.765,z),Vector3(.032,.028,.29),handle_finish)
+		lab_cabinet_pull(Vector3(-11.425,.765,z),.29,Vector3.RIGHT,false,handle_finish)
 		for side in [-1,1]:
 			var door:=box(Vector3(-11.458,.395,z+side*.325),Vector3(.028,.46,.615),blue)
 			door.name="LabWestDoor_"+str(bay)+"_"+str(side)
 			door.add_to_group("lab_west_front")
-			box(Vector3(-11.425,.535,z+side*.11),Vector3(.032,.12,.026),handle_finish)
+			lab_cabinet_pull(Vector3(-11.425,.535,z+side*.11),.12,Vector3.RIGHT,true,handle_finish)
 	# Wall-mounted finish joins the counter's rear edge, not the walking aisle.
 	var backsplash:=box(Vector3(-12.891,1.22,-1),Vector3(.04,.44,13.12),backsplash_finish)
 	backsplash.name="LabWestBacksplash"
@@ -103,11 +103,11 @@ func _ready() -> void:
 		box(Vector3(x,.075,-9.384),Vector3(1.76,.15,.025),dark)
 		var drawer:=box(Vector3(x,.765,-9.384),Vector3(1.74,.25,.028),yellow)
 		drawer.add_to_group("lab_rear_front")
-		box(Vector3(x,.765,-9.354),Vector3(.32,.028,.032),handle_finish)
+		lab_cabinet_pull(Vector3(x,.765,-9.354),.32,Vector3.BACK,false,handle_finish)
 		for side in [-1,1]:
 			var door:=box(Vector3(x+side*.445,.395,-9.384),Vector3(.85,.46,.028),yellow)
 			door.add_to_group("lab_rear_front")
-			box(Vector3(x+side*.15,.535,-9.354),Vector3(.026,.12,.032),handle_finish)
+			lab_cabinet_pull(Vector3(x+side*.15,.535,-9.354),.12,Vector3.BACK,true,handle_finish)
 		box(Vector3(x,.936,-9.347),Vector3(1.87,.027,.014),yellow_frame)
 		var titles := ["CUSTODY","LAB SAFETY","INSTRUMENTS","STORAGE"]
 		var content := ["Signed intake\nSeal check","Clean bench\nSeparate samples","Calibration log\nService requests","Return originals\nLabel duplicates"]
@@ -259,8 +259,11 @@ func _ready() -> void:
 		for side in [-1,1]:
 			var upper_door:=box(Vector3(-12.444,2.15,z+side*.445),Vector3(.028,.65,.85),blue)
 			upper_door.add_to_group("lab_upper_front")
-			box(Vector3(-12.411,2.04,z+side*.15),Vector3(.032,.16,.026),handle_finish)
+			lab_cabinet_pull(Vector3(-12.411,2.04,z+side*.15),.16,Vector3.RIGHT,true,handle_finish)
 		for y in [1.81,2.49]:box(Vector3(-12.442,y,z),Vector3(.03,.026,1.77),blue_frame)
+		lab_task_strip(Vector3(-12.65,1.774,z),1.45)
+	_metro_crest()
+	_interview_acoustic_panel()
 	# A dark skirting rail grounds walls without adding obstacles.
 	for x in [-12.85,12.85]:box(Vector3(x,.065,0),Vector3(.04,.13,21.7),dark)
 	batch_static_boxes()
@@ -333,6 +336,93 @@ func _shift_exchange() -> void:
 		box(origin+Vector3(0,h*.5,-.043),Vector3(.435,h,.012),folder)
 		box(origin+Vector3(tab_x,h+.013,-.043),Vector3(.12,.028,.012),folder)
 		box(origin+Vector3(.008,.151,-.052),Vector3(.407,.27,.007),paper)
+
+# A raised, original shield identifies the department from across the
+# bullpen. Local relief layers use solid silhouettes, not a flat web image.
+# Shape coordinates are counterclockwise on the local XY plane.
+func _crest_shape(st:SurfaceTool,points:PackedVector2Array,depth:float,bevel:float=0.0) -> void:
+	var center:=Vector2.ZERO
+	for pt in points:center+=pt
+	center/=points.size()
+	var loop:=PackedVector3Array()
+	for pt in points:
+		var tip:=pt.lerp(center,bevel)
+		loop.append(Vector3(tip.x,tip.y,depth))
+	for i in range(points.size()):
+		var j:=(i+1)%points.size()
+		# Culling is disabled for the small relief; clockwise winding still
+		# gives the right normal in the front-facing shading direction.
+		st.set_normal(Vector3.BACK)
+		for v in [Vector3(center.x,center.y,depth),loop[j],loop[i]]:
+			st.add_vertex(v)
+		if bevel>0:
+			var a:=Vector3(points[i].x,points[i].y,0)
+			var b:=Vector3(points[j].x,points[j].y,0)
+			_shift_quad(st,a,loop[i],loop[j],b)
+
+func _crest_mesh(holder:Node3D,id:String,st:SurfaceTool,finish:Material) -> void:
+	var mesh_node:=MeshInstance3D.new()
+	mesh_node.name=id
+	mesh_node.mesh=st.commit()
+	mesh_node.material_override=finish
+	holder.add_child(mesh_node)
+
+func _metro_crest() -> void:
+	var holder:=Node3D.new()
+	holder.name="MetroDivisionCrest"
+	holder.position=Vector3(12.885,2.10,4.12)
+	holder.rotation.y=-PI/2
+	add_child(holder)
+	var outline:=PackedVector2Array([Vector2(0,-.64),Vector2(.39,-.43),Vector2(.60,-.14),Vector2(.65,.46),Vector2(.32,.51),Vector2(0,.67),Vector2(-.32,.51),Vector2(-.65,.46),Vector2(-.60,-.14),Vector2(-.39,-.43)])
+	var bronze:=material(Color("b69a61"))
+	bronze.metallic=.38
+	bronze.roughness=.5
+	bronze.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var metal_st:=SurfaceTool.new();metal_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_crest_shape(metal_st,outline,.038,.025)
+	_crest_mesh(holder,"BeveledRim",metal_st,bronze)
+	var blue_finish:=material(Color("304c58"))
+	blue_finish.metallic=.08
+	blue_finish.roughness=.51
+	blue_finish.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var enamel_st:=SurfaceTool.new();enamel_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var inset:=PackedVector2Array()
+	for pt in outline:inset.append(pt*.86)
+	_crest_shape(enamel_st,inset,.042)
+	_crest_mesh(holder,"EnamelInset",enamel_st,blue_finish)
+	# Stylized sun, palm and waterfront use an original geometric motif.
+	# The sun and fronds are all joined into one relief mesh.
+	var motif:=SurfaceTool.new();motif.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sun:=PackedVector2Array()
+	for i in range(20):
+		var angle:=TAU*i/20.0
+		sun.append(Vector2(.17,.15)+Vector2(cos(angle),sin(angle))*.124)
+	_crest_shape(motif,sun,.052)
+	# Tapered trunk leans to the right.
+	_crest_shape(motif,PackedVector2Array([Vector2(-.14,-.33),Vector2(-.075,-.33),Vector2(.014,.32),Vector2(-.026,.34)]),.052)
+	for direction in [-1,1]:
+		_crest_shape(motif,PackedVector2Array([Vector2(-.012,.30),Vector2(direction*.20,.38),Vector2(direction*.34,.26),Vector2(direction*.18,.30)]),.052)
+		_crest_shape(motif,PackedVector2Array([Vector2(-.012,.30),Vector2(direction*.115,.42),Vector2(direction*.19,.44),Vector2(direction*.093,.34)]),.052)
+		_crest_shape(motif,PackedVector2Array([Vector2(-.012,.30),Vector2(direction*.11,.27),Vector2(direction*.215,.12),Vector2(direction*.105,.18)]),.052)
+	for row in range(2):
+		var y:float=-.36-row*.067
+		var span:float=.34-row*.1
+		_crest_shape(motif,PackedVector2Array([Vector2(-span,y),Vector2(span,y),Vector2(span-.04,y+.027),Vector2(-span+.04,y+.027)]),.052)
+	_crest_mesh(holder,"PalmAndWaterfront",motif,bronze)
+	mounted_sign("MetroDivisionCrestCaption","MIAMI METRO","HOMICIDE DIVISION",Vector3(12.821,1.18,4.12),Vector2(1.75,.42),-PI/2)
+
+func _interview_acoustic_panel() -> void:
+	# Wall mounted on the interior of the opaque sidewall, clear of the
+	# door, table and chairs. The seams and narrow end caps read as furniture.
+	var frame:=box(Vector3(5.628,1.84,8.67),Vector3(.042,1.06,2.28),material(Color("555f59")))
+	frame.name="InterviewAcousticFrame"
+	var panel_finish:=Surfaces.surface("linen",Color("979a8b"))
+	for column in range(3):
+		var inset:=box(Vector3(5.655,1.84,7.934+column*.738),Vector3(.024,.96,.714),panel_finish)
+		inset.name="InterviewAcousticPanel_"+str(column)
+		inset.add_to_group("interview_acoustic_finish")
+	for y in [1.34,2.34]:box(Vector3(5.659,y,8.67),Vector3(.023,.036,2.24),dark)
+	for z in [7.549,9.791]:box(Vector3(5.659,1.84,z),Vector3(.023,1.02,.036),dark)
 
 func toggle_interview() -> bool:
 	var door := get_node("InterviewDoor")

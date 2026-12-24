@@ -147,6 +147,7 @@ void fragment(){
 		else:hammocks.append(trees[i])
 	vegetation("tree_palmDetailedTall",palms)
 	vegetation("tree_oak_soft",hammocks)
+	add_distant_hammock()
 	vegetation("plant_bushDetailed",bushes)
 	vegetation("grass_large",grasses)
 	var reeds: Array[Transform3D]=[]
@@ -257,7 +258,33 @@ func cover(pos: Vector3, size: Vector3) -> void:
 	# Simple conservative interior volume, aligned with the opaque modelled shrub.
 	var body:=StaticBody3D.new();body.collision_layer=17;body.position=pos+Vector3(0,size.y/2,0);add_child(body)
 	var collision:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=size;collision.shape=shape;body.add_child(collision)
-func vegetation(id: String, placements: Array[Transform3D]) -> void:
+func distant_hammock_placements() -> Array[Transform3D]:
+	# Keep the foreground and the sightlines in the authored enclosure intact.
+	# Beyond the original banks, the low-poly oak silhouette suggests an
+	# uninterrupted treeline instead of an abrupt sky at the world edge.
+	# This 196-triangle CC0 model is already in the build.
+	var distant: Array[Transform3D]=[]
+	for layer in range(2):
+		var palette_phase: float=layer*.27
+		for i in range(18):
+			var theta: float=TAU*(i+palette_phase)/18.0
+			var radius: float=1.0+.09*sin(i*2.63+layer)
+			var x: float=cos(theta)*(29.0+layer*8.0)*radius
+			var z: float=sin(theta)*(34.0+layer*8.0)*radius
+			var height: float=5.6+2.4*(.5+.5*sin(i*2.02+layer*1.8))+layer*.85
+			var width: float=height*(.95+.16*cos(i*3.01))
+			var basis:=Basis(Vector3.UP,i*1.53+layer*.7)*Basis.from_scale(Vector3(width,height,width))
+			distant.append(Transform3D(basis,Vector3(x,-.07,z)))
+	return distant
+
+func add_distant_hammock() -> void:
+	vegetation("tree_oak_dark",distant_hammock_placements(),true)
+	# A flat, non-physical skirt sits underneath the original bed so no terrain
+	# is raised underfoot. It is only visible where the canopy opens in the distance.
+	var skirt:=box(Vector3(0,-.14,0),Vector3(83,.13,94),material(Color("606b4b")))
+	skirt.name="MarshDistantGround";skirt.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func vegetation(id: String, placements: Array[Transform3D], backdrop: bool=false) -> void:
 	var source: Node3D=load("res://assets/wetland/"+id+".glb").instantiate();add_child(source)
 	var bounds:=AABB();var first:=true
 	for mesh in source.find_children("*","MeshInstance3D",true,false):
@@ -278,12 +305,20 @@ func vegetation(id: String, placements: Array[Transform3D]) -> void:
 			if bark:relative.basis=relative.basis*Basis.from_scale(Vector3(.55,1,.55))
 			for i in range(placements.size()):
 				multi.set_instance_transform(i,placements[i]*normalize*relative)
-				multi.set_instance_color(i,Color(.88+sin(i*2.7)*.09,.91+cos(i*1.9)*.07,.82+sin(i*1.3)*.08))
-			batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if id.begins_with("grass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			batch.material_override=material(Color("65533c") if bark else Color("3e552f") if id.begins_with("tree") else Color("57633b"))
+				var tint:=Color(.88+sin(i*2.7)*.09,.91+cos(i*1.9)*.07,.82+sin(i*1.3)*.08)
+				# Cooler, paler farther silhouettes complement the scene fog.
+				if backdrop:tint=tint.lerp(Color(.91,.96,.94),.45 if i<18 else .8)
+				multi.set_instance_color(i,tint)
+			batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if backdrop or id.begins_with("grass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			var shade:=Color("65533c") if bark else Color("3e552f") if id.begins_with("tree") else Color("57633b")
+			if backdrop:shade=Color("747b6c") if bark else Color("6d826b")
+			elif id=="grass_large":shade=Color("536b41")
+			elif id=="grass_leafsLarge":shade=Color("75713d")
+			batch.material_override=material(shade)
 			batch.material_override.vertex_color_use_as_albedo=true
-			batch.visibility_range_end=55
+			batch.visibility_range_end=75 if backdrop else 55
 			batch.set_meta("vegetation_kind",id)
+			batch.set_meta("backdrop_layer",backdrop)
 			add_child(batch)
 	source.queue_free()
 func initialize(player: CharacterBody3D, _record: RefCounted) -> void:

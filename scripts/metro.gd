@@ -811,6 +811,47 @@ func _unhandled_input(event: InputEvent) -> void:
 		else: failed_interactions += 1
 	if event.is_action_pressed("notebook"): show_notebook()
 	if event.is_action_pressed("hint"): show_hint()
+func mission_status() -> String:
+	# Read the existing checkpoints; this display never changes the active
+	# objective, reveals uncollected records or selects an interpretation.
+	var controls := "[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
+	var title := "MIAMI METRO / THE MISSING SAMPLE"
+	var objective := ""
+	if location=="archive":
+		return "ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
+	if location=="swamp":
+		title="MILE NINE / FIELD FOLLOW-UP"
+		controls="[%s] Notebook%s / Esc Pause" % [settings.key_label("notebook")," / [%s] Harry" % settings.key_label("hint") if settings.hints_enabled else ""]
+		if wetland.completed:objective="Follow-up filed. Return when ready."
+		elif wetland.finding:objective="Return to Miami Metro to file the follow-up."
+		elif wetland.compared:objective="Review your findings in the notebook."
+		else:objective="Review field records. West trail open; east survey bank closed."
+	elif location=="apartment":
+		title="DEXTER'S APARTMENT"
+		if story.available(state,wetland) and not story.outcome.is_empty() and "rita" not in story.reactions:objective="Check in with Rita."
+		else:objective="Review personal notes or return to Miami Metro."
+	elif story.available(state,wetland):
+		title="MIAMI METRO / THE SECOND SIGNATURE"
+		if story.ended:objective="Case complete. Free to revisit your records."
+		elif not story.outcome.is_empty():objective="Follow up with the people involved."
+		elif not story.approach.is_empty():objective="Continue the interview."
+		elif story.reviewed:objective="Prepare for the interview in the story notebook."
+		elif story.compared:objective="Review your interpretation in the story notebook."
+		elif story.evidence.is_empty():objective="Check in with Batista about the follow-up."
+		else:objective="Gather and compare the available accounts."
+	elif state.stage==5:
+		title="MIAMI METRO / THE MISSING SAMPLE FILED"
+		if wetland.finding and not wetland.completed:objective="File the field follow-up with Batista."
+		elif wetland.lead_ready(state):objective="Review the Mile Nine travel briefing."
+		else:objective="Review the available follow-up records."
+	elif state.accused and not state.corrected:
+		objective="Revisit the record before closing the case."
+	elif state.stage==4:objective="Submit your supported finding."
+	elif state.stage==3:objective="Review your comparisons in the notebook."
+	elif state.stage==0:objective="Begin with the case file."
+	else:objective="Gather records and compare them in the notebook."
+	return title+"\n"+objective+"\n"+controls
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
 	if playing and not is_instance_valid(modal) and not is_instance_valid(cast_review) and not is_instance_valid(forensic_screen):
@@ -825,9 +866,7 @@ func _process(delta: float) -> void:
 	prompt.visible = not hit.is_empty()
 	crosshair.visible = player.active
 	status.visible = player.active
-	var next_status := ("DEXTER'S APARTMENT" if location == "apartment" else "MIAMI METRO") + " / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
-	if location=="archive":next_status="ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
-	if location=="swamp":next_status="MILE NINE / FIELD FOLLOW-UP\n[%s] Notebook / [%s] Harry / Esc Pause\nWest trail open. East survey bank closed." % [settings.key_label("notebook"),settings.key_label("hint")]
+	var next_status := mission_status()
 	if status.text != next_status:
 		status.text = next_status
 		layout_hud_label(status,870,260)

@@ -1,4 +1,8 @@
 extends SceneTree
+class EyeListener extends Node3D:
+	var eye_height := 1.62
+	func view_origin() -> Vector3:
+		return to_global(Vector3.UP*eye_height)
 func _initialize() -> void:
 	call_deferred("verify")
 func verify() -> void:
@@ -69,6 +73,50 @@ func verify() -> void:
 	assert(cast.speech_blend>0.0 and cast.speech_blend<whole_blend,"Speech should ease out instead of snapping")
 	for frame in range(20):cast._process(.05)
 	assert(cast.speech_blend<.01 and absf(cast.speaking_turn)<.01,"Ended speech returns to an idle pose")
+	# Silent conversation poses must not fake ongoing speech. Looking at a
+	# crouched/standing listener should follow their height and settle gently.
+	var speaker = load("res://scripts/cast.gd").new()
+	root.add_child(speaker)
+	speaker.setup_identity("dexter")
+	speaker.set_activity("Talk")
+	for frame in range(12):speaker._process(.05)
+	assert(speaker.speech_blend<.01,"A silent listener does not continuously gesture as though speaking")
+	speaker.set_meta("routine_controlled",true)
+	listener.global_position=speaker.to_global(Vector3(1,3,1))
+	speaker.set_speaking(true,listener)
+	speaker.sample_pose(.5)
+	assert(speaker.gaze_pitch<-.10 and speaker.speaking_turn>0.0 and speaker.speaking_turn<=.32,"Body-controlled speakers follow the listener with a restrained residual head turn")
+	assert(not speaker.original_rotations.has(speaker.bone_ids.Spine2),"Residual head turn should not twist the torso a second time")
+	listener.global_position=speaker.to_global(Vector3(1,.4,1))
+	speaker.sample_pose(.5)
+	assert(speaker.gaze_pitch>.10,"Lower listener produces a downward head angle")
+	var player:=EyeListener.new()
+	root.add_child(player)
+	player.global_position=speaker.to_global(Vector3(0,0,2))
+	speaker.set_speaking(true,player)
+	speaker.sample_pose(1.0)
+	assert(absf(speaker.gaze_pitch)<.13,"Look at the standing player viewpoint, not their feet")
+	player.eye_height=1.02
+	speaker.sample_pose(1.0)
+	assert(speaker.gaze_pitch>.12,"Follow a lowered player viewpoint rather than the body origin")
+	speaker.set_speaking(true,listener)
+	player.free()
+	# Gesture intervals intentionally include periods without hand motion.
+	speaker.pose_clock=speaker.speech_started_at+.4
+	speaker.sample_pose(.1)
+	assert(speaker.original_rotations.has(speaker.bone_ids.RightForeArm),"Emphasized speech animates a nearby arm")
+	speaker.pose_clock=speaker.speech_started_at+1.4
+	speaker.sample_pose(.1)
+	assert(not speaker.original_rotations.has(speaker.bone_ids.RightForeArm),"Gesture pauses restore the authored forearm pose")
+	speaker.set_motion(true)
+	speaker.pose_clock=speaker.speech_started_at+.4
+	speaker.sample_pose(.1)
+	assert(not speaker.original_rotations.has(speaker.bone_ids.RightForeArm),"Conversation offsets never replace walking arm swing")
+	speaker.set_motion(false)
+	speaker.set_speaking(false)
+	for frame in range(26):speaker._process(.05)
+	assert(absf(speaker.gaze_pitch)<.001,"Returning to idle clears eye-line pitch")
+	speaker.free()
 	# Validate the physical reference, not just proximity to the character.
 	var reader=load("res://scripts/cast.gd").new()
 	root.add_child(reader)

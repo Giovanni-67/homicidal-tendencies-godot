@@ -15,6 +15,11 @@ var crouch_target := false
 var speaking := false
 var seated := false
 var speaking_turn := 0.0
+var gaze_pitch := 0.0
+var gesture_side := "Right"
+var gesture_interval := 3.2
+var listening_nod := 0.035
+var speech_started_at := -10.0
 var speech_blend := 0.0
 var gesture_energy := .72
 var gesture_phase := 0.0
@@ -36,7 +41,7 @@ func _process(delta: float) -> void:
 	root_model.position = rest_position + Vector3(0,-.43 if seated else -.45*crouch_amount,0)
 	# Keep quiet background actors staggered. Conversations, documents and
 	# crouch transitions need faster samples so they don't visibly step.
-	var expressive := speaking or activity in ["Talk","Review"] or speech_blend > .015 or absf(speaking_turn) > .015
+	var expressive := speaking or activity in ["Talk","Review"] or speech_blend > .015 or absf(speaking_turn) > .015 or absf(gaze_pitch) > .015
 	var interval := movement_interval if moving else (1.0/24.0 if expressive or sampled_crouch_amount != crouch_amount else .1)
 	pose_elapsed += delta
 	if pose_elapsed >= interval:
@@ -58,6 +63,14 @@ func setup_identity(id: String) -> void:
 		"debra","masuka": gesture_energy=1.0
 		"batista","quinn","rita": gesture_energy=.82
 		"lundy","matthews","harry","doakes","dexter": gesture_energy=.56
+	# Some colleagues punctuate a thought with their hands. Others are
+	# deliberately more measured: avoid synchronized, continuous talking loops.
+	match id:
+		"debra","masuka": gesture_interval=2.25;listening_nod=.045
+		"batista","rita": gesture_interval=3.1;listening_nod=.055;gesture_side="Left"
+		"quinn": gesture_interval=3.6;gesture_side="Left"
+		"dexter","harry","lundy": gesture_interval=4.4;listening_nod=.028
+		"doakes","matthews": gesture_interval=5.2;listening_nod=.018
 	# The imported profiles already define reference-led body shapes and
 	# costumes. Add only small differences in upper-body stance, not stature.
 	match id:
@@ -256,6 +269,7 @@ func seat_for_review() -> void:
 func set_crouch(value: bool) -> void:
 	crouch_target = value
 func set_speaking(value: bool, listener: Node3D = null) -> void:
+	if value and not speaking and speech_blend<.22: speech_started_at=pose_clock
 	speaking = value
 	look_target = listener if value else null
 func sample_pose(elapsed: float) -> void:
@@ -299,32 +313,56 @@ func apply_pose(elapsed: float) -> void:
 	posture_blend=lerpf(posture_blend,posture_target,1.0-exp(-elapsed*5.0))
 	rotate_pose("Spine1",Vector3.RIGHT,.13*crouch_amount + (.09 if reading else 0.0) + posture_pitch*posture_blend)
 	rotate_pose("Head",Vector3.FORWARD,posture_head_roll*posture_blend)
-	# Moving colleagues turn at the body. Fixed or seated speakers look
-	# across their work; time-based easing behaves the same at every sample rate.
+	# When a body is already being reoriented by the routine, allow only
+	# the smaller residual head movement. Fixed readers and staff can
+	# turn further without changing their feet or collision.
 	var turn := 0.0
-	if is_instance_valid(look_target) and not has_meta("routine_controlled"):
-		var toward := to_local(look_target.global_position)
-		turn = clampf(atan2(toward.x,toward.z),-1.03,1.03)
+	var pitch := 0.0
+	var facing_listener := is_instance_valid(look_target) and not moving
+	if facing_listener:
+		var eye_point := look_target.global_position
+		if look_target.has_method("view_origin"): eye_point=look_target.view_origin()
+		var toward := to_local(eye_point)
+		var head := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin)) if bone_ids.has("Head") else Vector3(0,1.6,0)
+		var ray := toward-head
+		var residual_limit := .32 if has_meta("routine_controlled") else 1.03
+		turn = clampf(atan2(ray.x,ray.z),-residual_limit,residual_limit)
+		pitch = clampf(atan2(-ray.y,maxf(.25,Vector2(ray.x,ray.z).length()))*.60,-.32,.32)
 	speaking_turn = lerpf(speaking_turn,turn,1.0-exp(-elapsed*6.0))
+	gaze_pitch = lerpf(gaze_pitch,pitch,1.0-exp(-elapsed*5.0))
 	if absf(speaking_turn)>.001:
-		rotate_pose("Spine2",Vector3.UP,speaking_turn*.36)
-		rotate_pose("Head",Vector3.UP,speaking_turn*.64)
+		if has_meta("routine_controlled"):
+			rotate_pose("Neck",Vector3.UP,speaking_turn*.36)
+			rotate_pose("Head",Vector3.UP,speaking_turn*.64)
+		else:
+			rotate_pose("Spine2",Vector3.UP,speaking_turn*.36)
+			rotate_pose("Head",Vector3.UP,speaking_turn*.64)
 
-	# Conversational motion eases in and out instead of snapping on each
-	# speech cue. The quiet Talk pose also has a smaller listening motion.
-	var speaking_target := 1.0 if speaking else (.26 if activity=="Talk" else 0.0)
+	# Use separated gesture beats instead of oscillating every joint for
+	# the full duration of a sentence. No phoneme/eye animation is implied.
+	var speaking_target := 1.0 if speaking else 0.0
 	speech_blend = lerpf(speech_blend,speaking_target,1.0-exp(-elapsed*7.0))
 	var phase := pose_clock+gesture_phase
 	var emphasis := speech_blend*gesture_energy
+	var time_in_line := pose_clock-speech_started_at
+	var beat := fposmod(time_in_line,gesture_interval)
+	var beat_strength := sin(PI*clampf(beat/.85,0.0,1.0))
 	if emphasis>.001:
-		var nod := sin(phase*2.4)*.036+sin(phase*4.3)*.018
-		rotate_pose("Head",Vector3.RIGHT,nod*emphasis)
-		# Never disturb the hands holding a document or the walking swing.
+		# Short affirmative nod, then a return to a steady eye-line.
+		rotate_pose("Head",Vector3.RIGHT,.065*emphasis*beat_strength)
 		if not reading and not moving:
-			rotate_pose("RightForeArm",Vector3.RIGHT,(sin(phase*1.8)*.085+sin(phase*.81)*.035)*emphasis)
-			rotate_pose("Head",Vector3.FORWARD,sin(phase*1.3)*.025*emphasis)
+			rotate_pose(gesture_side+"ForeArm",Vector3.RIGHT,-.14*emphasis*beat_strength)
+			rotate_pose("Head",Vector3.FORWARD,.025*emphasis*beat_strength)
 	elif not moving and not reading:
-		rotate_pose("Head",Vector3.UP,sin(phase*.45)*.035)
+		if activity=="Talk":
+			var pause := fposmod(phase,5.7)
+			var nod := listening_nod*sin(PI*clampf(pause/.62,0.0,1.0))
+			rotate_pose("Head",Vector3.RIGHT,nod)
+		else:
+			rotate_pose("Head",Vector3.UP,sin(phase*.45)*.035)
+	if not reading:
+		rotate_pose("Neck",Vector3.RIGHT,gaze_pitch*.30)
+		rotate_pose("Head",Vector3.RIGHT,gaze_pitch*.70)
 
 	if reading:
 		for side in ["Left","Right"]:
@@ -345,7 +383,7 @@ func apply_pose(elapsed: float) -> void:
 			var head := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin))
 			var to_sheet := review_paper.position-head
 			var downward := atan2(-to_sheet.y,Vector2(to_sheet.x,to_sheet.z).length())
-			var reading_pitch := lerpf(clampf(downward*.65,.10,.52),.07,speech_blend)
+			var reading_pitch := lerpf(clampf(downward*.65,.10,.52),gaze_pitch,speech_blend)
 			var neck_share := .28 if bone_ids.has("Neck") else 0.0
 			rotate_pose("Neck",Vector3.RIGHT,reading_pitch*neck_share)
 			rotate_pose("Head",Vector3.RIGHT,reading_pitch*(1.0-neck_share))

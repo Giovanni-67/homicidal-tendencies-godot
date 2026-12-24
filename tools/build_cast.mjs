@@ -24,7 +24,7 @@ if(mode==='--portrait-audit'){
   console.log(JSON.stringify({id:subject.id,bytes:raw.length,rigJoints:doc.skins[0].joints.length,clips:doc.animations.map(a=>a.name),
     runtimeBlendTargets:Math.max(0,...doc.meshes.flatMap(m=>m.primitives.map(p=>p.targets?.length||0))),
     authoredMorphs:subject.morphs,availableOfflineMorphs:meta.shapes.morphs.length,sourceExpressionTargets:meta.shapes.morphs.filter(m=>m.name.startsWith('expr/')).length,
-    hair:subject.hair||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0},null,2));
+    hair:subject.hair||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0},null,2));
   process.exit(0);
 }
 const T=await import(pathToFileURL(modulePath));
@@ -205,17 +205,21 @@ function generate(profile){
     if(profile.hairShape)for(let i=0;i<hair.pos.length;i+=3){hair.pos[i]*=profile.hairShape[0];hair.pos[i+1]=profile.height*.94+(hair.pos[i+1]-profile.height*.94)*profile.hairShape[1];hair.pos[i+2]*=profile.hairShape[2];}
     // Signed model-space sweep in mm. Keep nape/ear roots anchored; deform the
     // upper front of the existing hair cards together (no new cards or textures).
-    if(profile.hairSweepMm){
+    if(profile.hairSweepMm||profile.hairFringeLiftMm){
       let ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity,xmax=0;
       for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
         ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);xmax=Math.max(xmax,Math.abs(x));}
       const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
-      const sweep=profile.hairSweepMm/1000;
+      const sweep=(profile.hairSweepMm||0)/1000, lift=(profile.hairFringeLiftMm||0)/1000;
       for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
         const mask=ease(((y-ymin)/(ymax-ymin||1)-.40)/.34)*ease(((z-zmin)/(zmax-zmin||1)-.38)/.38);
         const lateral=x/(xmax||1), edge=1-ease((Math.abs(lateral)-.55)/.45);
         hair.pos[i]+=sweep*mask*edge;
         hair.pos[i+1]-=sweep*lateral*.9*mask*edge;
+        // Lift the hanging front fringe without moving the temples, nape, or crown.
+        const yn=(y-ymin)/(ymax-ymin||1), zn=(z-zmin)/(zmax-zmin||1);
+        const fringe=ease((zn-.58)/.26)*ease((yn-.17)/.24)*(1-ease((yn-.64)/.29))*(1-ease((Math.abs(lateral)-.70)/.30));
+        hair.pos[i+1]+=lift*fringe;
       }
     }
     if(profile.recedingHair){const kept=[];for(let i=0;i<index.length;i+=3){const ids=[index[i],index[i+1],index[i+2]],x=ids.reduce((s,v)=>s+Math.abs(hair.pos[v*3]),0)/3,y=ids.reduce((s,v)=>s+hair.pos[v*3+1],0)/3,z=ids.reduce((s,v)=>s+hair.pos[v*3+2],0)/3;if(!(x<.045&&z>.10&&y<profile.height-.08))kept.push(...ids);}index=new Float32Array(kept);}
@@ -314,15 +318,20 @@ function write(profile,parts,rig){
 }
 // Single-character A/B for authoring. Never write under the project or refresh Godot imports.
 if(mode==='--portrait-trial'){
-  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairScale=x,y,z | hairSweepMm=mm [more edits ...]');
+  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm [more edits ...]');
   const variant=structuredClone(subject), used=new Set();
   for(const edit of args.slice(2)){
     const match=/^([^=]+)=(.+)$/.exec(edit);
     if(!match||used.has(match[1]))throw Error('Invalid or repeated edit: '+edit);
     const [,name,value]=match;used.add(name);
-    if(name==='hairSweepMm'){
-      const mm=Number(value);if(!subject.hair||!value.trim()||!Number.isFinite(mm)||Math.abs(mm)>24)throw Error('Hair sweep requires a hair mesh and -24..24 mm');
-      variant.hairSweepMm=mm;
+    if(name==='hairProxy'){
+      const record=meta.proxies.find(m=>m.id===value&&/^hair-/.test(path.basename(m.texture)));
+      if(!subject.hair||!record||!fs.existsSync(path.join(source,'prepared-textures',path.basename(record.texture,'.webp')+'.png')))throw Error('Hair proxy requires an existing hair mesh and a prepared pinned hair asset');
+      variant.hair=value;
+    }else if(name==='hairSweepMm'||name==='hairFringeLiftMm'){
+      const mm=Number(value), limit=name==='hairSweepMm'?24:48;
+      if(!subject.hair||!value.trim()||!Number.isFinite(mm)||Math.abs(mm)>limit)throw Error('Hair edit requires a hair mesh and -'+limit+'..'+limit+' mm');
+      variant[name]=mm;
     }else if(name==='hairScale'){
       const scales=value.split(',').map(Number);
       if(!subject.hair||scales.length!==3||!scales.every(n=>n>=.85&&n<=1.15))throw Error('Hair scales require a hair mesh and three values from .85 to 1.15');
@@ -347,12 +356,18 @@ if(mode==='--portrait-trial'){
   const loadTrial=name=>{const bytes=fs.readFileSync(path.join(output,name)),len=bytes.readUInt32LE(12);
     return {g:JSON.parse(bytes.subarray(20,20+len)),b:bytes.subarray(28+len)};};
   const before=loadTrial('baseline.glb'),after=loadTrial('trial.glb');
+  const sameHair=variant.hair===subject.hair;
+  const hairUri=g=>{
+    const tex=g.materials.find(m=>m.name==='hair')?.pbrMetallicRoughness.baseColorTexture?.index;
+    return tex===undefined?null:g.images[g.textures[tex].source].uri;
+  };
   const layout=g=>JSON.stringify([g.nodes.map(n=>[n.name,n.children,n.mesh,n.skin]),g.skins.map(s=>s.joints),
-    g.animations.map(a=>[a.name,a.channels]),g.meshes.map(m=>[m.name,m.primitives.map(p=>[g.accessors[p.indices].count,g.accessors[p.attributes.POSITION].count])]),
-    g.materials,g.images,g.extras.textureHashes]);
+    g.animations.map(a=>[a.name,a.channels]),g.meshes.map(m=>[m.name,m.primitives.map(p=>!sameHair&&g.materials[p.material].name==='hair'?'hair':[g.accessors[p.indices].count,g.accessors[p.attributes.POSITION].count])]),
+    g.materials,g.images.map(image=>!sameHair&&image.uri===hairUri(g)?'trial hair':image),
+    Object.entries(g.extras.textureHashes).filter(([k])=>sameHair||k!==hairUri(g))]);
   if(layout(before.g)!==layout(after.g))throw Error('Trial altered cast structure, topology counts, materials, animation channels or texture dependencies');
   const h=before.g.meshes.findIndex(m=>m.primitives.some(p=>before.g.materials[p.material].name==='hair'));let hairRegion=null;
-  if(h>=0){
+  if(h>=0&&sameHair){
     const coords=d=>attr(d,d.g.meshes[h].primitives[0].attributes.POSITION),x=coords(before),y=coords(after);let peak=0,squared=0;
     for(let i=0;i<x.length;i+=3){const mm=1000*Math.hypot(y[i]-x[i],y[i+1]-x[i+1],y[i+2]-x[i+2]);peak=Math.max(peak,mm);squared+=mm*mm;}
     hairRegion={vertices:x.length/3,rmsMm:Math.sqrt(squared/(x.length/3)),maxMm:peak};
@@ -361,7 +376,7 @@ if(mode==='--portrait-trial'){
   let max=0,sum=0,count=0;
   for(const v of visible){const i=v*3;if(base[i+1]<subject.height*.86)continue;
     const mm=1000*Math.hypot(next[i]-base[i],next[i+1]-base[i+1],next[i+2]-base[i+2]);max=Math.max(max,mm);sum+=mm*mm;count++;}
-  const report={id:subject.id,edits:args.slice(2),baseline:{sha256:disk,bytes:baseline.bytes},trial:{sha256:comparison.sha256,bytes:comparison.bytes},
+  const report={id:subject.id,edits:args.slice(2),baseline:{sha256:disk,bytes:baseline.bytes,hair:subject.hair||null,texture:hairUri(before.g)},trial:{sha256:comparison.sha256,bytes:comparison.bytes,hair:variant.hair||null,texture:hairUri(after.g)},
     headRegion:{vertices:count,rmsMm:Math.sqrt(sum/count),maxMm:max},hairRegion,triangles:comparison.triangles,joints:comparison.joints,clips:comparison.clips,
     qualification:'Resting head region (top 14% of authored height); excludes hair. Existing textures reused, including any skin paint. Not a likeness score.'};
   fs.writeFileSync(path.join(output,'comparison.json'),JSON.stringify(report,null,2)+'\n');

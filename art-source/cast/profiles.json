@@ -6,7 +6,7 @@
     "role": "Blood-spatter analyst",
     "skin": "middleage_caucasian_male_1k",
     "outfit": "male_casualsuit02",
-    "hair": "short01",
+    "hair": "short02",
     "hairColor": "#493023",
     "shirt": "#526044",
     "pants": "#444b34",
@@ -15,7 +15,7 @@
       "macro/caucasianM": 1,
       "macro/muscleUpM": 0.22,
       "macro/weightDownM": 0.12,
-      "chin/chin-width-incr": 0.4,
+      "chin/chin-width-incr": 0.54,
       "cheek/l-cheek-volume-decr": 0.15,
       "cheek/r-cheek-volume-decr": 0.15,
       "nose/nose-width1-decr": 0.1,
@@ -28,7 +28,12 @@
       "macro/ageOldM": 0.1,
       "eyes/l-eye-height2-decr": 0.3,
       "eyes/r-eye-height2-decr": 0.3,
-      "eyebrows/eyebrows-trans-down": 0.16
+      "eyebrows/eyebrows-trans-down": 0.16,
+      "eyes/l-eye-scale-decr": 0.18,
+      "eyes/r-eye-scale-decr": 0.18,
+      "nose/nose-scale-depth-incr": 0.35,
+      "nose/nose-hump-incr": 0.2,
+      "chin/chin-height-incr": 0.23
     },
     "arm": 0.57,
     "elbow": 0.1,
@@ -44,10 +49,12 @@
     "shoes": "shoes02",
     "eyes": "bluegreen",
     "hairShape": [
-      1.025,
-      1.08,
-      1.025
-    ]
+      0.98,
+      0.98,
+      1
+    ],
+    "hairFringeLiftMm": 18,
+    "hairSweepMm": 21
   },
   {
     "id": "debra",

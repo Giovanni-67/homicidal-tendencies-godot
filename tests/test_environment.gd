@@ -31,11 +31,43 @@ func verify() -> void:
 		push_error("Handoff rack must be instanced and visual only")
 		quit(1)
 		return
+	var crest:=office.get_node_or_null("MetroDivisionCrest") as Node3D
+	if crest==null or office.get_node_or_null("MetroDivisionCrestCaption")==null or crest.position!=Vector3(12.885,2.10,4.12) or crest.get_child_count()!=3:
+		push_error("Metro identity crest must remain wall-mounted")
+		quit(1)
+		return
+	for layer in crest.get_children():
+		if not layer is MeshInstance3D or layer.mesh.get_surface_count()!=1 or layer.get_aabb().end.z>.07 or layer.get_child_count()!=0:
+			push_error("Metro crest must use shallow, visual-only relief meshes")
+			quit(1)
+			return
+	var panels:=get_nodes_in_group("interview_acoustic_finish")
+	var acoustic_frame=office.get_node_or_null("InterviewAcousticFrame")
+	if panels.size()!=3 or acoustic_frame==null or acoustic_frame.get_child_count()!=0:
+		push_error("Visual-only interview wall finish missing")
+		quit(1)
+		return
+	for surface in panels:
+		if surface.get_child_count()!=0 or surface.position.x+surface.mesh.size.x*.5>5.7:
+			push_error("Interview finish cannot intrude on the room")
+			quit(1)
+			return
 	var pocket_bounds:=pockets.multimesh.mesh.get_aabb()
 	if pocket_bounds.size.z>.16 or pocket_bounds.size.z<.1 or pockets.position.y<1.27 or pockets.position.z+pocket_bounds.position.z<10.6:
 		push_error("Handoff pockets must fit flush behind the reception counter")
 		quit(1)
 		return
+	for expected in [["lab_pull_grip",50],["lab_pull_mount",100],["lab_task_strip_housing",4],["lab_task_strip_lens",4]]:
+		var fixtures:=get_nodes_in_group(expected[0])
+		if fixtures.size()!=expected[1]:
+			push_error("Incomplete fitted lab fixture installation: "+expected[0])
+			quit(1)
+			return
+		for fixture in fixtures:
+			if fixture.get_node_or_null("Solid")!=null:
+				push_error("Fitted lab fixtures cannot add collisions")
+				quit(1)
+				return
 	if office.get_node("LabBenchWest/Solid").get_child(0).shape.size != Vector3(1.35,.92,13) or office.get_node("LabWestWorktop/Solid").get_child(0).shape.size != Vector3(1.45,.08,13.15):
 		push_error("Fitted cabinet fronts must preserve the original bench and countertop collisions")
 		quit(1)

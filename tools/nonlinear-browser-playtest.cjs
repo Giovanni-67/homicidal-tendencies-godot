@@ -1,6 +1,18 @@
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
 const fs=require('node:fs/promises');const path=require('node:path');const assert=require('node:assert/strict');
-(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || '.playtest');await fs.mkdir(out,{recursive:true});const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:1440,height:900}}):await b.newContext({viewport:{width:1440,height:900},...(process.env.TEST_STORAGE_STATE?{storageState:process.env.TEST_STORAGE_STATE}:{})});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
+// From a clean export: node tools/nonlinear-browser-playtest.cjs --full-campaign
+// Missing Sample -> supervised Mile Nine follow-up -> witnessed Second
+// Signature ending, including every chapter's save/reload check.
+const fullCampaign=process.argv.includes('--full-campaign');
+if(fullCampaign){
+ const forbidden=['--resume-wetland','--resume-story','--decision-checkpoint','--preparation-checkpoint','--finish-wetland','--private-story','--wrong','--restart-in-field','--travel-cycles','--exercise-roundtrip','--settings-test','--audio','--forensics','--interiors','--layout','--polish','--reactive','--ending-only'];
+ const conflict=forbidden.find(flag=>process.argv.includes(flag));
+ if(process.env.TEST_STORAGE_STATE||process.env.TEST_PROFILE||conflict||process.argv.slice(2).some(arg=>/^https?:/.test(arg))){
+  console.error('Full campaign requires a fresh browser context, the local export and no resume/alternate-route flags. Conflict:',conflict||'profile, storage or URL');process.exit(2);
+ }
+ for(const flag of ['--serve-local','--wetland','--wetland-caught','--story'])if(!process.argv.includes(flag))process.argv.push(flag);
+}
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
+(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || (fullCampaign?path.join('.playtest','campaign-'+Date.now()):'.playtest'));await fs.mkdir(out,{recursive:true});if(fullCampaign)await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:false,stages:[]},null,2));const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:1440,height:900}}):await b.newContext({viewport:{width:1440,height:900},...(process.env.TEST_STORAGE_STATE?{storageState:process.env.TEST_STORAGE_STATE}:{})});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
 const state=()=>p.locator('canvas').getAttribute('data-game-state').then(JSON.parse);const shot=async n=>{await p.waitForTimeout(200);await p.screenshot({path:path.join(out,n+'.png')});};const choose=async n=>{for(let i=0;i<n;i++)await p.keyboard.press('Tab');await p.keyboard.press('Enter');await p.waitForTimeout(300)};const walk=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k);await p.waitForTimeout(100)};
 async function go(axis,target){
  console.log('GO',axis,target);
@@ -67,6 +79,15 @@ async function npc(id){
  throw Error('Could not reach exact coworker '+id);
 }
 const profiles=[];
+const campaignStages=[];
+async function campaignCheckpoint(label){
+ if(!fullCampaign)return;
+ const s=await state();
+ const marker={label,location:s.location,stage:s.stage,wetlandComplete:s.wetland.completed,storyOutcome:s.story.outcome,storyEnded:s.story.ended};
+ campaignStages.push(marker);
+ await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:false,stages:campaignStages},null,2));
+ console.log('CAMPAIGN CHECKPOINT',label);
+}
 async function profile(label,throttle=1){
  // Keep gameplay clocks untouched. Throttled profiles use a separate fresh context.
  await p.waitForTimeout(3000);
@@ -79,6 +100,17 @@ let local;try{
  if(process.argv.includes("--audio"))await require("./audio-browser-route.cjs").installProbe(p);
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
+ if(fullCampaign){
+  const start=await state();
+  assert.equal(start.stage,0,'Fresh campaign starts with Missing Sample');
+  assert.deepEqual(start.evidence,[]);
+  assert.deepEqual(start.wetland.evidence,[]);
+  assert.deepEqual(start.story.evidence,[]);
+  assert.equal(start.wetland.completed,false);
+  assert.equal(start.story.ended,false);
+  assert.equal(start.location,'metro');
+  await campaignCheckpoint('fresh-title');
+ }
  await choose(0);
  await shot('initial-gameplay');
  const wrong=process.argv.includes('--wrong');const resume=process.argv.includes('--resume-wetland')||process.argv.includes('--resume-story');if(!resume){
@@ -96,6 +128,7 @@ let local;try{
  await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert.equal((await state()).stage,4);assert.equal((await state()).trust,wrong?1:2);await choose(0);
  await npc('batista');await pick('Submit the supported finding');assert.equal((await state()).stage,5);await shot('complete');await pick('End conversation');await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);
  await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert.equal((await state()).stage,5);assert.equal((await state()).corrected,wrong);
+ await campaignCheckpoint('missing-sample-completed-reloaded');
  if(process.argv.includes('--exercise-roundtrip')){
   const completed=await state();await pick('Archive stealth exercise');await pick('Enter exercise');
   await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard,{},{timeout:30000});
@@ -112,7 +145,7 @@ let local;try{
   await turn(0,-.1);await go(0,3.05);await go(2,9.5);await go(0,5.2);await turn(Math.PI,0);
   await p.keyboard.press('e');await p.waitForTimeout(300);await pick('Travel to Mile Nine');}
   await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).location==='swamp'&&JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard,{},{timeout:30000});
-  await shot('wetland-arrival');await p.keyboard.press('v');await p.waitForTimeout(300);assert((await state()).third_person);await shot('wetland-third-person');await p.keyboard.press('v');await profile('wetland-arrival');
+  await shot('wetland-arrival');await p.keyboard.press('v');await p.waitForTimeout(300);assert((await state()).third_person);await shot('wetland-third-person');await p.keyboard.press('v');if(!fullCampaign)await profile('wetland-arrival');
   await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});await choose(0);
   await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).location==='swamp'&&JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard,{},{timeout:30000});
   assert.equal((await state()).stage,5,'Original completed case survives outdoor reload');
@@ -144,6 +177,7 @@ let local;try{
   await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).location==='metro');
   await npc('batista');await pick('Submit Mile Nine follow-up finding');assert((await state()).wetland.completed);assert.equal((await state()).stage,5);await shot('wetland-complete');await pick('End conversation');
   await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);
+  await campaignCheckpoint('mile-nine-completed-reloaded');
  }
  if(process.argv.includes('--finish-wetland')){await npc('batista');await pick('Submit Mile Nine follow-up finding');assert((await state()).wetland.completed);await shot('wetland-complete');await pick('End conversation');await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);}
  if(process.argv.includes('--audio'))await require('./audio-browser-route.cjs').run({p,c,state,choose,pick,go,turn,shot,out,profile});
@@ -153,6 +187,15 @@ let local;try{
  if(process.argv.includes('--polish'))await require('./polish-browser-route.cjs')({p,c,state,pick,go,turn,shot,out,doc});
  if(process.argv.includes('--reactive'))await require('./reactive-browser-route.cjs')({p,c,state,choose,pick,go,turn,shot,out});
  if(process.argv.includes('--story'))await require('./story-browser-route.cjs')({p,c,state,choose,pick,go,turn,npc,doc,shot,out});
+ if(fullCampaign){
+  const final=await state();
+  assert.equal(final.stage,5);
+  assert(final.wetland.completed);
+  assert.equal(final.story.outcome,'record');
+  assert(final.story.ended);
+  assert.equal(final.location,'apartment');
+  await campaignCheckpoint('second-signature-completed-reloaded');
+ }
  if(process.argv.includes('--settings-test')){
   await p.keyboard.press('Escape');await pick('Settings');
   const volume='Ambient volume: cycle mute / 25 / 50 / 75 / 100%';
@@ -184,5 +227,5 @@ let local;try{
   }
   await memorySession.detach();
  }
- assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({wrong,final:await state(),errors,logs,profiles,travelCycles,physicalInput:true},null,2));console.log('NONLINEAR CASE PASS',wrong?'recovery':'clean');
-}catch(e){await c.storageState({path:path.join(out,'failure-checkpoint.json')}).catch(()=>{});console.error({errors,logs,state:await state().catch(()=>null)});await shot('failure');throw e;}finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await c.close();await b?.close();await local?.close();}})().catch(e=>{console.error(e);process.exitCode=1});
+ assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({wrong,final:await state(),errors,logs,profiles,travelCycles,physicalInput:true,fullCampaign,campaignStages},null,2));if(fullCampaign){await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:true,stages:campaignStages},null,2));console.log('FULL CAMPAIGN INPUT PASS / all three chapter endings reloaded');}console.log('NONLINEAR CASE PASS',wrong?'recovery':'clean');
+}catch(e){await c.storageState({path:path.join(out,'failure-checkpoint.json')}).catch(()=>{});console.error({errors,logs,state:await state().catch(()=>null)});await shot('failure').catch(()=>{});throw e;}finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await c.close();await b?.close();await local?.close();}})().catch(e=>{console.error(e);process.exitCode=1});
