@@ -95,9 +95,9 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/batista.glb",
-      "bytes": 1397160,
-      "sha256": "c6a654fb94c1779ca15d73d33762c66fbe6abe8c8bf236cb9afd28f274926095",
-      "triangles": 27040,
+      "bytes": 1420444,
+      "sha256": "741fc5f097e018a75255b0f1a7e0283e2d778c68a6a5e90a486490382aa59d34",
+      "triangles": 27236,
       "joints": 52,
       "clips": [
         "Idle",
@@ -158,8 +158,8 @@
       "cast_group": "supporting",
       "location": "apartment",
       "path": "assets/cast/rita.glb",
-      "bytes": 1951204,
-      "sha256": "a9196599d3b0605759799460b3886f0719c966c5cbeef5a635052e380bf7849f",
+      "bytes": 1951200,
+      "sha256": "4561fd16dd511bcda8b1c1ab2985c414a0f3f310ff810e0993ba000763df1b3f",
       "triangles": 43026,
       "joints": 52,
       "clips": [

@@ -205,7 +205,17 @@ func apply_material_finish(id: String) -> void:
 						finish.roughness=.82;finish.metallic_specular=.28
 						if id=="matthews":finish.albedo_texture=matthews_tie_texture(original.albedo_texture)
 					"dress": finish.roughness=.78;finish.metallic_specular=.30
-					"hat": finish.roughness=.93;finish.metallic_specular=.21
+					"hat":
+						finish.roughness=.93;finish.metallic_specular=.21
+						# The Godot glTF importer retains Batista's COLOR_0 array
+						# but leaves vertex-color albedo disabled on this material.
+						# The authored ribbon uses linear vertex colors, not a
+						# second hat/texture; preserve its tint on this hat only.
+						if id=="batista":
+							var colors=mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]
+							if colors is PackedColorArray and not colors.is_empty():
+								finish.vertex_color_use_as_albedo=true
+								finish.vertex_color_is_srgb=false
 					"tie": finish.roughness=.63;finish.metallic_specular=.38
 					"detective-shield": finish.metallic=.54;finish.roughness=.35
 					"glasses-frame": finish.roughness=.38

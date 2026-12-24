@@ -24,7 +24,7 @@ if(mode==='--portrait-audit'){
   console.log(JSON.stringify({id:subject.id,bytes:raw.length,rigJoints:doc.skins[0].joints.length,clips:doc.animations.map(a=>a.name),
     runtimeBlendTargets:Math.max(0,...doc.meshes.flatMap(m=>m.primitives.map(p=>p.targets?.length||0))),
     authoredMorphs:subject.morphs,availableOfflineMorphs:meta.shapes.morphs.length,sourceExpressionTargets:meta.shapes.morphs.filter(m=>m.name.startsWith('expr/')).length,
-    hair:subject.hair||null,hairColor:subject.hairColor||null,browColor:subject.browColor||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0,hairTempleRecedeMm:subject.hairTempleRecedeMm||0,hairTailCompress:subject.hairTailCompress??1},null,2));
+    hair:subject.hair||null,hairColor:subject.hairColor||null,browColor:subject.browColor||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0,hairTempleRecedeMm:subject.hairTempleRecedeMm||0,hairTailCompress:subject.hairTailCompress??1,hat:subject.hat||null,hatBandTint:subject.hatBandTint||null},null,2));
   process.exit(0);
 }
 const T=await import(pathToFileURL(modulePath));
@@ -292,7 +292,31 @@ function generate(profile){
     }
     parts.push(part(hair.pos,hair.uv,hair.j,hair.w,index,material('hair',hair.record.texture,profile.hairColor,true)));
   }
-  if(profile.hat){const hat=fitted(profile.hat,p);if(profile.hatShape)for(let i=0;i<hat.pos.length;i+=3){hat.pos[i]*=profile.hatShape[0];hat.pos[i+2]*=profile.hatShape[2];}parts.push(part(hat.pos,hat.uv,hat.j,hat.w,hat.indices,material('hat',hat.record.texture,profile.hatColor||'#ffffff')));}
+  if(profile.hat){
+    const hat=fitted(profile.hat,p);if(profile.hatShape)for(let i=0;i<hat.pos.length;i+=3){hat.pos[i]*=profile.hatShape[0];hat.pos[i+2]*=profile.hatShape[2];}
+    const mat=material('hat',hat.record.texture,profile.hatColor||'#ffffff');
+    if(profile.hatBandTint){
+      // Color an actual strip of the fitted crown, not a second floating hat
+      // or ribbon. Split existing triangles at the two band edges, retaining
+      // UVs and skinned weights, then put all sections in one hat mesh.
+      let ymin=Infinity,ymax=-Infinity;
+      for(let i=1;i<hat.pos.length;i+=3){ymin=Math.min(ymin,hat.pos[i]);ymax=Math.max(ymax,hat.pos[i]);}
+      const lo=ymin+(ymax-ymin)*.22,hi=ymin+(ymax-ymin)*.43;
+      const sections=[clipGarment(hat,[[1,lo,-1]]),clipGarment(hat,[[1,lo,1],[1,hi,-1]]),clipGarment(hat,[[1,hi,1]])];
+      const pos=[],uv=[],j=[],w=[],idx=[],normal=[],tints=[],band=color(profile.hatBandTint);
+      for(let k=0;k<sections.length;k++){
+        const q=sections[k],start=pos.length/3;
+        pos.push(...q.pos);uv.push(...q.uv);j.push(...q.j);w.push(...q.w);
+        for(const i of q.indices)idx.push(i+start);
+        normal.push(...normals(q.pos,q.indices));
+        const tint=k===1?band:[1,1,1];for(let i=0;i<q.pos.length/3;i++)tints.push(...tint);
+      }
+      const q=part(new Float32Array(pos),new Float32Array(uv),new Float32Array(j),new Float32Array(w),idx,mat,new Float32Array(normal));
+      q.colors=new Float32Array(tints);parts.push(q);
+    }else{
+      parts.push(part(hat.pos,hat.uv,hat.j,hat.w,hat.indices,mat));
+    }
+  }
   const head=meta.bones.findIndex(b=>b.name.endsWith(':Head')),chest=meta.bones.findIndex(b=>b.name.endsWith(':Spine2'));
   const eyecenter=V();let en=0;for(let i=0;i<eye.pos.length;i+=3){eyecenter.add(V(eye.pos[i],eye.pos[i+1],eye.pos[i+2]));en++;}eyecenter.multiplyScalar(1/en);
   if(paintSkin){
@@ -360,7 +384,7 @@ function write(profile,parts,rig){
     const mat={...p.material,pbrMetallicRoughness:{...p.material.pbrMetallicRoughness}};
     if(mat.texture){let ti=images.findIndex(v=>v.uri==='textures/'+mat.texture);if(ti<0){ti=images.length;images.push({uri:'textures/'+mat.texture});textures.push({source:ti,sampler:0});}mat.pbrMetallicRoughness.baseColorTexture={index:ti};delete mat.texture;}
     const mi=materials.length;materials.push(mat);nodes.push({name:p.material.name,mesh:i,skin:0});
-    return {name:p.material.name,primitives:[{attributes:{POSITION:acc(p.pos,'VEC3'),NORMAL:acc(p.normal,'VEC3'),TEXCOORD_0:acc(p.uv,'VEC2'),JOINTS_0:acc(p.j,'VEC4'),WEIGHTS_0:acc(p.w,'VEC4')},indices:acc(p.index,'SCALAR'),material:mi}]};
+    return {name:p.material.name,primitives:[{attributes:{POSITION:acc(p.pos,'VEC3'),NORMAL:acc(p.normal,'VEC3'),TEXCOORD_0:acc(p.uv,'VEC2'),JOINTS_0:acc(p.j,'VEC4'),WEIGHTS_0:acc(p.w,'VEC4'),...(p.colors?{COLOR_0:acc(p.colors,'VEC3')}:{} )},indices:acc(p.index,'SCALAR'),material:mi}]};
   });
   const inverse=new Float32Array(meta.bones.length*16);rig.world.forEach((m,i)=>inverse.set(m.clone().invert().elements,i*16));
   const skins=[{name:'Shared-Metro-Rig',joints:meta.bones.map((_,i)=>i),skeleton:0,inverseBindMatrices:acc(inverse,'MAT4')}];
@@ -385,13 +409,16 @@ function write(profile,parts,rig){
 }
 // Single-character A/B for authoring. Never write under the project or refresh Godot imports.
 if(mode==='--portrait-trial'){
-  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm | hairTailCompress=factor | hairTint=#RRGGBB | browTint=#RRGGBB [more edits ...]');
+  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm | hairTailCompress=factor | hairTint=#RRGGBB | browTint=#RRGGBB | hatBandTint=#RRGGBB [more edits ...]');
   const variant=structuredClone(subject), used=new Set();
   for(const edit of args.slice(2)){
     const match=/^([^=]+)=(.+)$/.exec(edit);
     if(!match||used.has(match[1]))throw Error('Invalid or repeated edit: '+edit);
     const [,name,value]=match;used.add(name);
-    if(name==='hairTint'||name==='browTint'){
+    if(name==='hatBandTint'){
+      if(subject.hat!=='fedora01'||!/^#[0-9a-f]{6}$/i.test(value))throw Error('Hat band requires the pinned fedora01 and #RRGGBB');
+      variant.hatBandTint=value;
+    }else if(name==='hairTint'||name==='browTint'){
       if(!/^#[0-9a-f]{6}$/i.test(value)||name==='hairTint'&&!subject.hair)throw Error('Tint requires an existing hair or brow material and #RRGGBB');
       variant[name==='hairTint'?'hairColor':'browColor']=value;
     }else if(name==='hairProxy'){
@@ -436,7 +463,7 @@ if(mode==='--portrait-trial'){
     return tex===undefined?null:g.images[g.textures[tex].source].uri;
   };
   const layout=g=>JSON.stringify([g.nodes.map(n=>[n.name,n.children,n.mesh,n.skin]),g.skins.map(s=>s.joints),
-    g.animations.map(a=>[a.name,a.channels]),g.meshes.map(m=>[m.name,m.primitives.map(p=>!sameHair&&g.materials[p.material].name==='hair'?'hair':[g.accessors[p.indices].count,g.accessors[p.attributes.POSITION].count])]),
+    g.animations.map(a=>[a.name,a.channels]),g.meshes.map(m=>[m.name,m.primitives.map(p=>!sameHair&&g.materials[p.material].name==='hair'?'hair':used.has('hatBandTint')&&g.materials[p.material].name==='hat'?'hat':[g.accessors[p.indices].count,g.accessors[p.attributes.POSITION].count])]),
     g.materials.map(m=>{
       if((used.has('hairTint')&&m.name==='hair')||(used.has('browTint')&&m.name==='eyebrows')){
         return {...m,pbrMetallicRoughness:{...m.pbrMetallicRoughness,baseColorFactor:'trial tint'}};

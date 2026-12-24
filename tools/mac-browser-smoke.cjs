@@ -170,6 +170,12 @@ function getPlaywright() {
     }
     const counters=['draw_calls','objects','primitives','video_bytes'];
     info.firstViewRender={purpose:'Observational render counters, not an FPS benchmark',viewport:page.viewportSize(),samples:firstViewSamples,median:Object.fromEntries(counters.map(key=>[key,firstViewSamples.map(s=>s.performance[key]).sort((a,b)=>a-b)[2]]))};
+    if(process.env.TEST_FIRST_VIEW_ONLY==='1'){
+      assert.deepEqual(info.errors,[]);assert.deepEqual(info.rendererWarnings,[]);assert.deepEqual(info.failedRequests,[]);
+      info.acceptanceScope='first-view render diagnostics only; not control or full-game acceptance';
+      info.passed=true;
+      return;
+    }
     step='unlocked keyboard look and actual remap';
     await releaseLock();await waitActive();
     await holdLook('ArrowLeft','yaw',1);
@@ -272,7 +278,7 @@ function getPlaywright() {
     await browser?.close().catch(()=>{});
     await server?.close();
     await fs.writeFile(path.join(out,'result.json'),JSON.stringify(info,null,2));
-    const label=info.passed?(info.input.mouseYawVerified?'PASS':'PASS (keyboard fallback; mouse unverified)'):'FAIL';
+    const label=info.passed?(process.env.TEST_FIRST_VIEW_ONLY==='1'?'PASS (render diagnostic only)':info.input.mouseYawVerified?'PASS':'PASS (keyboard fallback; mouse unverified)'):'FAIL';
     console.log(label+' '+name+' '+out);
     if(info.error)console.error(info.error);
   }

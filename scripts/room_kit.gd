@@ -15,6 +15,9 @@ var workstation_display_material: StandardMaterial3D
 var workstation_display_mesh: QuadMesh
 var lab_strip_housing: StandardMaterial3D
 var lab_strip_diffuser: StandardMaterial3D
+# A compact, source-local mesh can be reused by every copy of a static prop.
+# Original assets remain on disk and their scene nodes/pivots are unchanged.
+var compact_prop_meshes: Dictionary={}
 func batch_static_boxes() -> void:
 	# Only direct, stationary opaque boxes. Keep their original nodes/colliders
 	# for interactions and physics; moving doors, imported art and glass stay separate.
@@ -200,6 +203,11 @@ func imported(path: String, pos: Vector3, desired_width: float, desired_height: 
 		var a: AABB = (model.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
 		if first: bounds = a; first = false
 		else: bounds = bounds.merge(a)
+	# Only these reviewed stationary props have many distinct opaque meshes
+	# with shared materials. Keep all transparent/mixed visuals independent
+	# so per-object glass ordering cannot change.
+	if path.ends_with("/keyboard-detailed.glb") or path.ends_with("/chemistry_set_1k.gltf") or path.ends_with("/vintage_microscope_1k.gltf"):
+		compact_opaque_model(model,path)
 	if bounds.size.x > 0.001:
 		var factor := desired_height / bounds.size.y if desired_height > 0.0 else desired_width / bounds.size.x
 		model.scale *= factor
@@ -220,6 +228,63 @@ func imported(path: String, pos: Vector3, desired_width: float, desired_height: 
 					stool_finish.roughness=.82
 				visual.set_surface_override_material(surface,stool_finish)
 	return placement
+
+func compact_opaque_model(model: Node3D, key: String) -> void:
+	# Bake identical opaque surfaces into the model's original local space;
+	# imported() still computes placement bounds from the full original asset.
+	# Do not touch skin, transparency, multi-material glass objects, or nodes
+	# carrying a nonstandard render layer/shadow treatment.
+	if not compact_prop_meshes.has(key):
+		var groups: Dictionary={}
+		var paths: Array[NodePath]=[]
+		var original_surface_count := 0
+		for visual in model.find_children("*","MeshInstance3D",true,false):
+			if not visual.is_visible_in_tree() or visual.skin!=null or not visual.mesh is ArrayMesh:continue
+			if visual.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON or visual.layers!=1 or visual.mesh.get_blend_shape_count()>0:continue
+			var transform: Transform3D=model.global_transform.affine_inverse()*visual.global_transform
+			# Reviewed models use rigid transforms. Decline unsupported scales
+			# or reflections rather than risk changing normal/tangent behavior.
+			if not transform.basis.is_equal_approx(transform.basis.orthonormalized()) or transform.basis.determinant()<=0.0:continue
+			var opaque:=true
+			for surface in visual.mesh.get_surface_count():
+				var mat: Material=visual.get_active_material(surface)
+				if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or visual.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES:
+					opaque=false;break
+			if not opaque:continue
+			paths.append(model.get_path_to(visual))
+			for surface in visual.mesh.get_surface_count():
+				var mat: Material=visual.get_active_material(surface)
+				# Importer compression flags aren't vertex attributes; append_from
+				# decodes the arrays. Group the standard attribute-presence bits.
+				var attributes: int=visual.mesh.surface_get_format(surface)&((1<<Mesh.ARRAY_MAX)-1)
+				var group_key:=str([mat.get_rid(),attributes])
+				if not groups.has(group_key):
+					var tool:=SurfaceTool.new()
+					tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+					groups[group_key]={"builder":tool,"material":mat}
+				groups[group_key].builder.append_from(visual.mesh,surface,transform)
+				original_surface_count+=1
+		if original_surface_count<=groups.size():return
+		var merged:=ArrayMesh.new()
+		for group in groups.values():
+			var tool: SurfaceTool=group.builder
+			tool.set_material(group.material)
+			tool.commit(merged)
+		if merged.get_surface_count()!=groups.size():return
+		compact_prop_meshes[key]={"mesh":merged,"paths":paths,"original_surfaces":original_surface_count}
+	var cached: Dictionary=compact_prop_meshes[key]
+	# Leave every authored node/transform in its original scene for bounds,
+	# interaction metadata and collision grounding; only stop its rendering.
+	for path in cached.paths:
+		if not model.has_node(path):return
+	var compact:=MeshInstance3D.new()
+	compact.name="CompactOpaqueVisual"
+	compact.mesh=cached.mesh
+	compact.set_meta("original_surfaces",cached.original_surfaces)
+	compact.add_to_group("compact_opaque_prop")
+	model.add_child(compact)
+	for path in cached.paths:
+		model.get_node(path).visible=false
 
 func add_workstation_display(monitor: Node3D, width: float) -> void:
 	if workstation_display_material==null:

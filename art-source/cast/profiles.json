@@ -225,7 +225,8 @@
       1.08,
       1,
       1.06
-    ]
+    ],
+    "hatBandTint": "#4b3928"
   },
   {
     "id": "matthews",
@@ -336,8 +337,8 @@
     "outfit": "toigo_shift_dress",
     "dress": true,
     "hair": "long01",
-    "hairColor": "#cfad6c",
-    "browColor": "#947344",
+    "hairColor": "#bda477",
+    "browColor": "#997f51",
     "pattern": "floral_green",
     "shirt": "#ffffff",
     "pants": "#ffffff",
@@ -361,7 +362,8 @@
     "shoes": "shoes03",
     "cast_group": "supporting",
     "location": "apartment",
-    "eyes": "blue"
+    "eyes": "blue",
+    "hairTailCompress": 0.3
   },
   {
     "id": "lundy",

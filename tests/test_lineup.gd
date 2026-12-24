@@ -40,6 +40,15 @@ func verify() -> void:
     if mat.resource_name in ["skin","eyes","shirt","trousers","hair","dress","formal-suit"]:
      if not require(mat.albedo_texture != null, record.id+" missing imported texture: "+mat.resource_name): return
     var local_finish: StandardMaterial3D=mesh.get_active_material(surface)
+    if mat.resource_name=="hat" and record.id=="batista":
+     var hat_colors=mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]
+     if not require(hat_colors is PackedColorArray and not hat_colors.is_empty(),"Batista's fitted fedora imports the authored band colors"):return
+     var dark_vertices:=0
+     var light_vertices:=0
+     for tint in hat_colors:
+      if tint.r<.8 and tint.g<.8 and tint.b<.8:dark_vertices+=1
+      elif tint.r>.95 and tint.g>.95 and tint.b>.95:light_vertices+=1
+     if not require(dark_vertices>0 and light_vertices>0 and local_finish!=mat and local_finish.vertex_color_use_as_albedo and not local_finish.vertex_color_is_srgb,"Batista's local hat material must render both dark band and beige crown in linear vertex colors"):return
     if mat.resource_name=="tie" and record.id in ["matthews","lundy"]:
      if not require(not mesh.visible,record.id+" duplicate rigid tie is hidden, leaving the woven suit tie"):return
      hidden_ties+=1

@@ -93,6 +93,28 @@ Final promoted GLB SHA-256 `0eefab61b361c3080ea69b2748ff2f4ae3525102e3fe4c2a8671
 
 ### Remaining art decisions
 
+### Rita and Batista: two missing reference details
+
+Rita's previous long01 hair extended to 0.928 m on her 1.65 m figure, in conflict with the reference's shoulder-length blonde hair. An approved trial uses the same fitted length correction as Debra, but leaves Rita's existing scalp, part and face shape entirely unchanged and uses a less yellow warm blonde. A first crown-sweep trial was rejected for scalp intersection.
+
+```sh
+node tools/build_cast.mjs --portrait-trial rita hairTailCompress=.30 'hairTint=#bda477' 'browTint=#997f51'
+```
+
+Her shortened hair now reaches a minimum rest height of 1.272 m; the remapped mesh has zero positive lower-spine, hip or leg joint influences. The original and revised rest/profile and isolated walk-frame comparison showed stable hair and no scalp holes. Final promoted GLB SHA-256 `4561fd16dd511bcda8b1c1ab2985c414a0f3f310ff810e0993ba000763df1b3f`, 1,951,200 bytes (-4), 43,026 triangles, zero head displacement, hair RMS 147.71 mm/peak 343.78 mm.
+
+Batista's approved beige fedora should have a dark band, but the available pinned hat texture was nearly monochrome. The new opt-in band splits the original fitted crown triangles at two horizontal boundaries and assigns dark vertex colors to the band; it uses the same hat mesh, texture, material and skinning rather than adding an overlapping object.
+
+```sh
+node tools/build_cast.mjs --portrait-trial batista 'hatBandTint=#4b3928'
+```
+
+Final promoted GLB SHA-256 `741fc5f097e018a75255b0f1a7e0283e2d778c68a6a5e90a486490382aa59d34`, 1,420,444 bytes (+23,284), 27,236 triangles (+196 fitted hat triangles). The hat has 127 dark-colored and 773 light-colored vertices, normalized and within the existing material. Fixed front/profile renders show a clean readable ribbon without a second floating hat. Actual Godot gallery import should confirm that its material preserves the glTF vertex colors.
+
+Both matching profiles reproduced final GLBs byte-for-byte as new scratch baselines. Exact inverse bind matrices, all animation sampler data and the unchanged meshes were compared; the source rig remains 52 joints/five clips and all pinned textures are unchanged. Source integrity and the cast budget pass (30,639,221 bytes). No face reshaping, texture painting, new asset downloads, or recordings were required.
+
+### Longer-term art decisions
+
 1. **Dexter's hairline:** Compare the front fringe and temple transition against the supplied portrait. If volume shifts still read as a cap, hand-shape the part and fringe or adjust the hair-card alpha texture, rather than layering on more jaw morphs.
 2. **Matthews versus Lundy:** Compare both untextured heads at equal portrait crop and in strict profile before tuning the existing brow, nose-depth and chin controls. Use the older gray swept hair versus receding crown as a separate silhouette cue; don't use an extra tie or a color shift to claim new facial likeness.
 3. **Motion after resting portraits:** If character-specific blinks are needed, prototype one existing source eyelid target against the fitted eyeballs on one rig. Verify eye clearance, facial paint and browser GLB cost before introducing any animation system. A rig-only posture adjustment cannot substitute for an eyelid or jaw shape.
