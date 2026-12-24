@@ -166,6 +166,26 @@ Masuka's nearest sampled changed eyelid vertex to any glasses vertex remained at
 
 The mouth-open source expression was also examined in scratch. Although the catalogue lists complementary teeth and tongue assets, the selected local source pack does not contain their geometry or textures. A restrained mouth aperture exposed a flat pink internal surface rather than believable fitted teeth or oral cavity, so that proposal was rejected. No mouth shape, speech-derived animation, or new audio is included. Further mouth articulation requires real oral geometry and independent fitting.
 
+The final five supporting characters were each independently tested rather than assigning the target blindly. Matthews's older eyelid texture, Lundy's repainted scalp, and the previously tailored hair and costume geometry remain unchanged at rest. Each had paired front/three-quarter open and closed close-ups and a progressive-weight contact sheet. No visible eyeball breakthrough was present at complete closure; each geometry ray grid confirmed zero exposed forward eye samples:
+
+| Cast | Changed skin vertices | Max position delta | Exposed front eye samples, open → .35 → .65 → fully closed | Promoted GLB size |
+| --- | ---: | ---: | --- | ---: |
+| Matthews | 230 | 10.85 mm | 1,144 → 555 → 70 → 0 (6,840 samples) | 2,151,300 bytes |
+| Quinn | 230 | 10.57 mm | 1,104 → 545 → 69 → 0 (6,485 samples) | 1,929,320 bytes |
+| Rita | 230 | 10.44 mm | 1,348 → 804 → 317 → 0 (6,467 samples) | 2,300,204 bytes |
+| Lundy | 230 | 10.92 mm | 1,208 → 607 → 112 → 0 (6,935 samples) | 2,138,388 bytes |
+| Harry | 230 | 10.50 mm | 1,075 → 525 → 84 → 0 (6,419 samples) | 2,184,532 bytes |
+
+Exact approved model hashes:
+
+- Matthews `1ddef8555faff5b41ba41b04e6f966d324543122bd095bd431e382ae5b81e3c4`.
+- Quinn `4ddc8343047036c09a99fc2c4b88d9266056ca245ef3ebbebf3890bfe963dd3e`.
+- Rita `856b448be0884aa3125a29ca9d6b45567c32c2f54cb4067281ba6485787d4dbc`.
+- Lundy `bc1871e56d3833b3afb3b56894dca334fc4ad89dd980e11d0883c9e1dc47f79f`.
+- Harry `f30fca8557ea2ea90d7790c7ef52d741e7e33dc2b2f6cb7e5449efbad1d10ef1`.
+
+All five separately imported into an isolated Godot project, each exposing exactly one skin `Blink` target at neutral zero, accepting 0/.35/.65/1/0 and retaining the five existing skeletal clips. Their original mesh attributes and indices, material and texture records, inverse binds and animation sampler buffers were compared byte-for-byte. All five production profile scratch baselines then matched the promoted GLBs exactly, with the canonical verifier passing. Ten cast profiles now use this one independently fitted target, not mouth or other expression tracks. Aggregate cast inventory **34,104,805 bytes**, a bounded +1,745,020 bytes this pass, below the unchanged 45 MB budget.
+
 ### Further character art
 
 1. **Dexter's hairline:** Compare the front fringe and temple transition against the supplied portrait. If volume shifts still read as a cap, hand-shape the part and fringe or adjust the hair-card alpha texture, rather than layering on more jaw morphs.

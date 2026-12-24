@@ -126,3 +126,10 @@ Coordinated import and seven affected native suites passed, including mandatory 
 - Promoted approved real Blink targets to Masuka, Doakes and Batista (five out of ten total). Their original rest geometry, animation channels, materials and texture provenance remain unchanged; validated named imported shapes and partial/full closure, neutral reset and visibility. Cast archive remains below 45 MB. A mouth-opening experiment was rejected because the source geometry lacked credible internal mouth anatomy; no artificial lip sync or audio added.
 
 Coordinated import, all 21 native suites, five imported target checks, static asset verification and Web release export passed. Initial browser run passed partial-storage behavior but strict log acceptance caught a stale derived Debra texture UID. The derived cache alone was regenerated; all 65 cast dependencies then resolved and source hashes were unchanged. Fresh export, targeted actual-input partial-storage test with retry/reload and all ten cast portraits/groups passed with clean strict browser logs. Main and live game remain unchanged.
+
+## Thirteenth pass: complete cast blink coverage
+
+- Promoted the five remaining approved eyelid morphs for Matthews, Quinn, Rita, Lundy and Harry. Each has real, independently inspected progressive closure and a named imported neutral target; original rest geometry, bindings, existing animations and materials remain unchanged. Total cast assets 34,104,805 bytes, below the 45 MB ceiling.
+- The cast regression now requires all ten actual imported targets while retaining synthetic and existing player-model non-target negative checks, partial/full/neutral timing, hidden/paused/disabled reset checks, and normal runtime cadence.
+
+Canonical asset verification and coordinated Godot import passed. Five affected native suites (cast, lineup, reactive, audio polish and story) passed, including actual imported Blink checks on all ten characters. Web release export and all ten browser gallery portraits/groups passed with clean strict logs. This is real eyelid articulation, not exact actor likeness or new voice/lip sync. Main and live remain unchanged.

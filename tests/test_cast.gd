@@ -1,5 +1,4 @@
 extends SceneTree
-const BLINK_APPROVED_IDS:=["dexter","debra","masuka","doakes","batista"]
 const CAST_IDS:=["dexter","debra","masuka","doakes","batista","matthews","quinn","rita","lundy","harry"]
 class EyeListener extends Node3D:
 	var eye_height := 1.62
@@ -30,7 +29,10 @@ func verify_blink_timing() -> void:
 	actor.add_child(model)
 	var blink:=shape_fixture("Blink")
 	var unrelated:=shape_fixture("Other")
-	model.add_child(blink);model.add_child(unrelated)
+	model.add_child(unrelated)
+	actor.discover_blink(model,42)
+	assert(actor.blink_targets.is_empty(),"A model exposing only an unrelated blend shape must never opt in to blinking")
+	model.add_child(blink)
 	actor.discover_blink(model,42)
 	assert(actor.blink_targets.size()==1,"Only an explicit Blink target is animated")
 	var prior: float=actor.blink_period
@@ -64,9 +66,6 @@ func verify_blink_timing() -> void:
 
 func verify_imported_blink(actor, id: String) -> void:
 	var label:=id.capitalize()
-	if id not in BLINK_APPROVED_IDS:
-		assert(actor.blink_targets.is_empty(),label+" has no approved Blink target and must remain unchanged")
-		return
 	assert(not actor.blink_targets.is_empty(),"The imported "+label+" skin must expose its verified Blink target")
 	# Check the imported skin through the same regular _process entry point,
 	# not a manual morph assignment or a synthetic model alone.

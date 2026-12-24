@@ -282,7 +282,8 @@
       1.08,
       1.01
     ],
-    "hairSweepMm": -16
+    "hairSweepMm": -16,
+    "blinkTarget": true
   },
   {
     "id": "quinn",
@@ -332,7 +333,8 @@
       1.035,
       1.01
     ],
-    "hairSweepMm": -12
+    "hairSweepMm": -12,
+    "blinkTarget": true
   },
   {
     "id": "rita",
@@ -370,7 +372,8 @@
     "cast_group": "supporting",
     "location": "apartment",
     "eyes": "blue",
-    "hairTailCompress": 0.3
+    "hairTailCompress": 0.3,
+    "blinkTarget": true
   },
   {
     "id": "lundy",
@@ -421,7 +424,8 @@
       1.012
     ],
     "hairFringeLiftMm": 8,
-    "hairTempleRecedeMm": 10
+    "hairTempleRecedeMm": 10,
+    "blinkTarget": true
   },
   {
     "id": "harry",
@@ -467,6 +471,7 @@
     "badge": "none",
     "shoes": "shoes02",
     "eyes": "blue",
-    "whiteTop": true
+    "whiteTop": true,
+    "blinkTarget": true
   }
 ]
