@@ -84,3 +84,70 @@ exports.run=async({p,c,state,choose,pick,go,turn,shot,out,profile})=>{
  await fs.writeFile(path.join(out,'audio-results.json'),JSON.stringify({physicalInput:true,measurements,levels,final:await state()},null,2));
  console.log('AUDIO OUTPUT, FIVE-CHANNEL PERSISTENCE, HARRY, CROUCH AND ROOM AUDIO PASS');
 };
+
+// Targeted test: the imported dialogue itself must play as one WebAudio
+// sample, not intermittent stream-worklet chunks. Tap the sample source
+// without changing the audible destination graph.
+exports.installContinuityProbe=async p=>p.addInitScript(()=>{
+ const start=AudioBufferSourceNode.prototype.start,connect=AudioNode.prototype.connect;
+ window.__dialogueSamples=[];
+ AudioBufferSourceNode.prototype.start=function(...args){
+  if(this.buffer){
+   const analyser=this.context.createAnalyser(),silent=this.context.createGain();
+   analyser.fftSize=2048;silent.gain.value=0;
+   connect.call(this,analyser);connect.call(analyser,silent);connect.call(silent,this.context.destination);
+   const record={duration:this.buffer.duration,started:this.context.currentTime,ended:null,analyser,context:this.context};
+   this.addEventListener('ended',()=>{record.ended=this.context.currentTime},{once:true});
+   window.__dialogueSamples.push(record);
+  }
+  return start.apply(this,args);
+ };
+});
+exports.runContinuity=async({p,state,npc,pick,out})=>{
+ const waitVoice=()=>p.waitForFunction(()=>{const raw=document.querySelector('canvas')?.getAttribute('data-game-state');return raw&&JSON.parse(raw).audio.voice;},null,{timeout:12000});
+ const collect=async label=>{
+  await waitVoice();
+  const initial=(await state()).audio;
+  assert.equal(initial.voice_playback,'sample');assert.equal(initial.chatter_playback,'sample');
+  assert(initial.voice_length>1.0,'Existing recorded dialogue duration');
+  const result=await p.evaluate(async expected=>{
+   const until=performance.now()+3000;
+   let source;
+   while(!source && performance.now()<until){
+    source=window.__dialogueSamples.slice().reverse().find(x=>Math.abs(x.duration-expected)<.25&&x.ended==null);
+    if(!source)await new Promise(r=>setTimeout(r,40));
+   }
+   if(!source)return {missing:true,starts:window.__dialogueSamples.map(x=>({duration:x.duration,ended:x.ended}))};
+   const values=new Float32Array(source.analyser.fftSize),samples=[];
+   let position=0,previousCaption='',captionChanges=0;
+   const finishBy=performance.now()+Math.ceil(expected*1000)+3000;
+   while(source.ended==null && performance.now()<finishBy){
+    source.analyser.getFloatTimeDomainData(values);
+    const audio=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).audio;
+    if(audio.caption!==previousCaption){captionChanges++;previousCaption=audio.caption}
+    position=Math.max(position,audio.voice_position);
+    samples.push({elapsed:source.context.currentTime-source.started,rms:Math.sqrt(values.reduce((sum,x)=>sum+x*x,0)/values.length)});
+    await new Promise(r=>setTimeout(r,35));
+   }
+   return {duration:source.duration,played:source.ended==null?null:source.ended-source.started,samples,position,captionChanges};
+  },initial.voice_length);
+  assert(!result.missing,JSON.stringify(result));
+  assert(result.played!=null&&result.played>=result.duration-.2,'Sample played its full recorded duration');
+  assert(result.position>Math.min(1.0,result.duration*.4),'Playback position advances for captions');
+  const audible=result.samples.filter(x=>x.rms>.001);
+  assert(audible.length>8,'Actual dialogue signal observed across repeated windows');
+  assert(audible.at(-1).elapsed-audible[0].elapsed>Math.min(1,result.duration*.4),'Speech not confined to one short burst');
+  await p.waitForFunction(()=>!JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).audio.voice,null,{timeout:12000});
+  console.log('DIALOGUE CONTINUITY',label,JSON.stringify({duration:result.duration,played:result.played,position:result.position,captionChanges:result.captionChanges,audible:audible.length,windows:result.samples.length}));
+  return {label,initial,...result};
+ };
+ await p.keyboard.press('h');
+ const hint=await collect('Harry');
+ assert.equal((await state()).audio.caption,'','Completed sample clears captions');
+ await pick('Thanks, Dad');
+ await npc('batista');
+ const coworker=await collect('Batista');
+ assert.equal(coworker.initial.speaker,'batista');
+ await pick('End conversation');
+ await fs.writeFile(path.join(out,'dialogue-continuity.json'),JSON.stringify({hint,coworker},null,2));
+};

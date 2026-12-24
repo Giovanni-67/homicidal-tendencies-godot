@@ -54,14 +54,22 @@ func initialize(game: Node, preferences: RefCounted) -> void:
 		add_child(source); spatial.append(source)
 	chatter = spatial.back()
 	chatter.bus = "Dialogue"
+	chatter.playback_type = dialogue_playback_type(OS.has_feature("web"))
 	chatter.finished.connect(next_background)
 	bed = make_player("Environment"); music = make_player("Music"); voice = make_player("Dialogue")
+	voice.playback_type = dialogue_playback_type(OS.has_feature("web"))
 	voice.finished.connect(next_voice)
 	if FileAccess.file_exists("res://assets/audio/voices/manifest.json"):
 		var data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/voices/manifest.json"))
 		if data is Array:
 			for line in data: manifest[line.text] = line
 	apply_settings()
+
+# Imported short dialogue uses the WebAudio sample scheduler on Web rather
+# than the non-threaded stream ring buffer, which can underrun during slow
+# rendering. Preserve native playback and every other existing audio pool.
+static func dialogue_playback_type(web: bool) -> AudioServer.PlaybackType:
+	return AudioServer.PLAYBACK_TYPE_SAMPLE if web else AudioServer.PLAYBACK_TYPE_STREAM
 
 func make_player(bus_name: String) -> AudioStreamPlayer:
 	var source := AudioStreamPlayer.new(); source.bus = bus_name
@@ -341,7 +349,7 @@ func diagnostics() -> Dictionary:
 	if host.active_dialog=="AUDIO SETTINGS" and is_instance_valid(host.modal):
 		for slider in host.modal.find_children("*","HSlider",true,false):
 			var rect: Rect2=slider.get_global_rect(); controls.append({"rect":[rect.position.x,rect.position.y,rect.size.x,rect.size.y],"value":slider.value})
-	return {"controls":controls,"levels":[settings.master_volume,settings.dialogue_volume,settings.music_volume,settings.ambient_volume,settings.sfx_volume],"room":room,"voice":voice.playing,"caption":voice_caption,"speaker":voice_id,"lines":manifest.size(),"queued":voice_queue.size(),"players":get_child_count(),"events":events_played,"streams":streams.size()}
+	return {"controls":controls,"levels":[settings.master_volume,settings.dialogue_volume,settings.music_volume,settings.ambient_volume,settings.sfx_volume],"room":room,"voice":voice.playing,"caption":voice_caption,"speaker":voice_id,"lines":manifest.size(),"queued":voice_queue.size(),"players":get_child_count(),"events":events_played,"streams":streams.size(),"voice_playback":"sample" if voice.playback_type==AudioServer.PLAYBACK_TYPE_SAMPLE else "stream","chatter_playback":"sample" if chatter.playback_type==AudioServer.PLAYBACK_TYPE_SAMPLE else "stream","voice_position":voice.get_playback_position() if voice.playing else 0.0,"voice_length":voice.stream.get_length() if voice.stream!=null else 0.0}
 
 func _exit_tree() -> void:
 	cancel_voice()

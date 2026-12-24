@@ -18,7 +18,8 @@ func verify() -> void:
 	await process_frame
 	var director = game.audio
 	check(director.get_child_count()==12,"Fixed twelve-player pool")
-	for source in director.get_children(): check(source.playback_type==AudioServer.PLAYBACK_TYPE_STREAM,"Stream playback preserves browser audio lifecycle")
+	check(director.dialogue_playback_type(true)==AudioServer.PLAYBACK_TYPE_SAMPLE and director.dialogue_playback_type(false)==AudioServer.PLAYBACK_TYPE_STREAM,"Only browser dialogue selects non-streaming WebAudio sample")
+	for source in director.get_children(): check(source.playback_type==AudioServer.PLAYBACK_TYPE_STREAM,"Native playback stays streaming for all existing players")
 	director.apply_settings()
 	game.playing=true; game.close_panel()
 	for i in range(200): director.tick(.02,true,true,false,false); director.cue("menu")

@@ -35,6 +35,11 @@ if(fullCampaign){
  }
  for(const flag of ['--serve-local','--wetland','--wetland-caught','--story'])if(!process.argv.includes(flag))process.argv.push(flag);
 }
+if(process.argv.includes('--dialogue-continuity')){
+ const allowed=new Set(['--serve-local','--dialogue-continuity']);
+ const conflict=process.argv.slice(2).find(x=>!allowed.has(x));
+ if(conflict||process.env.TEST_PROFILE||process.env.TEST_STORAGE_STATE||!process.argv.includes('--serve-local')){console.error('Dialogue continuity requires a fresh, local browser context and no alternate-route flags.');process.exit(2);}
+}
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
 (async()=>{const out=path.resolve(process.env.TEST_OUTPUT || (fullCampaign?path.join('.playtest','campaign-'+Date.now()):'.playtest'));await fs.mkdir(out,{recursive:true});if(fullCampaign)await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:false,stages:[]},null,2));const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:compactForensics?1280:1440,height:compactForensics?800:900}}):await b.newContext({viewport:{width:compactForensics?1280:1440,height:compactForensics?800:900},...(process.env.TEST_STORAGE_STATE?{storageState:process.env.TEST_STORAGE_STATE}:{})});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
 const state=()=>p.locator('canvas').getAttribute('data-game-state').then(JSON.parse);const shot=async n=>{await p.waitForTimeout(200);await p.screenshot({path:path.join(out,n+'.png')});};const choose=async n=>{for(let i=0;i<n;i++)await p.keyboard.press('Tab');await p.keyboard.press('Enter');await p.waitForTimeout(300)};const walk=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k);await p.waitForTimeout(100)};
@@ -222,6 +227,7 @@ async function profile(label,throttle=1){
 let local;try{
  if(process.argv.includes('--serve-local'))local=await require('./test-server.cjs').start();
  if(process.argv.includes("--audio"))await require("./audio-browser-route.cjs").installProbe(p);
+ if(process.argv.includes("--dialogue-continuity"))await require("./audio-browser-route.cjs").installContinuityProbe(p);
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
  if(resumeArchive){await archiveRoundtrip();assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);console.log('EARNED CHECKPOINT ARCHIVE ROUNDTRIP AND RELOAD PASS');return;}
@@ -251,6 +257,7 @@ let local;try{
   await campaignCheckpoint('fresh-title');
  }
  await choose(0);
+ if(process.argv.includes('--dialogue-continuity')){await require('./audio-browser-route.cjs').runContinuity({p,state,npc,pick,out});assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);console.log('DIALOGUE CONTINUITY PASS');return;}
  await shot('initial-gameplay');
  const wrong=process.argv.includes('--wrong');const resume=resumeForensics||process.argv.includes('--resume-wetland')||process.argv.includes('--resume-story');if(!resume){
  for(const id of (wrong?['access','duty','transfer','lab','sample','file']:['lab','transfer','file','sample']))await doc(id);
