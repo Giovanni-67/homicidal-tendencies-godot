@@ -1,5 +1,6 @@
 extends Node3D
 const Lines = preload("res://scripts/voice_lines.gd")
+const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 var office: Node3D
 var location := "metro"
 var cast_review: Node3D
@@ -33,6 +34,7 @@ var visible_body := ""
 var toast_seconds := 0.0
 var save_warning := ""
 var reset_save_failures: Array[String]=[]
+var checkpoint_read_failures: Array[String]=[]
 var social=preload("res://scripts/social_state.gd").new()
 var observer: Node
 var detection_panel: PanelContainer
@@ -132,16 +134,9 @@ func _ready() -> void:
 	voice_subtitle.z_index = 4
 	voice_subtitle.hide()
 	voice_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	state.load_from("user://case.json")
-	wetland.load_from()
-	social.load_from()
-	story.load_from()
-	relationships.load_from()
-	forensics.load_from()
-	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships)
-	reconcile_forensic_consequences()
-	story_flow=preload("res://scripts/story_flow.gd").new(self,story)
-	story_flow.stage_meeting()
+	if load_checkpoint_records():
+		reconcile_forensic_consequences()
+		story_flow.stage_meeting()
 	setup_routines()
 	setup_detection()
 	apply_hud_text_size()
@@ -481,9 +476,14 @@ func close_panel(resume_game: bool = true) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if webkit_compatibility_mode else Input.MOUSE_MODE_CAPTURED
 func show_main_menu() -> void:
 	playing = false
-	var choices=[action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart),action("Archive stealth exercise",exercise_brief)]
-	if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
-	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings."+reset_storage_notice(),choices)
+	var choices=[action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart)]
+	if checkpoint_read_failures.is_empty():
+		choices.push_front(action("Continue case" if state.stage > 0 else "Begin case",start_case))
+		choices.append(action("Archive stealth exercise",exercise_brief))
+		if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
+	else:
+		choices.push_front(action("Retry loading investigation",retry_loading_checkpoint))
+	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings."+checkpoint_read_notice()+reset_storage_notice(),choices)
 func show_cast_lineup() -> void:
 	close_panel(false)
 	player.active = false
@@ -502,6 +502,7 @@ func close_cast_lineup() -> void:
 	canvas.visible = true
 	show_main_menu()
 func start_case() -> void:
+	if not checkpoint_read_failures.is_empty():show_main_menu();return
 	playing = true
 	if wetland.location=="swamp" and wetland.lead_ready(state) and location!="swamp":change_location("swamp")
 	if location=="archive":change_location("metro")
@@ -741,7 +742,31 @@ func submit_report() -> void:
 	if state.advance("report"): persist_case()
 	talk("batista")
 func confirm_restart() -> void:
-	show_panel("REOPEN THE CASE?","Start a fresh investigation? This replaces this browser's case progress; controls remain saved.",[action("Keep current case",show_main_menu),action("Start fresh case",restart_case)])
+	var message="Start a fresh investigation? This replaces this browser's case progress; controls remain saved."
+	if not checkpoint_read_failures.is_empty():message="Existing checkpoint data could not be loaded. Starting fresh will replace the existing investigation records on this device, even if some cannot currently be read. Controls remain saved. Choose Keep current case to leave all records untouched."
+	show_panel("REOPEN THE CASE?",message,[action("Keep current case",show_main_menu),action("Start fresh case",restart_case)])
+
+# Load into fresh in-memory records on each attempt so a transient retry
+# cannot combine two different reads. No ordinary gameplay is allowed until
+# every existing record is readable or the player confirms starting fresh.
+func load_checkpoint_records(prefix: String="user://") -> bool:
+	reset_case_records()
+	checkpoint_read_failures.clear()
+	for entry in [["case",state,state.WEB_CASE_KEY,true],["wetland",wetland,wetland.KEY,false],["social",social,social.WEB_KEY,true],["story",story,story.KEY,false],["relationships",relationships,relationships.KEY,false],["forensics",forensics,forensics.KEY,false]]:
+		var path: String=prefix+entry[0]+".json"
+		var presence:=CheckpointIO.record_presence(path,entry[2] if prefix=="user://" else "",entry[3])
+		if presence=="missing":continue
+		if presence=="unavailable":checkpoint_read_failures.append(entry[0]+" (unavailable)")
+		elif presence=="unreadable" or not entry[1].load_from(path):checkpoint_read_failures.append(entry[0]+" (unreadable)")
+	return checkpoint_read_failures.is_empty()
+func checkpoint_read_notice() -> String:
+	if checkpoint_read_failures.is_empty():return ""
+	return "\n\nSTORAGE READ WARNING: Existing checkpoint could not be loaded: "+", ".join(checkpoint_read_failures)+". No investigation records have been replaced. Retry loading, or explicitly confirm starting fresh to replace them."
+func retry_loading_checkpoint() -> void:
+	if load_checkpoint_records():
+		reconcile_forensic_consequences()
+		story_flow.stage_meeting()
+	show_main_menu()
 # Only the explicit fresh-case confirmation calls this. Recreate every case
 # progress record together before saving any of them; preferences are separate.
 func reset_case_records() -> void:
@@ -760,8 +785,11 @@ func reset_case_records() -> void:
 		observer.case_state=state;observer.record=social
 		# Keep the observer aligned with the existing player's action serial.
 		if is_instance_valid(player):observer.previous_serial=player.suspicious_actions
-func restart_case() -> void:
+func confirmed_fresh_records() -> void:
+	checkpoint_read_failures.clear()
 	reset_case_records()
+func restart_case() -> void:
+	confirmed_fresh_records()
 	story_flow.stage_meeting()
 	if location!="metro":await change_location("metro")
 	player.position=Vector3(-8.5,.1,5.5);player.velocity=Vector3.ZERO;player.yaw=0;player.pitch=-.32
@@ -773,6 +801,7 @@ func restart_case() -> void:
 # on failure. Do not let a later success mask an incomplete multi-record reset.
 # The explicit retry writes current in-memory progress; it never resets it.
 func write_case_snapshot(prefix: String="user://") -> bool:
+	if not checkpoint_read_failures.is_empty():return false
 	var failures: Array[String]=[]
 	# As in ordinary lab saves, apply the existing consequences only once
 	# the lab report is durable. The dependent records are then saved below,
@@ -840,6 +869,7 @@ func progress(event: String) -> bool:
 	persist_case()
 	return true
 func persist_case() -> void:
+	if not checkpoint_read_failures.is_empty():return
 	var ok: bool=state.save_to("user://case.json")
 	record_storage_result("case",ok)
 	save_warning = "" if ok else "Progress is session-only; storage write failed."
@@ -1126,6 +1156,7 @@ func setup_detection() -> void:
 	detection_detail=Label.new();detection_detail.add_theme_font_size_override("font_size",16);detection_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;column.add_child(detection_detail)
 	detection_panel.visible=false
 func _physics_process(delta: float) -> void:
+	if not checkpoint_read_failures.is_empty():return
 	# A persisted narrative decision establishes scrutiny without replaying one-off penalties.
 	if story.rash:social.scrutiny=maxf(social.scrutiny,.5)
 	if story.outcome=="leverage":
@@ -1172,6 +1203,7 @@ func update_detection(active: bool) -> void:
 		detection_text.text="DOAKES / %s / %d%%" % ["QUESTIONING" if social.question_pending else "SUSPICIOUS",roundi(social.suspicion)]
 		detection_detail.text="Scrutiny %.1f / 5. Explain your work or return to legitimate tasks." % social.scrutiny
 func persist_social() -> void:
+	if not checkpoint_read_failures.is_empty():return
 	var ok: bool=social.save_to()
 	record_storage_result("social",ok)
 	social_warning="" if ok else "Suspicion/exercise changes are session-only; storage write failed."
@@ -1191,6 +1223,7 @@ func close_forensics(resume_game: bool=true) -> void:
 	forensic_screen=null
 	if resume_game:close_panel()
 func persist_forensics() -> void:
+	if not checkpoint_read_failures.is_empty():return
 	var ok: bool=forensics.save_to()
 	record_storage_result("forensics",ok)
 	forensic_warning="" if ok else "Laboratory findings are session-only; storage write failed."
@@ -1223,6 +1256,7 @@ func answer_doakes(explain_work: bool) -> void:
 	social.answer(explain_work);persist_social()
 	show_panel("DOAKES / RESPONSE",Lines.text("doakes_satisfied") if explain_work else Lines.text("doakes_unsatisfied"),[action("End conversation",close_panel)])
 func exercise_brief() -> void:
+	if not checkpoint_read_failures.is_empty():show_main_menu();return
 	var text="OPTIONAL ARCHIVE OBSERVATION EXERCISE\n\nSecure the sealed decoy record at the north desk, then return it to intake in the south. Quinn is acting as the observer. South of the marked line is the public intake area. Beyond it, stay out of his sight: west cabinets give tall cover; east counters require timing and crouching. Watch his facing, break line of sight and use the existing peek/camera controls.\n\nAt 100% he alerts and follows his last sighting. If he reaches you, the exercise halts and you can retry. This does not change Missing Sample evidence or Batista trust. Patrols restart on entry; your record and any secured file remain saved."
 	if social.exercise_carried:text+="\n\nSaved objective: the decoy record is already secured. Return it to intake."
 	if social.exercise_completed:text+="\n\nPrevious completion recorded / "+("unobserved" if social.exercise_unobserved else "observed")
@@ -1250,6 +1284,7 @@ func exercise_exit() -> void:
 	show_panel("EXERCISE COMPLETE","Intake logged the sealed decoy record.\n\n"+("Unobserved approach: no visual suspicion was recorded." if not social.exercise_seen else "Completed after observation. Try the other cover route for an unobserved result.")+"\n\nYour investigation and controls are unchanged.",[action("Try another approach",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])
 
 func persist_wetland() -> void:
+	if not checkpoint_read_failures.is_empty():return
 	var ok: bool=wetland.save_to()
 	record_storage_result("wetland",ok)
 	if not ok:notify("Field notes are session-only; storage write failed.")

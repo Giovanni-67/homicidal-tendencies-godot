@@ -98,6 +98,7 @@ func _initialize() -> void:
 	check(not mirrored._restore_web_config(malformed.encode_to_text()) and mirrored._config().encode_to_text() == encoded,"Wrong-type web data cannot shadow valid settings")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(controls))
 	verify_fresh_reset(folder)
+	verify_guarded_checkpoint_load(folder)
 	DirAccess.remove_absolute(absolute)
 	print("CHECKPOINT INTEGRITY: ", "PASS" if failures == 0 else "FAIL", " (", failures, " failures)")
 	quit(0 if failures == 0 else 1)
@@ -218,3 +219,52 @@ func verify_partial_reset_storage(game, folder: String) -> void:
 	for name in ["case","wetland","story","relationships","forensics","social"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(prefix+name+".json"))
 
+
+func verify_guarded_checkpoint_load(folder: String) -> void:
+	var game=preload("res://scripts/metro.gd").new()
+	var prefix:=folder+"/"
+	check(game.load_checkpoint_records(prefix) and game.checkpoint_read_failures.is_empty(),"All missing records permit a clean first run")
+	var case_path:=prefix+"case.json"
+	var social_path:=prefix+"social.json"
+	var field_path:=prefix+"wetland.json"
+	var case_state:=CaseState.new()
+	check(case_state.collect("file") and case_state.save_to(case_path),"Previously saved investigation fixture")
+	var valid_case:=FileAccess.get_file_as_string(case_path)
+	var future:=JSON.parse_string(valid_case) as Dictionary
+	future["version"]=99
+	var future_bytes:=JSON.stringify(future)
+	var writer:=FileAccess.open(case_path,FileAccess.WRITE)
+	writer.store_string(future_bytes);writer.close()
+	writer=FileAccess.open(social_path,FileAccess.WRITE)
+	var corrupt_bytes:="not a checkpoint"
+	writer.store_string(corrupt_bytes);writer.close()
+	var field:=WetlandState.new()
+	check(field.collect("field_lead") and field.save_to(field_path),"Valid independent sidecar fixture")
+	var field_bytes:=FileAccess.get_file_as_string(field_path)
+	check(not game.load_checkpoint_records(prefix),"Existing invalid records block startup")
+	check(game.checkpoint_read_failures==["case (unreadable)","social (unreadable)"],"Malformed and unsupported versions distinguished from missing")
+	check("No investigation records have been replaced" in game.checkpoint_read_notice(),"Read failure warning clearly states preservation")
+	check(game.state.stage==0 and "field_lead" in game.wetland.evidence,"In-memory defaults cannot masquerade as a playable fresh case")
+	check(not game.write_case_snapshot(prefix),"Ordinary aggregate write refused while startup is blocked")
+	check(FileAccess.get_file_as_string(case_path)==future_bytes and FileAccess.get_file_as_string(social_path)==corrupt_bytes and FileAccess.get_file_as_string(field_path)==field_bytes,"All preexisting checkpoint bytes unchanged while blocked")
+	check(case_state.save_to(case_path) and SocialState.new().save_to(social_path),"Simulated external recovery of unreadable checkpoint files")
+	check(game.load_checkpoint_records(prefix) and game.checkpoint_read_notice().is_empty(),"Retry loads coherent current records from disk")
+	check("file" in game.state.evidence and "field_lead" in game.wetland.evidence,"Retry restores actual prior evidence, not fresh defaults")
+	# Simulate a path inaccessible as a regular checkpoint file. Other
+	# in-memory records must remain blocked rather than be resaved.
+	var directory:=prefix+"forensics.json"
+	check(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(directory))==OK,"Unavailable checkpoint fixture")
+	check(not game.load_checkpoint_records(prefix) and "forensics (unavailable)" in game.checkpoint_read_failures,"Unreadable file path is not a clean first run")
+	check(not game.write_case_snapshot(prefix) and FileAccess.get_file_as_string(case_path)==valid_case,"Unavailable record protects other valid saves")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
+	writer=FileAccess.open(social_path,FileAccess.WRITE)
+	writer.store_string(corrupt_bytes);writer.close()
+	check(not game.load_checkpoint_records(prefix),"Read guard still triggers after a later malformed record")
+	var preferences=game.settings
+	game.confirmed_fresh_records()
+	check(game.settings==preferences and game.checkpoint_read_failures.is_empty(),"Only explicit fresh approval clears the guard while retaining preferences")
+	check(game.write_case_snapshot(prefix),"Confirmed fresh snapshot may replace existing records")
+	check(game.load_checkpoint_records(prefix) and game.state.stage==0 and game.wetland.evidence.is_empty(),"Explicit fresh replacement reloads as defaults")
+	for name in ["case","wetland","story","relationships","forensics","social"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(prefix+name+".json"))
+	game.free()

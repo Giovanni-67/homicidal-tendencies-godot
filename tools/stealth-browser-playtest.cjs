@@ -2,6 +2,10 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const fs=require('node:fs/promises'),path=require('node:path'),assert=require('node:assert/strict');
 const partialStorageFailure=process.argv.includes('--partial-storage-failure');
+const startupReadFailure=process.argv.includes('--startup-read-failure');
+if(startupReadFailure&&(process.env.TEST_PROFILE||process.env.TEST_STORAGE_STATE||!process.argv.includes('--serve-local')||process.argv.slice(2).some(x=>!['--serve-local','--startup-read-failure'].includes(x)))){
+ console.error('Startup read-fault test requires isolated fresh local export and no alternate route/profile/storage');process.exit(2);
+}
 if(partialStorageFailure&&(process.env.TEST_PROFILE||process.env.TEST_STORAGE_STATE||!process.argv.includes('--serve-local')||process.argv.slice(2).some(x=>!['--serve-local','--partial-storage-failure'].includes(x)))){
  console.error('Partial-storage fault test requires isolated fresh local export and no alternate route/profile/storage');process.exit(2);
 }
@@ -92,6 +96,61 @@ if(partialStorageFailure&&(process.env.TEST_PROFILE||process.env.TEST_STORAGE_ST
   await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);assert(!(await state()).body.includes('storage write failed'));
   await p.reload();await ready();assert.equal((await state()).social.questions_answered,1);assert.equal((await state()).social.question_pending,false);return {social:true,final:await state()};
  }
+ async function startupReadGuard(){
+  // Earn state through real game input, then deliberately corrupt only this
+  // test context's localStorage. No user profile or supplied save is loaded.
+  const caseKey='homicidal-tendencies-godot.case.v2',socialKey='homicidal-tendencies-godot.social.v1';
+  const keys=['case.v2','wetland.v1','social.v1','story.v1','relationships.v1','forensics.v1','controls.v1'].map(x=>'homicidal-tendencies-godot.'+x);
+  const bytes=()=>p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),keys);
+  const warning='STORAGE READ WARNING: Existing checkpoint could not be loaded: case (unreadable), social (unreadable). No investigation records have been replaced.';
+  const retry='Retry loading investigation';
+  const guardedChoices=[retry,'Settings and controls','About this preview','Inspect the Miami Metro cast','Start a fresh investigation'];
+  async function guard(){
+   const v=await until(v=>v.dialog==='HOMICIDAL TENDENCIES');
+   assert(v.body.includes(warning),v.body);assert.deepEqual(v.choices,guardedChoices);assert.equal(v.player_active,false);
+   return v;
+  }
+  async function freshPrompt(){
+   await choose('Start a fresh investigation');
+   const v=await until(v=>v.dialog==='REOPEN THE CASE?');
+   assert(v.body.includes('Existing checkpoint data could not be loaded. Starting fresh will replace the existing investigation records'),v.body);
+   assert.deepEqual(v.choices,['Keep current case','Start fresh case']);
+  }
+  async function reloadTitle(){await p.reload();await ready();return until(v=>v.dialog==='HOMICIDAL TENDENCIES');}
+  const initial=await state();assert.equal(initial.stage,0);assert.deepEqual(initial.evidence,[]);
+  await choose(0);await p.keyboard.press('e');await until(v=>v.dialog.includes('PAGE 1'));
+  await choose('Next page');await choose('Record document and close');
+  const earned=await until(v=>v.evidence.includes('file')&&v.social.work_credits.includes('file'));
+  await p.keyboard.press('Escape');await until(v=>v.dialog==='PAUSED');await choose('Main menu');await until(v=>v.dialog==='HOMICIDAL TENDENCIES');
+  const original=await bytes();assert(JSON.parse(original[caseKey]).evidence.includes('file'));assert(JSON.parse(original[socialKey]).work_credits.includes('file'));
+  const corrupt={...original,[caseKey]:JSON.stringify({...JSON.parse(original[caseKey]),stage:'synthetic invalid field'}),[socialKey]:JSON.stringify({...JSON.parse(original[socialKey]),version:999})};
+  async function fault(){await p.evaluate(({caseKey,socialKey,corrupt})=>{localStorage.setItem(caseKey,corrupt[caseKey]);localStorage.setItem(socialKey,corrupt[socialKey])},{caseKey,socialKey,corrupt});}
+  await fault();await reloadTitle();await guard();assert.deepEqual(await bytes(),corrupt);
+  await shot('startup-read-guard');
+  // Retry while corruption still exists must not unblock or replace bytes.
+  await choose(retry);await guard();assert.deepEqual(await bytes(),corrupt);
+  // Restore only the test context's previously earned originals, then
+  // exercise the actual retry-read action (not a simulated progress update).
+  await p.evaluate(({caseKey,socialKey,original})=>{localStorage.setItem(caseKey,original[caseKey]);localStorage.setItem(socialKey,original[socialKey])},{caseKey,socialKey,original});
+  await choose(retry);
+  const restored=await until(v=>v.dialog==='HOMICIDAL TENDENCIES'&&v.choices.includes('Continue case'));
+  assert(!restored.body.includes('STORAGE READ WARNING'));assert.deepEqual(restored.evidence,earned.evidence);assert.deepEqual(restored.social,earned.social);assert.deepEqual(await bytes(),original);
+  await shot('startup-read-restored');
+  // Repeat synthetic corruption to test cancellation and intentional replacement.
+  await fault();await reloadTitle();await guard();
+  await freshPrompt();await choose('Keep current case');await guard();
+  assert.deepEqual(await bytes(),corrupt);await shot('startup-read-cancel-preserved');
+  await freshPrompt();assert.deepEqual(await bytes(),corrupt);await choose('Start fresh case');
+  const fresh=await until(v=>v.dialog==='HOMICIDAL TENDENCIES'&&v.choices.includes('Begin case'));
+  assert.equal(fresh.stage,0);assert.deepEqual(fresh.evidence,[]);assert.deepEqual(fresh.social.work_credits,[]);assert.equal(fresh.trust,2);assert(!fresh.body.includes('STORAGE READ WARNING'));
+  const reset=await bytes();assert.equal(JSON.parse(reset[caseKey]).version,2);assert.deepEqual(JSON.parse(reset[caseKey]).evidence,[]);
+  assert.equal(JSON.parse(reset[socialKey]).version,1);assert.deepEqual(JSON.parse(reset[socialKey]).work_credits,[]);assert.equal(reset[keys[6]],original[keys[6]]);
+  for(const key of keys.slice(0,6))assert(typeof reset[key]==='string'&&reset[key].length>0,'Expected explicit fresh record '+key);
+  await reloadTitle();const reloaded=await state();assert.equal(reloaded.stage,0);assert.deepEqual(reloaded.evidence,[]);assert.deepEqual(reloaded.social,fresh.social);
+  assert(reloaded.choices.includes('Begin case')&&!reloaded.body.includes('STORAGE READ WARNING'));assert.deepEqual(await bytes(),reset);
+  await shot('startup-read-confirmed-fresh-reloaded');
+  return {syntheticCheckpointCorruption:true,isolatedFreshContext:true,physicalInput:true,invalidCaseField:true,futureSocialVersion:true,noSilentOverwrite:true,retryWhileInvalidGuarded:true,restoredEarnedProgress:true,cancelPreservedCorruption:true,explicitFreshReset:true,controlsPreserved:true,reloadVerified:true,final:reloaded};
+ }
  async function partialFailure(){
   const warning=/STORAGE WARNING: Could not save: social./i;
   const retry='Retry saving current investigation';
@@ -139,7 +198,7 @@ if(partialStorageFailure&&(process.env.TEST_PROFILE||process.env.TEST_STORAGE_ST
  try{
   if(process.argv.includes('--serve-local'))local=await require('./test-server.cjs').start();
   await p.goto(local?.url||process.argv.find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');await ready();
-  const result=partialStorageFailure?await partialFailure():process.argv.includes('--storage-failure')?await storageFailure():process.argv.includes('--stealth')?await archive():process.argv.includes('--social')?await social():await collision();
+  const result=startupReadFailure?await startupReadGuard():partialStorageFailure?await partialFailure():process.argv.includes('--storage-failure')?await storageFailure():process.argv.includes('--stealth')?await archive():process.argv.includes('--social')?await social():await collision();
   assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);await fs.writeFile(path.join(out,'result.json'),JSON.stringify({...result,errors,logs,sightings,fpsSamples:samples,physicalInput:true},null,2));console.log('PLAYER INPUT PASS');
  }catch(e){console.error(e);console.error(await state().catch(()=>null));await shot('failure');throw e}
  finally{await p.evaluate(()=>document.exitPointerLock?.()).catch(()=>{});await context.close();await browser.close();await local?.close()}
