@@ -97,6 +97,72 @@ func _initialize() -> void:
 	malformed.set_value("settings","text_scale","invalid")
 	check(not mirrored._restore_web_config(malformed.encode_to_text()) and mirrored._config().encode_to_text() == encoded,"Wrong-type web data cannot shadow valid settings")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(controls))
+	verify_fresh_reset(folder)
 	DirAccess.remove_absolute(absolute)
 	print("CHECKPOINT INTEGRITY: ", "PASS" if failures == 0 else "FAIL", " (", failures, " failures)")
 	quit(0 if failures == 0 else 1)
+
+# Exercise the same reset routine invoked by explicit confirmation, without
+# touching the running player's save or control files.
+func verify_fresh_reset(folder: String) -> void:
+	var game = preload("res://scripts/metro.gd").new()
+	var controls := folder + "/fresh-controls.cfg"
+	var settings := Settings.new(controls)
+	settings.text_scale=1.5
+	check(settings.rebind("interact",KEY_F),"Fresh-case fixture controls")
+	game.settings=settings
+	var saved_controls := FileAccess.get_file_as_string(controls)
+	game.player=preload("res://scripts/player.gd").new()
+	game.add_child(game.player)
+	game.player.suspicious_actions=9
+	game.observer=preload("res://scripts/doakes_observer.gd").new()
+	game.add_child(game.observer)
+	game.observer.record=game.social
+	game.observer.case_state=game.state
+	game.observer.previous_serial=8
+
+	game.state.collect("file")
+	game.wetland.collect("field_lead")
+	game.story.collect("callback")
+	game.forensics.add("photos")
+	game.relationships.respond("batista:custody",true)
+	game.social.credit_work("file")
+	game.social.observe_action(4)
+	game.social.forensic_result("returned")
+	game.social.question_pending=true
+	game.social.questions_answered=2
+	game.social.allegation_noted=true
+	game.social.exercise_seen=true
+	game.social.exercise_caught=true
+	game.social.exercise_completed=true
+	game.social.exercise_unobserved=true
+	game.social.exercise_catches=2
+	game.question_announced=true
+	game.social_save_elapsed=2
+	game.offer_elapsed=1
+	game.forensic_context=true
+	game.hint_tier=2
+
+	var before := [game.state,game.wetland,game.story,game.forensics,game.relationships,game.social]
+	for i in range(before.size()):
+		check(before[i].save_to(folder+"/fresh-"+str(i)+".json"),"Pre-restart progressed record "+str(i))
+	game.reset_case_records()
+	var after := [game.state,game.wetland,game.story,game.forensics,game.relationships,game.social]
+	for i in range(after.size()):
+		var path := folder+"/fresh-"+str(i)+".json"
+		var progressed := FileAccess.get_file_as_string(path)
+		check(after[i]!=before[i] and after[i].save_to(path),"Replace case progress record "+str(i))
+		var reset := FileAccess.get_file_as_string(path)
+		check(reset!=progressed,"Fresh record loses old progress "+str(i))
+		var fresh = after[i].get_script().new()
+		check(fresh.save_to(path) and FileAccess.get_file_as_string(path)==reset,"Fresh record equals defaults "+str(i))
+		var loaded = after[i].get_script().new()
+		check(loaded.load_from(path) and loaded.save_to(path) and FileAccess.get_file_as_string(path)==reset,"Fresh record round trips "+str(i))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(game.observer.record==game.social and game.observer.case_state==game.state and game.observer.previous_serial==9,"Observer rebound without replaying stale player action")
+	check(game.story_flow.state==game.story and game.reactions.record==game.relationships,"Controllers rebound to current records")
+	check(not game.question_announced and game.social_save_elapsed==0 and game.offer_elapsed==0 and not game.forensic_context and game.hint_tier==0,"Transient case context reset")
+	check(game.social.credit_work("file"),"Previously completed work earns credit in fresh case")
+	check(game.settings==settings and settings.bindings.interact==KEY_F and is_equal_approx(settings.text_scale,1.5) and FileAccess.get_file_as_string(controls)==saved_controls,"Fresh-case reset keeps chosen controls and settings")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(controls))
+	game.free()

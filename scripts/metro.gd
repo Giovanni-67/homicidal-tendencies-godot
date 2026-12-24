@@ -738,22 +738,32 @@ func submit_report() -> void:
 	talk("batista")
 func confirm_restart() -> void:
 	show_panel("REOPEN THE CASE?","Start a fresh investigation? This replaces this browser's case progress; controls remain saved.",[action("Keep current case",show_main_menu),action("Start fresh case",restart_case)])
-func restart_case() -> void:
+# Only the explicit fresh-case confirmation calls this. Recreate every case
+# progress record together before saving any of them; preferences are separate.
+func reset_case_records() -> void:
 	state=preload("res://scripts/case_state.gd").new()
-	wetland=preload("res://scripts/wetland_state.gd").new();persist_wetland()
+	wetland=preload("res://scripts/wetland_state.gd").new()
 	story=preload("res://scripts/story_state.gd").new()
-	story_flow=preload("res://scripts/story_flow.gd").new(self,story);story_flow.save()
+	story_flow=preload("res://scripts/story_flow.gd").new(self,story)
 	relationships=preload("res://scripts/relationship_state.gd").new()
-	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships);reactions.persist()
-	forensics=preload("res://scripts/forensic_state.gd").new();forensic_context=false;persist_forensics()
-	social.forensic_events.clear();persist_social()
+	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships)
+	forensics=preload("res://scripts/forensic_state.gd").new()
+	social=preload("res://scripts/social_state.gd").new()
+	forensic_context=false;forensic_hint_anchor=Vector3.ZERO
+	question_announced=false;social_save_elapsed=0;offer_elapsed=0
+	stalled=0;search_distance=0;hint_tier=0;failed_interactions=0
+	if is_instance_valid(observer):
+		observer.case_state=state;observer.record=social
+		# Keep the observer aligned with the existing player's action serial.
+		if is_instance_valid(player):observer.previous_serial=player.suspicious_actions
+func restart_case() -> void:
+	reset_case_records()
+	persist_wetland();story_flow.save();reactions.persist();persist_forensics();persist_social()
 	story_flow.stage_meeting()
 	if location!="metro":await change_location("metro")
 	player.position=Vector3(-8.5,.1,5.5);player.velocity=Vector3.ZERO;player.yaw=0;player.pitch=-.32
 	player.set_crouched(false)
-	if is_instance_valid(observer):observer.case_state=state
 	persist_case()
-	stalled=0;search_distance=0;hint_tier=0
 	show_main_menu()
 func interact(id: String) -> void:
 	if id in ["lab_microscope","trace_packet","lab_computer"]:

@@ -60,6 +60,18 @@ func style_button(node: Button, active: bool=false) -> void:
 	if active:
 		node.add_theme_stylebox_override("normal",selected);node.add_theme_stylebox_override("hover",selected)
 		node.add_theme_color_override("font_color",Color.WHITE);node.add_theme_color_override("font_hover_color",Color.WHITE);node.add_theme_color_override("font_focus_color",Color.WHITE)
+func reserve_action_width(node: Button, texts: Array[String]) -> void:
+	# A wrapped button in an HBox otherwise advertises only its style margins
+	# as minimum width, so an expanding sibling can squeeze it into a column
+	# of individual letters and force the entire workbench off-screen.
+	var font:=node.get_theme_font("font")
+	var font_size:=node.get_theme_font_size("font_size")
+	var width:=0.0
+	for text in texts:
+		width=maxf(width,font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
+	var padding:=node.get_theme_stylebox("normal").get_minimum_size().x
+	node.custom_minimum_size.x=ceilf(width+padding+4.0)
+
 func option_style(node: OptionButton) -> void:
 	style_button(node)
 	node.focus_mode=Control.FOCUS_ALL
@@ -135,7 +147,8 @@ func build() -> void:
 	var shell:=VBoxContainer.new();shell.add_theme_constant_override("separation",14);add_child(shell)
 	var bar:=HBoxContainer.new();shell.add_child(bar)
 	var title:=label("MIAMI METRO  |  TRACE LABORATORY",bar,26);title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button("close","Close workstation [Esc]",bar,host.close_forensics)
+	var close_button:=button("close","Close workstation [Esc]",bar,host.close_forensics)
+	reserve_action_width(close_button,["Close workstation [Esc]"])
 	label("R3 / retained residue addendum     •     Local workstation record     •     Fictional forensic exercises",shell,17)
 	body=BoxContainer.new();body.size_flags_vertical=Control.SIZE_EXPAND_FILL;body.add_theme_constant_override("separation",18);shell.add_child(body)
 	nav=BoxContainer.new();nav.vertical=true;nav.custom_minimum_size.x=190;body.add_child(nav)
@@ -249,7 +262,8 @@ func photographs() -> void:
 	var toolbar:=BoxContainer.new();toolbar.add_theme_constant_override("separation",10);content.add_child(toolbar)
 	split_rows.append(toolbar)
 	photo_mode_text=label("",toolbar,18);photo_mode_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button("photo_detail","",toolbar,toggle_photo_view)
+	var detail_button:=button("photo_detail","",toolbar,toggle_photo_view)
+	reserve_action_width(detail_button,["Enlarge the markings","Show full views"])
 	var row:=split(content)
 	for name in ["field","reference"]:
 		var column:=VBoxContainer.new();column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(column)

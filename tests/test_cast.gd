@@ -78,6 +78,41 @@ func verify() -> void:
 	var speaker = load("res://scripts/cast.gd").new()
 	root.add_child(speaker)
 	speaker.setup_identity("dexter")
+	# The authored idle has only minor arm motion. A planted upper-body
+	# settle is visible in the loaded rig, holds a pose, and leaves feet
+	# and document/walk/crouch ownership entirely unchanged.
+	speaker.gesture_phase=0.0
+	speaker.pose_clock=0.0
+	speaker.idle_shift_blend=1.0
+	speaker.posture_blend=1.0
+	speaker.sample_pose(0.0)
+	var upright_head: Vector3=speaker.view_origin()
+	var foot_before: Vector3=speaker.skeleton.to_global(speaker.skeleton.get_bone_global_pose(speaker.bone_ids.LeftFoot).origin)
+	var right_foot_before: Vector3=speaker.skeleton.to_global(speaker.skeleton.get_bone_global_pose(speaker.bone_ids.RightFoot).origin)
+	speaker.pose_clock=3.0
+	speaker.sample_pose(0.0)
+	var leaned_head: Vector3=speaker.view_origin()
+	var head_shift: float=absf(leaned_head.x-upright_head.x)
+	assert(head_shift>.015 and head_shift<.08,"Quiet shift must move the real head perceptibly without exaggerating")
+	print("QUIET STAND HEAD SHIFT ",head_shift," m; planted feet verified below")
+	assert(foot_before.distance_to(speaker.skeleton.to_global(speaker.skeleton.get_bone_global_pose(speaker.bone_ids.LeftFoot).origin))<.001 and right_foot_before.distance_to(speaker.skeleton.to_global(speaker.skeleton.get_bone_global_pose(speaker.bone_ids.RightFoot).origin))<.001,"Planted idle stance leaves both feet anchored")
+	assert(is_equal_approx(speaker.quiet_weight_shift(2.1,0.0),speaker.quiet_weight_shift(4.0,0.0)) and absf(speaker.quiet_weight_shift(0.0,0.0)-speaker.quiet_weight_shift(12.2,0.0))<.001 and speaker.quiet_weight_shift(8.5,0.0)<0.0,"Quiet shift settles on both sides and loops smoothly")
+	speaker.set_attention_target(listener)
+	speaker.sample_pose(1.5)
+	assert(speaker.idle_shift_blend<.01,"Actual attention eases away from the waiting stance")
+	speaker.set_attention_target()
+	speaker.sample_pose(1.5)
+	assert(speaker.idle_shift_blend>.99,"Quiet stance returns when attention is released")
+	speaker.set_motion(true)
+	speaker.sample_pose(.05)
+	assert(speaker.idle_shift_blend==0.0,"Walking remains authoritative immediately")
+	speaker.set_motion(false)
+	speaker.crouch_amount=.5
+	speaker.sample_pose(.05)
+	assert(speaker.idle_shift_blend==0.0,"Crouch stance remains authoritative")
+	speaker.crouch_amount=0.0
+	# Restore the identity's deterministic phase for dialogue checks.
+	speaker.gesture_phase=float("dexter".hash()%101)/101.0*TAU
 	speaker.set_activity("Talk")
 	for frame in range(12):speaker._process(.05)
 	assert(speaker.speech_blend<.01,"A silent listener does not continuously gesture as though speaking")
@@ -148,6 +183,7 @@ func verify() -> void:
 	reader.set_attention_target()
 	for frame in range(25):reader._process(.05)
 	assert(reader.attention_blend<.01 and reader.review_paper.visible,"Returning attention to page releases the silent gaze without hiding paper")
+	assert(reader.idle_shift_blend==0.0,"A seated paper pose never adds standing weight shift")
 	reader.set_activity("Idle")
 	assert(not reader.review_paper.visible,"Put paper away when leaving review")
 	reader.free()

@@ -26,6 +26,7 @@ var gesture_phase := 0.0
 var posture_pitch := 0.0
 var posture_head_roll := 0.0
 var posture_blend := 0.0
+var idle_shift_blend := 0.0
 var look_target: Node3D
 var attention_target: Node3D
 var attention_blend := 0.0
@@ -320,6 +321,16 @@ func point_arm(joint: String, next: String, direction: Vector3) -> void:
 	var arc := Quaternion(natural.normalized(),direction.normalized())
 	if arc.get_angle()>.0001: rotate_pose(joint,arc.get_axis(),arc.get_angle())
 
+static func quiet_weight_shift(time: float,phase: float) -> float:
+	# Deliberate settle/hold/settle, not a constant rocking motion. The
+	# closed curve has flat endpoints and is sampled on the idle budget.
+	var seconds := fposmod(time+phase,12.2)
+	if seconds<1.9:return smoothstep(0.0,1.9,seconds)
+	if seconds<4.2:return 1.0
+	if seconds<6.0:return 1.0-smoothstep(4.2,6.0,seconds)
+	if seconds<7.9:return -.8*smoothstep(6.0,7.9,seconds)
+	if seconds<10.1:return -.8
+	return -.8*(1.0-smoothstep(10.1,12.2,seconds))
 func apply_pose(elapsed: float) -> void:
 	if skeleton == null: return
 	# Additive pose offsets run only at the staggered sample rate.
@@ -336,6 +347,16 @@ func apply_pose(elapsed: float) -> void:
 	posture_blend=lerpf(posture_blend,posture_target,1.0-exp(-elapsed*5.0))
 	rotate_pose("Spine1",Vector3.RIGHT,.13*crouch_amount + (.09 if reading else 0.0) + posture_pitch*posture_blend)
 	rotate_pose("Head",Vector3.FORWARD,posture_head_roll*posture_blend)
+	# Planted feet and seated/document poses remain authoritative. Quiet
+	# standing coworkers settle into a slight side lean, pause, and return;
+	# upper-body counterbalance keeps the head approximately level. Fade
+	# away as the listener approaches instead of adding a second gesture.
+	var planted := not moving and not seated and not reading and crouch_amount<.01
+	var quietly_waiting := planted and activity=="Idle" and not speaking and not is_instance_valid(look_target) and not is_instance_valid(attention_target)
+	idle_shift_blend=lerpf(idle_shift_blend,1.0 if quietly_waiting else 0.0,1.0-exp(-elapsed*3.8)) if planted else 0.0
+	var weight_shift := quiet_weight_shift(pose_clock,gesture_phase*1.7)*(.065+.018*gesture_energy)*idle_shift_blend
+	rotate_pose("Spine1",Vector3.FORWARD,weight_shift)
+	rotate_pose("Head",Vector3.FORWARD,-weight_shift*.72)
 	# When a body is already being reoriented by the routine, allow only
 	# the smaller residual head movement. Fixed readers and staff can
 	# turn further without changing their feet or collision.

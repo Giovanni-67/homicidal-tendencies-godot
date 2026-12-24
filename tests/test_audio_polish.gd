@@ -110,10 +110,21 @@ func verify() -> void:
 	check(not director.started and director.bed.stream == null and director.music_level == -80.0 and director.duck == 0,"Room change clears previous mix and transitions")
 	director.tick(.1,false,false,false,false)
 	check(director.bed.stream == director.streams.apartment_air and director.bed.playing,"New room fades in its own ambience")
+	# Stop and detach playback while its owning nodes are still alive. The
+	# dummy audio driver releases playback asynchronously during its mix.
+	director.cancel_voice()
+	for source in director.get_children():
+		source.stop()
+		source.stream = null
+	director.streams.clear()
+	var settle_until := Time.get_ticks_msec() + 250
+	while Time.get_ticks_msec() < settle_until:
+		await process_frame
 	host.queue_free()
 	await process_frame
 	await process_frame
-	# Let the dummy audio driver release its playback streams before shutdown.
+	check(not is_instance_valid(host) and not is_instance_valid(director),"Audio host and director are freed before test exit")
+	# Allow any final dummy-driver removal to settle after node destruction.
 	await create_timer(.12).timeout
 	print("Office subtitles and interaction sounds: ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)

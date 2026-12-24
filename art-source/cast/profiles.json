@@ -145,8 +145,9 @@
     "location": "metro",
     "cast_group": "primary",
     "shoes": "shoes02",
-    "glassesColor": "#4a4740",
-    "scalpClean": true
+    "glassesColor": "#8c887a",
+    "scalpClean": true,
+    "rimlessGlasses": true
   },
   {
     "id": "doakes",
@@ -182,7 +183,8 @@
     "location": "metro",
     "cast_group": "primary",
     "shoes": "shoes02",
-    "scalpClean": true
+    "scalpClean": true,
+    "cleanPoloCollar": true
   },
   {
     "id": "batista",

@@ -27,3 +27,10 @@ The numerical 20-category audit dated November 16 is historical. It predates mos
 5. Save verified source work in coherent commits; integration, release publication and broader story expansion are separate decisions. Existing published build remains unchanged until a verified release is authorized.
 
 No numerical claim of overall campaign completion is warranted without a defined final campaign scope and acceptance review.
+## Current first-slice release gate (December 23, tenth polish pass)
+
+- Existing authored campaign: functionally finishable in Chromium through Missing Sample and Mile Nine, both Second Signature endings, with earned browser saves/reloads. Optional R3 and correction/aftermath tested via actual input and earned checkpoint; no new case authored.
+- Existing mechanics and persistence: native suites, browser control/reload, keyboard look and explicit fresh case reset verified. Compact 150% workbench tested. WebKit functional keyboard fallback works but engine framebuffer errors remain; use Chromium.
+- Presentation: concrete cast and interior/field visual refinement, more natural posture, reduced rendering batches. Actual facial blend shapes, full likeness, exact reference set art and actor-specific spoken performance are still not deemed complete.
+- Outstanding user/device approval: actual Intel Mac performance, visible browser launch in the owner-only hosted preview, and acceptance of the stylized art. A full campaign beyond the current slice is not defined by a measured final scope.
+- Release discipline: keep polish branch source/CI and the owner-only preview separate from the public game. Do not call the entire game done on the basis of the existing case routes alone.

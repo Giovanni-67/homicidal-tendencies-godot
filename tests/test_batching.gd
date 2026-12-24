@@ -107,11 +107,34 @@ func verify() -> void:
 	check(keyboard.get_meta("prop_size").is_equal_approx(rotated.get_meta("prop_size")) and keyboard.position.y==rotated.position.y,"Original prop pivot/normalized size preserved")
 	inspect_compaction(room.imported("res://assets/props/chemistry_set/chemistry_set_1k.gltf",Vector3(4,.8,0),.85),13,1,"Chemistry set")
 	inspect_compaction(room.imported("res://assets/props/reviewed/vintage_microscope/vintage_microscope_1k.gltf",Vector3(6,.8,0),0,.48),7,1,"Vintage microscope")
+	# The eleven authored Metro desks are nine opaque pieces of one material.
+	# Verify the exact mesh on the fitted 80cm worktop and test a rotated copy's
+	# existing bottom-centred collision separately from the new render mesh.
+	var desk_path:="res://assets/props/metal_office_desk/metal_office_desk_1k.gltf"
+	var desk_a: Node3D=room.imported(desk_path,Vector3(8,0,0),1.8)
+	var desk_b: Node3D=room.imported(desk_path,Vector3(11,0,0),1.8)
+	desk_b.rotation.y=PI/2
+	for desk in [desk_a,desk_b]:
+		var size: Vector3=desk.get_meta("prop_size")
+		desk.scale.y=.8/size.y
+		room.prop_collision(desk)
+		var solid: StaticBody3D=desk.get_meta("collision_body")
+		var shape: BoxShape3D=solid.get_child(0).shape
+		check(shape.size.is_equal_approx(size*desk.scale.abs()) and solid.position.is_equal_approx(desk.position+Vector3(0,.4,0)) and is_equal_approx(solid.rotation.y,desk.rotation.y),"Desk fitted collision metadata and placement stay unchanged")
+	var compact_desk:=inspect_compaction(desk_a,9,1,"Metal office desk")
+	var second_desk:=desk_b.get_child(0).get_node_or_null("CompactOpaqueVisual") as MeshInstance3D
+	check(compact_desk!=null and second_desk!=null and compact_desk.mesh==second_desk.mesh,"Repeated desks share a compact mesh")
 	room.batch_static_props()
 	var batches:=get_nodes_in_group("static_prop_batch")
-	check(batches.size()==4,"Two keyboards render in four batches rather than sixty-seven")
+	check(batches.size()==5,"Repeated keyboards and desks render in five batches rather than seventy-six")
 	for node in batches:
-		check(node.multimesh.instance_count==2,"Each keyboard material surface instances both placements")
+		check(node.multimesh.instance_count==2,"Each compact material surface instances both placements")
 	if compact!=null and second!=null:check(not compact.visible and not second.visible,"Compact source visuals do not render over their instances")
+	if compact_desk!=null and second_desk!=null:check(not compact_desk.visible and not second_desk.visible,"Compact desk visuals render only via the batch")
+	await physics_frame;await physics_frame
+	for desk in [desk_a,desk_b]:
+		var ray:=PhysicsRayQueryParameters3D.create(desk.position+Vector3(0,.4,2),desk.position+Vector3(0,.4,-2),17)
+		var hit: Dictionary=room.get_world_3d().direct_space_state.intersect_ray(ray)
+		check(hit.get("collider")==desk.get_meta("collision_body"),"Fitted desk still blocks movement and vision at authored location")
 	print("STATIC BOX / PROP BATCH CHECKS: ", "PASS" if failures==0 else "FAIL"," / ",failures," failures")
 	quit(0 if failures==0 else 1)

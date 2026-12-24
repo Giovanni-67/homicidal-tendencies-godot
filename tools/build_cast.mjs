@@ -24,7 +24,7 @@ if(mode==='--portrait-audit'){
   console.log(JSON.stringify({id:subject.id,bytes:raw.length,rigJoints:doc.skins[0].joints.length,clips:doc.animations.map(a=>a.name),
     runtimeBlendTargets:Math.max(0,...doc.meshes.flatMap(m=>m.primitives.map(p=>p.targets?.length||0))),
     authoredMorphs:subject.morphs,availableOfflineMorphs:meta.shapes.morphs.length,sourceExpressionTargets:meta.shapes.morphs.filter(m=>m.name.startsWith('expr/')).length,
-    hair:subject.hair||null,hairColor:subject.hairColor||null,browColor:subject.browColor||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0,hairTempleRecedeMm:subject.hairTempleRecedeMm||0,hairTailCompress:subject.hairTailCompress??1,hat:subject.hat||null,hatBandTint:subject.hatBandTint||null},null,2));
+    hair:subject.hair||null,hairColor:subject.hairColor||null,browColor:subject.browColor||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0,hairTempleRecedeMm:subject.hairTempleRecedeMm||0,hairTailCompress:subject.hairTailCompress??1,hat:subject.hat||null,hatBandTint:subject.hatBandTint||null,rimlessGlasses:!!subject.rimlessGlasses,glassesColor:subject.glassesColor||null,cleanPoloCollar:!!subject.cleanPoloCollar},null,2));
   process.exit(0);
 }
 const T=await import(pathToFileURL(modulePath));
@@ -330,12 +330,37 @@ function generate(profile){
     const dark=material('glasses-frame',null,profile.glassesColor||'#39332c');dark.pbrMetallicRoughness.metallicFactor=.55;
     const z=front(.035,eyecenter.y)+.012;
     for(const sign of [-1,1]){
-      parts.push(rigidGeometry(new T.TorusGeometry(1,.05,6,32),matrix(V(sign*.034,eyecenter.y,z),V(.031,.020,.016).multiplyScalar(profile.glassesScale||1)),head,dark));
-      const curve=new T.CatmullRomCurve3([V(sign*.064,eyecenter.y,z),V(sign*.075,eyecenter.y-.002,z-.035),V(sign*.074,eyecenter.y-.01,z-.075)]);
-      parts.push(rigidGeometry(new T.TubeGeometry(curve,10,.0014,5,false),new T.Matrix4(),head,dark));
+      if(profile.rimlessGlasses){
+        // Fine lens edge, small rounded-rectangle silhouette, no opaque lenses.
+        // All parts stay head-bound and use the same existing optical material.
+        const points=[];for(let i=0;i<32;i++){
+          const a=i*Math.PI/16,c=Math.cos(a),s=Math.sin(a);
+          points.push(V(sign*.032+Math.sign(c)*.0245*Math.pow(Math.abs(c),.64),
+            eyecenter.y+Math.sign(s)*.0127*Math.pow(Math.abs(s),.64),z));
+        }
+        const rim=new T.CatmullRomCurve3(points,true,'centripetal');
+        parts.push(rigidGeometry(new T.TubeGeometry(rim,32,.00055,6,true),new T.Matrix4(),head,dark));
+      }else{
+        parts.push(rigidGeometry(new T.TorusGeometry(1,.05,6,32),matrix(V(sign*.034,eyecenter.y,z),V(.031,.020,.016).multiplyScalar(profile.glassesScale||1)),head,dark));
+      }
+      let temple;
+      if(profile.rimlessGlasses){
+        // Locate the fitted ear rather than leaving the thin temple floating
+        // in front of it. Sample the lateral head/ear in the fitted eye band.
+        let ear=V(sign*.084,eyecenter.y,z-.118);
+        for(let i=0;i<pos.length;i+=3){const x=pos[i],y=pos[i+1],depth=pos[i+2];
+          if(sign*x>sign*ear.x&&Math.abs(y-eyecenter.y)<.026&&depth<z-.085&&depth>z-.16)ear=V(x,y,depth);
+        }
+        temple=[V(sign*.0565,eyecenter.y,z),V(ear.x-sign*.012,eyecenter.y+.001,z-.057),
+          V(ear.x-sign*.009,eyecenter.y+.003,ear.z+.008),V(ear.x-sign*.013,eyecenter.y-.014,ear.z-.012)];
+      }else{
+        temple=[V(sign*.064,eyecenter.y,z),V(sign*.075,eyecenter.y-.002,z-.035),V(sign*.074,eyecenter.y-.01,z-.075)];
+      }
+      const curve=new T.CatmullRomCurve3(temple);
+      parts.push(rigidGeometry(new T.TubeGeometry(curve,10,profile.rimlessGlasses?.00085:.0014,5,false),new T.Matrix4(),head,dark));
     }
-    const bridge=new T.CatmullRomCurve3([V(-.005,eyecenter.y+.003,z),V(0,eyecenter.y+.008,z-.002),V(.005,eyecenter.y+.003,z)]);
-    parts.push(rigidGeometry(new T.TubeGeometry(bridge,8,.0014,5,false),new T.Matrix4(),head,dark));
+    const half=profile.rimlessGlasses?.0075:.005,bridge=new T.CatmullRomCurve3([V(-half,eyecenter.y+.003,z),V(0,eyecenter.y+.008,z-.002),V(half,eyecenter.y+.003,z)]);
+    parts.push(rigidGeometry(new T.TubeGeometry(bridge,8,profile.rimlessGlasses?.001:.0014,5,false),new T.Matrix4(),head,dark));
   }
   function garmentFront(x,y){let best=Infinity,z=.1;for(let i=0;i<outfit.pos.length;i+=3){if(outfit.pos[i+2]<0)continue;const distance=(outfit.pos[i]-x)**2+(outfit.pos[i+1]-y)**2;if(distance<best){best=distance;z=outfit.pos[i+2];}}return z+.007;}
   if(profile.henley||profile.polo){
@@ -348,9 +373,19 @@ function generate(profile){
     parts.push(rigidGeometry(g,matrix(V(0,y,z)),chest,material('tie',null,profile.tieColor)));
   }
   if(profile.undershirt||profile.polo){
-    const uv=[],vertices=[],j=[],w=[],index=[];
-    for(let i=0;i<bodyI.length;i+=3){const tri=[bodyI[i],bodyI[i+1],bodyI[i+2]],c=tri.map(v=>V(pos[v*3],pos[v*3+1],pos[v*3+2])).reduce((s,v)=>s.add(v),V()).multiplyScalar(1/3);if(Math.abs(c.x)>.07||c.y<profile.height*.79||c.y>profile.height*(profile.polo?.855:.84)||c.z<.05)continue;for(const v of tri){index.push(vertices.length/3);vertices.push(pos[v*3],pos[v*3+1],pos[v*3+2]+.003);uv.push(0,0);j.push(...bodyJ.subarray(v*4,v*4+4));w.push(...bodyW.subarray(v*4,v*4+4));}}
-    if(index.length)parts.push(part(new Float32Array(vertices),new Float32Array(uv),j,w,index,material('undershirt',null,profile.polo?'#17476a':'#d9dcd1')));
+    if(profile.polo&&profile.cleanPoloCollar){
+      // A fitted inset should meet the opening with a cut edge, not the
+      // sawtooth perimeter of triangles selected only by their centroids.
+      const q=clipGarment({pos,uv:bodyUV,j:bodyJ,w:bodyW,indices:bodyI},[
+        [0,-.07,1],[0,.07,-1],[1,profile.height*.79,1],[1,profile.height*.847,-1],[2,.05,1]
+      ]);
+      for(let i=2;i<q.pos.length;i+=3)q.pos[i]+=.003;
+      if(q.indices.length)parts.push(part(q.pos,new Float32Array(q.pos.length/3*2),q.j,q.w,q.indices,material('undershirt',null,'#17476a')));
+    }else{
+      const uv=[],vertices=[],j=[],w=[],index=[];
+      for(let i=0;i<bodyI.length;i+=3){const tri=[bodyI[i],bodyI[i+1],bodyI[i+2]],c=tri.map(v=>V(pos[v*3],pos[v*3+1],pos[v*3+2])).reduce((s,v)=>s.add(v),V()).multiplyScalar(1/3);if(Math.abs(c.x)>.07||c.y<profile.height*.79||c.y>profile.height*(profile.polo?.855:.84)||c.z<.05)continue;for(const v of tri){index.push(vertices.length/3);vertices.push(pos[v*3],pos[v*3+1],pos[v*3+2]+.003);uv.push(0,0);j.push(...bodyJ.subarray(v*4,v*4+4));w.push(...bodyW.subarray(v*4,v*4+4));}}
+      if(index.length)parts.push(part(new Float32Array(vertices),new Float32Array(uv),j,w,index,material('undershirt',null,profile.polo?'#17476a':'#d9dcd1')));
+    }
   }
   if(profile.badge!=='none'){
     const neck=profile.badge==='neck_shield',hanging=profile.badge==='lanyard'||neck,forensic=profile.badge==='forensic',card=!neck&&(hanging||forensic);
@@ -409,13 +444,22 @@ function write(profile,parts,rig){
 }
 // Single-character A/B for authoring. Never write under the project or refresh Godot imports.
 if(mode==='--portrait-trial'){
-  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm | hairTailCompress=factor | hairTint=#RRGGBB | browTint=#RRGGBB | hatBandTint=#RRGGBB [more edits ...]');
+  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm | hairTailCompress=factor | hairTint=#RRGGBB | browTint=#RRGGBB | hatBandTint=#RRGGBB | rimlessGlasses=true | glassesTint=#RRGGBB | cleanPoloCollar=true [more edits ...]');
   const variant=structuredClone(subject), used=new Set();
   for(const edit of args.slice(2)){
     const match=/^([^=]+)=(.+)$/.exec(edit);
     if(!match||used.has(match[1]))throw Error('Invalid or repeated edit: '+edit);
     const [,name,value]=match;used.add(name);
-    if(name==='hatBandTint'){
+    if(name==='cleanPoloCollar'){
+      if(!subject.polo||!['true','false'].includes(value))throw Error('Collar trial requires an existing polo profile and a boolean cleanPoloCollar');
+      variant.cleanPoloCollar=value==='true';
+    }else if(name==='rimlessGlasses'){
+      if(!subject.glasses||!['true','false'].includes(value))throw Error('Rimless trial requires an existing glasses profile and a boolean rimlessGlasses');
+      variant.rimlessGlasses=value==='true';
+    }else if(name==='glassesTint'){
+      if(!subject.glasses||!/^#[0-9a-f]{6}$/i.test(value))throw Error('Glasses tint requires an existing glasses profile and #RRGGBB');
+      variant.glassesColor=value;
+    }else if(name==='hatBandTint'){
       if(subject.hat!=='fedora01'||!/^#[0-9a-f]{6}$/i.test(value))throw Error('Hat band requires the pinned fedora01 and #RRGGBB');
       variant.hatBandTint=value;
     }else if(name==='hairTint'||name==='browTint'){
@@ -463,9 +507,9 @@ if(mode==='--portrait-trial'){
     return tex===undefined?null:g.images[g.textures[tex].source].uri;
   };
   const layout=g=>JSON.stringify([g.nodes.map(n=>[n.name,n.children,n.mesh,n.skin]),g.skins.map(s=>s.joints),
-    g.animations.map(a=>[a.name,a.channels]),g.meshes.map(m=>[m.name,m.primitives.map(p=>!sameHair&&g.materials[p.material].name==='hair'?'hair':used.has('hatBandTint')&&g.materials[p.material].name==='hat'?'hat':[g.accessors[p.indices].count,g.accessors[p.attributes.POSITION].count])]),
+    g.animations.map(a=>[a.name,a.channels]),g.meshes.map(m=>[m.name,m.primitives.map(p=>!sameHair&&g.materials[p.material].name==='hair'?'hair':used.has('hatBandTint')&&g.materials[p.material].name==='hat'?'hat':used.has('cleanPoloCollar')&&g.materials[p.material].name==='undershirt'?'undershirt':[g.accessors[p.indices].count,g.accessors[p.attributes.POSITION].count])]),
     g.materials.map(m=>{
-      if((used.has('hairTint')&&m.name==='hair')||(used.has('browTint')&&m.name==='eyebrows')){
+      if((used.has('hairTint')&&m.name==='hair')||(used.has('browTint')&&m.name==='eyebrows')||(used.has('glassesTint')&&m.name==='glasses-frame')){
         return {...m,pbrMetallicRoughness:{...m.pbrMetallicRoughness,baseColorFactor:'trial tint'}};
       }
       return m;

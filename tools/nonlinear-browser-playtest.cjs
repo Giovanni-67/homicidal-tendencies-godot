@@ -3,8 +3,26 @@ const fs=require('node:fs/promises');const path=require('node:path');const asser
 // Missing Sample -> supervised Mile Nine follow-up -> witnessed Second
 // Signature ending, including every chapter's save/reload check.
 const fullCampaign=process.argv.includes('--full-campaign');
+const resumeForensics=process.argv.includes('--resume-forensics');
+const resumeFreshReset=process.argv.includes('--resume-fresh-reset');
+const compactForensics=process.argv.includes('--forensics-compact');
+const resumeAftermath=process.argv.includes('--forensics-aftermath-only')&&resumeForensics;
+if(compactForensics&&resumeAftermath){console.error('Compact lab and aftermath replay must be independent');process.exit(2);}
+if(compactForensics&&!resumeForensics){console.error('--forensics-compact requires --resume-forensics');process.exit(2);}
+if(resumeFreshReset){
+ const allowed=new Set(['--serve-local','--resume-fresh-reset']);
+ const conflict=process.argv.slice(2).find(x=>!allowed.has(x));
+ if(conflict||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!process.env.TEST_PORT||!process.argv.includes('--serve-local')){console.error('Fresh-reset acceptance requires an earned local TEST_STORAGE_STATE, its TEST_PORT, --serve-local and no other route flags:',conflict||'profile, storage or port');process.exit(2);}
+}
+// Focused optional lab acceptance from a genuinely earned local campaign checkpoint.
+// No records are assigned or edited by this route; TEST_PORT must match the saved origin.
+if(resumeForensics){
+ const conflict=['--full-campaign','--resume-fresh-reset','--resume-story','--resume-wetland','--wetland','--finish-wetland','--wrong','--story','--reactive','--audio','--forensics-hosted','--forensics-recovery','--forensics-profile-only','--travel-cycles','--exercise-roundtrip','--restart-in-field','--settings-test','--interiors','--layout','--polish'].find(x=>process.argv.includes(x));
+ if(conflict||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!process.env.TEST_PORT||!process.argv.includes('--serve-local')||process.argv.slice(2).some(x=>/^https?:/.test(x))){console.error('Optional lab resume requires TEST_STORAGE_STATE, matching TEST_PORT, --serve-local and no alternate-route flags. Conflict:',conflict||'profile, storage, port or URL');process.exit(2);}
+ if(!process.argv.includes('--forensics'))process.argv.push('--forensics');
+}
 if(fullCampaign){
- const forbidden=['--resume-wetland','--resume-story','--decision-checkpoint','--preparation-checkpoint','--finish-wetland','--private-story','--wrong','--restart-in-field','--travel-cycles','--exercise-roundtrip','--settings-test','--audio','--forensics','--interiors','--layout','--polish','--reactive','--ending-only'];
+ const forbidden=['--resume-fresh-reset','--resume-forensics','--resume-wetland','--resume-story','--decision-checkpoint','--preparation-checkpoint','--finish-wetland','--private-story','--wrong','--restart-in-field','--travel-cycles','--exercise-roundtrip','--settings-test','--audio','--forensics','--interiors','--layout','--polish','--reactive','--ending-only'];
  const conflict=forbidden.find(flag=>process.argv.includes(flag));
  if(process.env.TEST_STORAGE_STATE||process.env.TEST_PROFILE||conflict||process.argv.slice(2).some(arg=>/^https?:/.test(arg))){
   console.error('Full campaign requires a fresh browser context, the local export and no resume/alternate-route flags. Conflict:',conflict||'profile, storage or URL');process.exit(2);
@@ -12,7 +30,7 @@ if(fullCampaign){
  for(const flag of ['--serve-local','--wetland','--wetland-caught','--story'])if(!process.argv.includes(flag))process.argv.push(flag);
 }
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
-(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || (fullCampaign?path.join('.playtest','campaign-'+Date.now()):'.playtest'));await fs.mkdir(out,{recursive:true});if(fullCampaign)await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:false,stages:[]},null,2));const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:1440,height:900}}):await b.newContext({viewport:{width:1440,height:900},...(process.env.TEST_STORAGE_STATE?{storageState:process.env.TEST_STORAGE_STATE}:{})});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
+(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || (fullCampaign?path.join('.playtest','campaign-'+Date.now()):'.playtest'));await fs.mkdir(out,{recursive:true});if(fullCampaign)await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:false,stages:[]},null,2));const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:compactForensics?1280:1440,height:compactForensics?800:900}}):await b.newContext({viewport:{width:compactForensics?1280:1440,height:compactForensics?800:900},...(process.env.TEST_STORAGE_STATE?{storageState:process.env.TEST_STORAGE_STATE}:{})});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
 const state=()=>p.locator('canvas').getAttribute('data-game-state').then(JSON.parse);const shot=async n=>{await p.waitForTimeout(200);await p.screenshot({path:path.join(out,n+'.png')});};const choose=async n=>{for(let i=0;i<n;i++)await p.keyboard.press('Tab');await p.keyboard.press('Enter');await p.waitForTimeout(300)};const walk=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k);await p.waitForTimeout(100)};
 async function go(axis,target){
  console.log('GO',axis,target);
@@ -36,6 +54,81 @@ async function go(axis,target){
 let mx=0,my=0;async function turn(yaw,pitch){for(let attempt=0;attempt<3;attempt++){await p.waitForTimeout(150);const v=await state();if(Math.abs(v.yaw-yaw)<0.025&&Math.abs(v.pitch-pitch)<0.025)return;mx+=(v.yaw-yaw)/0.002;my+=(v.pitch-pitch)/0.002;await Promise.race([p.mouse.move(mx,my),new Promise((_,reject)=>setTimeout(()=>reject(Error("Mouse event timed out")),5000))]);await p.waitForTimeout(200);}const got=await state();assert(Math.abs(got.yaw-yaw)<0.05,'Mouse yaw failed '+JSON.stringify(got));}
 turn.pointerAt=(x,y)=>{mx=x;my=y;};
 async function pick(label){await p.waitForFunction(label=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).choices.includes(label),label);const labels=(await state()).choices;const i=labels.indexOf(label);assert(i>=0,'Missing choice '+label+' '+JSON.stringify(labels));await choose(i);}
+function assertFreshCase(s){
+ assert.equal(s.location,'metro');assert.equal(s.stage,0);assert.equal(s.trust,2);
+ assert.deepEqual(s.evidence,[]);assert.deepEqual(s.comparisons,[]);
+ assert.equal(s.accused,false);assert.equal(s.corrected,false);
+ assert.deepEqual(s.wetland,{version:1,evidence:[],compared:false,premature:false,finding:false,completed:false,escorted:false,seen:false,catches:0,location:'metro'});
+ assert.deepEqual(s.story,{version:1,evidence:[],compared:false,reviewed:false,rash:false,misjudged:false,approach:'',beat:0,outcome:'',reactions:[],repaired:false,ended:false});
+ assert.deepEqual(s.relationships,{version:1,rapport:{batista:0,debra:0,doakes:0,masuka:0},responses:[],offered:[],pending:''});
+ assert.deepEqual(s.forensics,{version:1,findings:[],comparisons:[],rejected:false,submitted:false,corrected:false});
+ assert.deepEqual(s.social,{version:1,suspicion:0,scrutiny:0,actions_recorded:0,question_pending:false,questions_answered:0,work_credits:[],allegation_noted:false,exercise_carried:false,exercise_seen:false,exercise_caught:false,exercise_completed:false,exercise_unobserved:false,exercise_catches:0,forensic_events:[]});
+}
+const controlsRecord=()=>p.evaluate(()=>localStorage.getItem('homicidal-tendencies-godot.controls.v1'));
+async function waitDialog(dialog){await p.waitForFunction(d=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).dialog===d,dialog);}
+async function settings150(remap=false){
+ await pick('Settings and controls');await waitDialog('SETTINGS');
+ let current=Number((await state()).body.match(/Text: (\d+)%/)?.[1]);assert(current>=100&&current<=150);
+ const textChoice='Text size: cycle 100-150%';
+ let cycled=false;
+ while(current!==150){
+  const next=current+10; if(!cycled)await pick(textChoice);else await p.keyboard.press('Enter');
+  await p.waitForFunction(percent=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).body.includes('Text: '+percent+'%'),next);
+  current=next;cycled=true;
+ }
+ if(remap){
+  if(cycled){await p.keyboard.press('Shift+Tab');await p.keyboard.press('Enter');}
+  else await pick('Change keybindings');
+  await waitDialog('KEYBINDINGS');
+  await lookBindingsPage();
+  const right=(await state()).choices.find(x=>x.startsWith('Turn right:'));
+  assert(right,'Keyboard look settings must be accessible');
+  if(!/^Turn right:\s*L$/i.test(right)){await pick(right);await waitDialog('PRESS A KEY');await p.keyboard.press('l');await waitDialog('KEYBINDINGS');await lookBindingsPage();}
+  assert((await state()).choices.some(x=>/^Turn right:\s*L$/i.test(x)),'Remapped turn-right L must be shown');
+  await p.keyboard.press('Escape');await waitDialog('SETTINGS');
+ }
+ await p.keyboard.press('Escape');await waitDialog('HOMICIDAL TENDENCIES');
+}
+async function lookBindingsPage(){
+ for(let i=0;i<3;i++){
+  const s=await state();if(s.choices.some(x=>x.startsWith('Turn right:')))return;
+  const old=JSON.stringify(s.choices);await pick('More controls');
+  await p.waitForFunction(previous=>{const next=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return next.dialog==='KEYBINDINGS'&&JSON.stringify(next.choices)!==previous;},old);
+ }
+ throw Error('Keyboard look bindings page unavailable');
+}
+async function assertSavedControls150(){
+ await pick('Settings and controls');await waitDialog('SETTINGS');assert.match((await state()).body,/Text: 150%/);
+ await pick('Change keybindings');await waitDialog('KEYBINDINGS');await lookBindingsPage();
+ assert((await state()).choices.some(x=>/^Turn right:\s*L$/i.test(x)),'Remapped keyboard look must survive restart and reload');
+ await p.keyboard.press('Escape');await waitDialog('SETTINGS');await p.keyboard.press('Escape');await waitDialog('HOMICIDAL TENDENCIES');
+}
+async function confirmFreshReset(){
+ await pick('Start a fresh investigation');await waitDialog('REOPEN THE CASE?');
+ await pick('Start fresh case');
+ await p.waitForFunction(()=>{const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.dialog==='HOMICIDAL TENDENCIES'&&s.location==='metro'});
+ assertFreshCase(await state());
+}
+async function resetFromEarnedCheckpoint(){
+ const before=await state(),checkpointBytes=await fs.readFile(process.env.TEST_STORAGE_STATE);
+ const storage=JSON.parse(checkpointBytes);
+ assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Checkpoint origin must match TEST_PORT');
+ assert.equal(before.stage,5,'Require a completed earned original case');
+ assert(before.evidence.length>0&&before.social.work_credits.length>0,'Require prior real case work to distinguish a reset from an empty baseline');
+ const provenance={entry:'targeted reset replay from supplied local campaign checkpoint, not fresh campaign',checkpointFile:path.basename(process.env.TEST_STORAGE_STATE),checkpointSha256:require('node:crypto').createHash('sha256').update(checkpointBytes).digest('hex'),caseProgressInjectedByRoute:false,before:{stage:before.stage,location:before.location,caseEvidenceCount:before.evidence.length,fieldCompleted:before.wetland.completed,storyEvidenceCount:before.story.evidence.length,storyOutcome:before.story.outcome,forensicFindingsCount:before.forensics.findings.length,workCreditsCount:before.social.work_credits.length}};
+ await settings150(true);
+ const prefs=await controlsRecord();assert(typeof prefs==='string'&&prefs.length>0,'Actual remap/scale must have been durably saved');
+ await pick('Start a fresh investigation');await waitDialog('REOPEN THE CASE?');await pick('Keep current case');await waitDialog('HOMICIDAL TENDENCIES');
+ assert.equal((await state()).stage,before.stage);assert.deepEqual((await state()).evidence,before.evidence);
+ await confirmFreshReset();assert.equal(await controlsRecord(),prefs,'Reset must preserve the existing controls record');
+ await shot('confirmed-fresh-title');
+ await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,{timeout:60000});await waitDialog('HOMICIDAL TENDENCIES');
+ assertFreshCase(await state());assert.equal(await controlsRecord(),prefs,'Fresh-case reload must preserve controls exactly');
+ await assertSavedControls150();
+ await shot('reloaded-fresh-title');
+ provenance.after={stage:0,location:'metro',allProgressSidecarsFresh:true,controlsPreserved:true,textScale:150,remappedTurnRight:'L',reloadVerified:true,cancelPreservedOriginalCase:true};
+ await fs.writeFile(path.join(out,'fresh-reset-results.json'),JSON.stringify(provenance,null,2));
+}
 async function doc(id){
  await turn(0,-.1);
  await go(0,-5.3);await go(2,.0);
@@ -100,6 +193,20 @@ let local;try{
  if(process.argv.includes("--audio"))await require("./audio-browser-route.cjs").installProbe(p);
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
+ if(resumeFreshReset){await resetFromEarnedCheckpoint();assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);console.log('EARNED CHECKPOINT FRESH-RESET AND CONTROLS RELOAD PASS');return;}
+ if(resumeForensics){
+  const start=await state(),checkpointBytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(checkpointBytes);
+  assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Checkpoint origin must match TEST_PORT');
+  assert.equal(start.stage,5,'Optional lab requires the previously earned completed original case');
+  assert.equal(start.location,'metro');assert.equal(start.wetland.completed,true);
+  if(resumeAftermath){assert(start.forensics.submitted&&start.forensics.corrected&&start.forensics.rejected);assert(start.forensics.findings.length>0,'Aftermath needs previously earned optional records');}else{assert.deepEqual(start.forensics.findings,[]);assert.equal(start.forensics.submitted,false);}
+  const provenance={entry:resumeAftermath?'targeted aftermath replay from supplied earned corrected optional-lab checkpoint; no examination replay':'resumed saved local campaign checkpoint, not a fresh campaign',checkpointFile:path.basename(process.env.TEST_STORAGE_STATE),checkpointSha256:require('node:crypto').createHash('sha256').update(checkpointBytes).digest('hex'),origin:new URL(local.url).origin,stage:start.stage,wetlandComplete:start.wetland.completed,storyOutcome:start.story.outcome,caseProgressInjectedByRoute:false};
+  // Companion campaign markers can independently document the checkpoint's origin;
+  // the route never treats a storage snapshot by itself as proof of prior play.
+  try{const companion=JSON.parse(await fs.readFile(path.join(path.dirname(process.env.TEST_STORAGE_STATE),'campaign-progress.json'),'utf8'));provenance.companionCampaignMarkers=(companion.stages||[]).map(x=>({label:x.label,location:x.location,stage:x.stage,wetlandComplete:x.wetlandComplete}));}catch(e){if(e.code!=='ENOENT')throw e;provenance.companionCampaignMarkers=[];}
+  await fs.writeFile(path.join(out,'forensic-entry.json'),JSON.stringify(provenance,null,2));
+  if(compactForensics)await settings150(false);
+ }
  if(fullCampaign){
   const start=await state();
   assert.equal(start.stage,0,'Fresh campaign starts with Missing Sample');
@@ -113,7 +220,7 @@ let local;try{
  }
  await choose(0);
  await shot('initial-gameplay');
- const wrong=process.argv.includes('--wrong');const resume=process.argv.includes('--resume-wetland')||process.argv.includes('--resume-story');if(!resume){
+ const wrong=process.argv.includes('--wrong');const resume=resumeForensics||process.argv.includes('--resume-wetland')||process.argv.includes('--resume-story');if(!resume){
  for(const id of (wrong?['access','duty','transfer','lab','sample','file']:['lab','transfer','file','sample']))await doc(id);
  await npc('doakes');assert((await state()).choices.includes('Question the intact seal and route'));await pick('Ask what you personally observed');await pick('End conversation');
  if(wrong){await p.keyboard.press('j');await pick('File allegation: Voss deliberately diverted the sample');assert.equal((await state()).trust,0);await pick('Review notebook');await pick('Close notebook');}
@@ -181,7 +288,7 @@ let local;try{
  }
  if(process.argv.includes('--finish-wetland')){await npc('batista');await pick('Submit Mile Nine follow-up finding');assert((await state()).wetland.completed);await shot('wetland-complete');await pick('End conversation');await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert((await state()).wetland.completed);assert.equal((await state()).stage,5);}
  if(process.argv.includes('--audio'))await require('./audio-browser-route.cjs').run({p,c,state,choose,pick,go,turn,shot,out,profile});
- if(process.argv.includes('--forensics'))await require('./forensic-browser-route.cjs')({p,c,state,choose,pick,go,turn,shot,out});
+ if(process.argv.includes('--forensics'))await require('./forensic-browser-route.cjs')({p,c,state,choose,pick,go,turn,npc,shot,out});
  if(process.argv.includes('--interiors'))await require('./interior-browser-route.cjs')({p,c,state,pick,go,turn,shot,out});
  if(process.argv.includes('--layout'))await require('./layout-browser-route.cjs')({p,c,state,pick,go,turn,shot,out});
  if(process.argv.includes('--polish'))await require('./polish-browser-route.cjs')({p,c,state,pick,go,turn,shot,out,doc});
@@ -207,11 +314,13 @@ let local;try{
  if(process.argv.includes('--restart-in-field')){
   await turn(0,-.1);await go(0,-5.3);await go(2,0);await go(0,3.05);await go(2,9.5);await go(0,5.2);await turn(Math.PI,0);await p.keyboard.press('e');await pick('Travel to Mile Nine');
   await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).guard);
-  await p.keyboard.press('Escape');await pick('Main menu');await pick('Start a fresh investigation');await pick('Start fresh case');
+  const priorControls=await controlsRecord(),priorInteract=(await state()).interact;
+  assert((await state()).social.work_credits.length>0,'Original play must have earned work credits before resetting');
+  await p.keyboard.press('Escape');await pick('Main menu');await confirmFreshReset();
   await p.waitForFunction(()=>{const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.dialog==='HOMICIDAL TENDENCIES'&&s.location==='metro'});
-  assert.equal((await state()).stage,0);assert.deepEqual((await state()).evidence,[]);assert.deepEqual((await state()).wetland.evidence,[]);assert(!(await state()).wetland.completed);
+  assertFreshCase(await state());assert.equal((await state()).interact,priorInteract);assert.equal(await controlsRecord(),priorControls);
   await choose(0);await p.keyboard.press('e');await p.waitForTimeout(300);assert.match((await state()).dialog,/CHAIN OF CUSTODY/);await shot('fresh-case-at-desk');
-  await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assert.equal((await state()).stage,0);assert.equal((await state()).location,'metro');assert.deepEqual((await state()).wetland.evidence,[]);
+  await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});assertFreshCase(await state());assert.equal((await state()).interact,priorInteract);assert.equal(await controlsRecord(),priorControls);
  }
  const travelCycles=[];
  if(process.argv.includes('--travel-cycles')){

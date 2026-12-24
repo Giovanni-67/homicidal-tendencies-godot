@@ -115,6 +115,26 @@ Both matching profiles reproduced final GLBs byte-for-byte as new scratch baseli
 
 ### Longer-term art decisions
 
+### Masuka and Doakes: fitted accessory and polo neckline
+
+Masuka's round, dark frames were much heavier than the reference's small rimless-style glasses. Their temple arms also stopped visibly in front of the ears. The approved option replaces the lens edges with fine 0.55 mm rounded rectangular wires (no opaque surface over the eyes), brushed neutral metal, and narrow head-bound temples that follow the fitted lateral ear and hook around it. Nearest sampled temple-end-to-ear model distance improves from 19.34 mm to 10.04 mm. The front, profile and walk-frame renders preserve the face, glasses alignment and original costume.
+
+```sh
+node tools/build_cast.mjs --portrait-trial masuka rimlessGlasses=true 'glassesTint=#8c887a'
+```
+
+Promoted GLB SHA-256 `00b124328121348c194d41b1641607397f73aeb7ef07c57d693ce222b7d19a7b`, 1,793,472 bytes (+104), 38,297 triangles, unchanged material count, no face deformation or texture changes.
+
+Doakes's navy polo inset used a triangle-centroid selection that left a sawtooth perimeter around his neckline. The approved option clips the original skinned torso triangles against the inset boundaries with interpolated weights and welds repeated vertices. The neckline now follows a clean fitted line; its visible inset top is precisely 1.50766 m rather than the previous jagged 1.52932 m maximum. Rest/walk front and profile renders show a smooth edge with no new exposed gaps.
+
+```sh
+node tools/build_cast.mjs --portrait-trial doakes cleanPoloCollar=true
+```
+
+Promoted GLB SHA-256 `b701bc22d539fbded54d1f30166a23bcf83ec4f7e46ca8823cd67a9dfca0c87e`, 1,741,628 bytes (-24,596), 37,187 triangles (+36), unchanged material count. Both models' bind-space full bounds are exactly unchanged. Their inverse bind matrices, five animation sampler arrays, texture hashes and every nonedited mesh are byte-identical to their baselines, so no skin repaint, audio or other cast changes are required. Reversing the options in a new scratch comparison regenerated both previous and promoted models byte-for-byte. The runtime cast inventory totals 30,614,729 bytes and the canonical asset verifier passes. Harry's existing gray shirt/older silhouette needs bespoke reference art rather than another generic profile edit.
+
+### Bespoke art remains
+
 1. **Dexter's hairline:** Compare the front fringe and temple transition against the supplied portrait. If volume shifts still read as a cap, hand-shape the part and fringe or adjust the hair-card alpha texture, rather than layering on more jaw morphs.
 2. **Matthews versus Lundy:** Compare both untextured heads at equal portrait crop and in strict profile before tuning the existing brow, nose-depth and chin controls. Use the older gray swept hair versus receding crown as a separate silhouette cue; don't use an extra tie or a color shift to claim new facial likeness.
 3. **Motion after resting portraits:** If character-specific blinks are needed, prototype one existing source eyelid target against the fitted eyeballs on one rig. Verify eye clearance, facial paint and browser GLB cost before introducing any animation system. A rig-only posture adjustment cannot substitute for an eyelid or jaw shape.

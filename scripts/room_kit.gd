@@ -206,7 +206,7 @@ func imported(path: String, pos: Vector3, desired_width: float, desired_height: 
 	# Only these reviewed stationary props have many distinct opaque meshes
 	# with shared materials. Keep all transparent/mixed visuals independent
 	# so per-object glass ordering cannot change.
-	if path.ends_with("/keyboard-detailed.glb") or path.ends_with("/chemistry_set_1k.gltf") or path.ends_with("/vintage_microscope_1k.gltf"):
+	if path.ends_with("/keyboard-detailed.glb") or path.ends_with("/metal_office_desk_1k.gltf") or path.ends_with("/chemistry_set_1k.gltf") or path.ends_with("/vintage_microscope_1k.gltf"):
 		compact_opaque_model(model,path)
 	if bounds.size.x > 0.001:
 		var factor := desired_height / bounds.size.y if desired_height > 0.0 else desired_width / bounds.size.x

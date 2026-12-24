@@ -68,6 +68,35 @@ func verify() -> void:
 	screen.select("scope");await process_frame;await process_frame
 	check(not screen.uses_stacked_layout(1280,1.5) and screen.uses_stacked_layout(1024,1.5),"Desktop enlarged view keeps specimen and controls together; narrower view stacks")
 	check(screen.split_rows[0].vertical==screen.uses_stacked_layout(screen.get_viewport_rect().size.x,1.5) and screen.widgets.record_slide.get_theme_font_size("font_size")>=25,"Enlarged controls use the viewport-aware layout and text size")
+	# Real layout regression: wrapped HBox actions used to become a 16px-wide
+	# column of letters, pushing the workbench and footer below the viewport.
+	# Exercise every tab at a 1280x800 logical viewport, rather than testing
+	# the layout policy alone. The normal project scales its 1440x900 canvas.
+	var original_logical_size:=root.content_scale_size
+	root.content_scale_size=Vector2i(1280,800)
+	await process_frame
+	for page in ["scope","object","photos","records","report"]:
+		screen.select(page)
+		await process_frame
+		await process_frame
+		var visible_rect: Rect2=screen.get_viewport_rect()
+		var close_rect: Rect2=screen.widgets.close.get_global_rect()
+		check(visible_rect.size==Vector2(1280,800),"Compact layout regression actually uses 1280x800 logical viewport")
+		check(visible_rect.encloses(screen.get_global_rect()) and visible_rect.encloses(screen.message.get_global_rect()),"Whole workbench and status remain in viewport at 150%: "+page)
+		check(close_rect.size.x>200 and close_rect.size.y<100 and visible_rect.encloses(close_rect),"Close action retains a readable width and stays visible: "+page)
+		for nav_id in ["scope","object","photos","records","report","harry"]:
+			check(visible_rect.encloses(screen.widgets[nav_id].get_global_rect()),"Navigation stays visible: "+nav_id)
+		if page=="photos":
+			var toggle_rect: Rect2=screen.widgets.photo_detail.get_global_rect()
+			check(toggle_rect.size.x>200 and toggle_rect.size.y<100,"Photo toolbar action cannot collapse into a tall narrow column")
+		if page=="records":
+			var scroll: ScrollContainer=screen.content.get_parent()
+			screen.widgets.lab_notes.grab_focus()
+			await process_frame
+			await process_frame
+			check(scroll.get_global_rect().encloses(screen.widgets.lab_notes.get_global_rect()),"Keyboard focus scrolls the last records action into view at 150%")
+	root.content_scale_size=original_logical_size
+	await process_frame
 	game.settings.text_scale=initial_scale
 	game.forensic_screen.select("object");await process_frame
 	var view=game.forensic_screen.viewport
