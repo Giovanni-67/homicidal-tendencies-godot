@@ -1,10 +1,10 @@
 extends "res://scripts/room_kit.gd"
 func _ready() -> void:
-	lighting(true)
-	var floor_mat := Surfaces.surface("oak",Color("e2cda4"))
+	apartment_daylight()
+	var floor_mat := Surfaces.surface("oak",Color("c5c1b2"))
 	box(Vector3(0,-.12,0),Vector3(18,.2,14),floor_mat,true)
 	var wall := wall_finish()
-	wall.albedo_color=Color("c3c0ab")
+	wall.albedo_color=Color("d0ccc0")
 	for x in [-9,9]:box(Vector3(x,1.5,0),Vector3(.15,3,14),wall,true)
 	box(Vector3(0,1.5,7),Vector3(18,3,.15),wall,true)
 	# North windows are actual wall openings so the shutters cast sunlight.
@@ -14,17 +14,21 @@ func _ready() -> void:
 	var glazing:=material(Color(.72,.8,.77,.08))
 	glazing.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	glazing.cull_mode=BaseMaterial3D.CULL_DISABLED
-	glazing.roughness=.24
+	glazing.roughness=.60
+	glazing.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
+	var painted_shutter:=material(Color("d8d7c8"))
+	painted_shutter.roughness=.87
+	painted_shutter.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
 	for window in [[-6.65,4.12],[-2.25,4.32],[2.25,4.32],[6.65,4.12]]:
 		var x: float=window[0];var opening: float=window[1]
 		box(Vector3(x,.94,-6.95),Vector3(opening+.2,.1,.24),paper)
 		for i in range(15):
-			var blade:=box(Vector3(x,1.05+i*.115,-6.92),Vector3(opening-.04,.025,.13),paper)
+			var blade:=box(Vector3(x,1.05+i*.115,-6.92),Vector3(opening-.04,.025,.13),painted_shutter)
 			blade.rotation.x=-.49
 		# Paired shutter leaves sit in front of the glass. The stiles meet the
 		# sill and header and mask the continuous blades where the leaves meet.
 		for offset in [-opening*.5,0.0,opening*.5]:
-			box(Vector3(x+offset,1.85,-6.92),Vector3(.075,1.78,.15),paper)
+			box(Vector3(x+offset,1.85,-6.92),Vector3(.075,1.78,.15),painted_shutter)
 		for offset in [-opening*.25,opening*.25]:
 			box(Vector3(x+offset,1.85,-6.855),Vector3(.023,1.64,.025),cream)
 		var pane:=box(Vector3(x,1.85,-7.01),Vector3(opening+.05,1.9,.025),glazing,true)
@@ -32,7 +36,10 @@ func _ready() -> void:
 		pane.get_node("Solid").collision_layer=1
 		box(Vector3(x,2.76,-6.96),Vector3(opening+.2,.12,.12),paper)
 	for x in [-8.94,8.94]:box(Vector3(x,1.5,-6.97),Vector3(.2,3,.16),paper,true)
-	box(Vector3(0,3.075,0),Vector3(18,.15,14),cream)
+	var ceiling_paint:=material(Color("e0ded4"))
+	ceiling_paint.roughness=.97
+	ceiling_paint.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
+	box(Vector3(0,3.075,0),Vector3(18,.15,14),ceiling_paint)
 	fan(Vector3(-3,2.8,-1.8))
 	# Signature white open divider; the unseen apartment layout is inferred.
 	var shelf := box(Vector3(1.8,.2,.6),Vector3(5.4,.07,.52),paper)
@@ -57,9 +64,11 @@ func _ready() -> void:
 	rug_field.name="LivingRugField"
 	var sofa:=interior("sofa_02",Vector3(-5.2,0,-4.7),2.4)
 	sofa.name="LivingSofa";prop_collision(sofa)
+	soften_upholstery(sofa,"sofa_02")
 	var seat:=interior("modern_arm_chair_01",Vector3(-2.8,0,-4.3),.9,-.8)
 	seat.name="loungeChair"
 	prop_collision(seat)
+	soften_upholstery(seat,"pillow")
 	var table:=interior("modern_coffee_table_01",Vector3(-4.8,0,-2.9),0,PI/2,.43)
 	table.name="tableCoffee"
 	prop_collision(table)
@@ -74,22 +83,23 @@ func _ready() -> void:
 	interior("potted_plant_04",Vector3(-5.8,top_of(console),-6.3),.28)
 	furnishing("books",Vector3(-4.7,top_of(console),-6.3),.4)
 	furnishing("lampRoundFloor",Vector3(-1.6,0,-5.9),.55)
-	task_light(Vector3(-1.6,1.5,-5.9),true)
-	task_light(Vector3(-7.9,1.5,-3),true)
-	task_light(Vector3(-7,1.2,-4.4),true)
+	apartment_practical(Vector3(-1.6,1.3,-5.9),.09)
+	apartment_practical(Vector3(-7.08,side_top+.3,-4.45),.075)
 	# A reading corner gives the bedroom partition's lounge face a domestic purpose.
 	var reading:=interior("modern_arm_chair_01",Vector3(1.8,0,-4.8),.9,-PI/2)
 	prop_collision(reading)
+	soften_upholstery(reading,"pillow")
 	var reading_table:=interior("side_table_01",Vector3(1.8,0,-3.6),.55)
 	prop_collision(reading_table)
 	furnishing("books",Vector3(1.70,top_of(reading_table),-3.54),.22)
 	furnishing("lampRoundTable",Vector3(1.93,top_of(reading_table),-3.69),.23)
-	task_light(Vector3(1.95,1.1,-3.6),true)
+	apartment_practical(Vector3(1.93,top_of(reading_table)+.24,-3.69),.075)
 	notice_board(Vector3(3.92,1.9,-4.7),"sailing_study.svg","Lounge sailing print",Vector2(1.65,1.2),-PI/2)
 	notice_board(Vector3(3.92,1.9,-2.4),"botanical_study.svg","Lounge botanical print",Vector2(.95,1.2),-PI/2)
 	# Entry writing desk and chrome visitor chair.
-	box(Vector3(-5.5,.78,3),Vector3(2.2,.07,.85),wood,true)
-	for x in [-6.4,-4.6]:box(Vector3(x,.39,3),Vector3(.045,.78,.65),dark)
+	box(Vector3(-5.5,.78,3),Vector3(2.2,.07,.85),Surfaces.surface("oak",Color("c3b8a3")),true)
+	var desk_support:=material(Color("59605a"))
+	for x in [-6.4,-4.6]:box(Vector3(x,.39,3),Vector3(.045,.78,.65),desk_support)
 	chair(Vector3(-5.5,0,4))
 	personal_notebook()
 	interact("home_notes","Review personal case notes",Vector3(-5.5,.92,3.1),Vector3(.5,.18,.4))
@@ -97,8 +107,22 @@ func _ready() -> void:
 	interact("home_phone","Check the telephone",Vector3(-4.8,.98,3),Vector3(.35,.25,.3))
 	desktop_prop("monitor",Vector3(-6.2,.825,2.75),.5)
 	desktop_prop("keyboard-detailed",Vector3(-6.2,.825,3.05),.35)
-	interior("desk_lamp_arm_01",Vector3(-4.65,.825,2.83),0,PI/2,.62)
-	task_light(Vector3(-4.8,1.25,2.9),true)
+	var desk_lamp:=interior("desk_lamp_arm_01",Vector3(-4.65,.825,2.83),0,PI/2,.62)
+	for visual in desk_lamp.find_children("*","MeshInstance3D",true,false):
+		for i in visual.mesh.get_surface_count():
+			var original: Material=visual.get_active_material(i)
+			if original is StandardMaterial3D and original.emission_enabled:
+				var shade: StandardMaterial3D=original.duplicate()
+				shade.emission_energy_multiplier=.35
+				visual.set_surface_override_material(i,shade)
+	var desk_glow:=SpotLight3D.new()
+	desk_glow.position=Vector3(-5.0,1.25,2.9)
+	desk_glow.rotation.x=-PI/2
+	desk_glow.light_color=Color("fff0d8")
+	desk_glow.light_energy=.10
+	desk_glow.spot_range=1.2
+	desk_glow.spot_angle=55.0
+	add_child(desk_glow)
 	var entry_storage:=interior("modern_wooden_cabinet",Vector3(-8.5,0,3.8),1.7,PI/2)
 	prop_collision(entry_storage)
 	furnishing("books",Vector3(-8.5,top_of(entry_storage),3.5),.35,PI/2)
@@ -166,12 +190,12 @@ func _ready() -> void:
 		var bedside:=interior("side_table_01",Vector3(x,0,-5.7),.55)
 		prop_collision(bedside)
 		furnishing("lampRoundTable",Vector3(x,top_of(bedside),-5.7),.3)
-		task_light(Vector3(x,1.1,-5.7),true)
+		apartment_practical(Vector3(x,top_of(bedside)+.25,-5.7),.075)
 	var dresser:=interior("modern_wooden_cabinet",Vector3(8.5,0,-2.3),1.9,-PI/2)
 	prop_collision(dresser)
 	interior("potted_plant_04",Vector3(8.5,top_of(dresser),-2.8),.25)
 	notice_board(Vector3(4.08,1.9,-3.8),"coastal_print_1","Bedroom coastal study",Vector2(1.2,1.35),PI/2)
-	notice_board(Vector3(-4.1,1.9,6.88),"coastal_print_2","Entry coastal study",Vector2(1.2,1.4),PI)
+	notice_board(Vector3(-8.88,1.83,1.25),"coastal_print_2","Entry coastal study",Vector2(1.2,1.4),PI/2)
 	notice_board(Vector3(-.6,1.9,6.88),"sailing_study.svg","Sailing study",Vector2(1.5,1.1),PI)
 	notice_board(Vector3(4.6,1.95,6.88),"botanical_study.svg","Botanical study",Vector2(1.0,1.3),PI)
 	box(Vector3(-7,1.35,6.9),Vector3(1.25,2.7,.09),wood)
@@ -193,6 +217,50 @@ func _ready() -> void:
 	for z in [-6.88,6.88]:box(Vector3(0,2.965,z),Vector3(17.77,.07,.11),paper)
 	batch_static_boxes()
 	batch_static_props()
+
+func apartment_daylight() -> void:
+	# Shutters and walls should read as painted matte surfaces in cool, softly
+	# warm Miami daylight. Broad diffuse sky bounce carries the room rather
+	# than a bright omni next to each shutter or ceiling.
+	var world:=WorldEnvironment.new()
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("c7d7de")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("e4e7df")
+	env.ambient_light_energy=.42
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	world.environment=env
+	add_child(world)
+	var sun:=DirectionalLight3D.new()
+	sun.rotation_degrees=Vector3(-34,175,0)
+	sun.light_color=Color("fff1dc")
+	sun.light_energy=.52
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=32.0
+	add_child(sun)
+	room_fill(Vector3(-4.0,1.5,-4.9),Color("e5eff4"),.15,7.0,true)
+	room_fill(Vector3(6.2,1.45,-4.9),Color("e5eff4"),.15,5.8,false)
+	room_fill(Vector3(-4.7,1.55,2.9),Color("f6eee0"),.09,5.2,false)
+	room_fill(Vector3(7.7,1.45,3.1),Color("f1eee5"),.15,6.0,false)
+
+func apartment_practical(pos: Vector3, energy: float) -> void:
+	# Warm lamps are visible furnishings, not stage spotlights. Keep the
+	# influence local to the lamp's furniture with no extra shadow passes.
+	room_fill(pos,Color("ffe5c2"),energy,1.75,false)
+
+func soften_upholstery(prop: Node3D, material_name: String) -> void:
+	# Retain the reviewed art's skin, seams, normal maps and silhouette.
+	# Leather and fabric are dielectric, not reflective black chrome.
+	for visual in prop.find_children("*","MeshInstance3D",true,false):
+		for i in visual.mesh.get_surface_count():
+			var original: Material=visual.get_active_material(i)
+			if not original is StandardMaterial3D or material_name not in original.resource_name.to_lower():continue
+			var upholstery: StandardMaterial3D=original.duplicate()
+			upholstery.metallic=0.0
+			upholstery.roughness=.90
+			upholstery.albedo_color=Color(1.12,1.10,1.08)
+			visual.set_surface_override_material(i,upholstery)
 
 func personal_notebook() -> void:
 	# The existing personal-notes interaction stays in exactly the same spot.

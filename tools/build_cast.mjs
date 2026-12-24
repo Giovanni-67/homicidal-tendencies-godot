@@ -24,7 +24,7 @@ if(mode==='--portrait-audit'){
   console.log(JSON.stringify({id:subject.id,bytes:raw.length,rigJoints:doc.skins[0].joints.length,clips:doc.animations.map(a=>a.name),
     runtimeBlendTargets:Math.max(0,...doc.meshes.flatMap(m=>m.primitives.map(p=>p.targets?.length||0))),
     authoredMorphs:subject.morphs,availableOfflineMorphs:meta.shapes.morphs.length,sourceExpressionTargets:meta.shapes.morphs.filter(m=>m.name.startsWith('expr/')).length,
-    hair:subject.hair||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0,hairTempleRecedeMm:subject.hairTempleRecedeMm||0},null,2));
+    hair:subject.hair||null,hairColor:subject.hairColor||null,browColor:subject.browColor||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0,hairTempleRecedeMm:subject.hairTempleRecedeMm||0,hairTailCompress:subject.hairTailCompress??1},null,2));
   process.exit(0);
 }
 const T=await import(pathToFileURL(modulePath));
@@ -203,6 +203,58 @@ function generate(profile){
   if(profile.hair){
     const hair=fitted(profile.hair,p);let index=hair.indices;
     if(profile.hairShape)for(let i=0;i<hair.pos.length;i+=3){hair.pos[i]*=profile.hairShape[0];hair.pos[i+1]=profile.height*.94+(hair.pos[i+1]-profile.height*.94)*profile.hairShape[1];hair.pos[i+2]*=profile.hairShape[2];}
+    // Long hair proxy lengths are editable independently of the scalp fit.
+    // Compress only the hanging portion below jaw/neck; preserve its texture,
+    // vertex skinning and the fitted head/part mesh.
+    if(profile.hairTailCompress!==undefined){
+      const anchor=profile.height*.86,factor=profile.hairTailCompress;
+      const upper=meta.bones.findIndex(b=>b.name.endsWith(':Spine2'));
+      const low=new Set(meta.bones.map((b,i)=>/:(Hips|Spine|Spine1|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg)$/.test(b.name)?i:-1).filter(i=>i>=0));
+      // Sample the fitted shirt's rear envelope in its bind pose. The
+      // compressed tail should follow the upper back, not retain the old
+      // waist-level depth or break through the garment.
+      const rearTriangles=[];
+      if(factor<.85)for(let k=0;k<outfit.indices.length;k+=3){
+        const [a,b,c]=Array.from(outfit.indices.subarray(k,k+3),i=>i*3);
+        const ax=outfit.pos[a],ay=outfit.pos[a+1],az=outfit.pos[a+2],bx=outfit.pos[b],by=outfit.pos[b+1],bz=outfit.pos[b+2],cx=outfit.pos[c],cy=outfit.pos[c+1],cz=outfit.pos[c+2];
+        if(Math.max(ay,by,cy)<profile.height*.69||Math.min(ay,by,cy)>anchor||Math.min(az,bz,cz)>-.02)continue;
+        const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+        if(Math.abs(den)>1e-9)rearTriangles.push([ax,ay,az,bx,by,bz,cx,cy,cz,den]);
+      }
+      const rearAt=(x,y)=>{
+        let rear=Infinity;
+        for(const [ax,ay,az,bx,by,bz,cx,cy,cz,den] of rearTriangles){
+          const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den,w=1-u-v;
+          if(u>=0&&v>=0&&w>=0)rear=Math.min(rear,u*az+v*bz+w*cz);
+        }
+        return rear;
+      };
+      // Fitted waist-length hair can carry hip/thigh/lower-spine weights.
+      // Once the ends sit at the shoulder, those joints must stop driving them.
+      hair.j=new Float32Array(hair.j);hair.w=new Float32Array(hair.w);
+      for(let i=0;i<hair.pos.length;i+=3){
+        const d=anchor-hair.pos[i+1];if(d<=0)continue;
+        const t=Math.min(1,d/.06),smooth=t*t*(3-2*t);
+        hair.pos[i+1]+=d*(1-factor)*smooth;
+        if(factor<.85){
+          if(hair.pos[i+2]<-.02){
+            const rear=rearAt(hair.pos[i],hair.pos[i+1]);
+            const depth=hair.pos[i+2],cap=-profile.height*(.044+.018*Math.min(1,(anchor-hair.pos[i+1])/.15));
+            // Gradually taper the old swept-back width even between garment
+            // triangles, but never move the fitted hair inside a sampled shirt.
+            const target=Number.isFinite(rear)?Math.min(rear-.004,Math.max(cap,rear-.027,depth)):Math.max(cap,depth);
+            hair.pos[i+2]=depth+(target-depth)*smooth;
+          }
+          const start=i/3*4,weights=new Map();
+          for(let k=0;k<4;k++){
+            const j=hair.j[start+k],w=hair.w[start+k],joint=low.has(j)?upper:j;
+            if(w>0)weights.set(joint,(weights.get(joint)||0)+w);
+          }
+          const entries=[...weights.entries()].sort((a,b)=>b[1]-a[1]);
+          for(let k=0;k<4;k++){hair.j[start+k]=entries[k]?.[0]||0;hair.w[start+k]=entries[k]?.[1]||0;}
+        }
+      }
+    }
     // Signed model-space sweep in mm. Keep nape/ear roots anchored; deform the
     // upper front of the existing hair cards together (no new cards or textures).
     if(profile.hairSweepMm||profile.hairFringeLiftMm){
@@ -333,16 +385,23 @@ function write(profile,parts,rig){
 }
 // Single-character A/B for authoring. Never write under the project or refresh Godot imports.
 if(mode==='--portrait-trial'){
-  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm [more edits ...]');
+  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm | hairTailCompress=factor | hairTint=#RRGGBB | browTint=#RRGGBB [more edits ...]');
   const variant=structuredClone(subject), used=new Set();
   for(const edit of args.slice(2)){
     const match=/^([^=]+)=(.+)$/.exec(edit);
     if(!match||used.has(match[1]))throw Error('Invalid or repeated edit: '+edit);
     const [,name,value]=match;used.add(name);
-    if(name==='hairProxy'){
+    if(name==='hairTint'||name==='browTint'){
+      if(!/^#[0-9a-f]{6}$/i.test(value)||name==='hairTint'&&!subject.hair)throw Error('Tint requires an existing hair or brow material and #RRGGBB');
+      variant[name==='hairTint'?'hairColor':'browColor']=value;
+    }else if(name==='hairProxy'){
       const record=meta.proxies.find(m=>m.id===value&&/^hair-/.test(path.basename(m.texture)));
       if(!subject.hair||!record||!fs.existsSync(path.join(source,'prepared-textures',path.basename(record.texture,'.webp')+'.png')))throw Error('Hair proxy requires an existing hair mesh and a prepared pinned hair asset');
       variant.hair=value;
+    }else if(name==='hairTailCompress'){
+      const factor=Number(value);
+      if(subject.hair!=='long01'||!value.trim()||!Number.isFinite(factor)||factor<.22||factor>1)throw Error('Tail compression requires the pinned long01 proxy and a .22..1 factor');
+      variant.hairTailCompress=factor;
     }else if(name==='hairSweepMm'||name==='hairFringeLiftMm'||name==='hairTempleRecedeMm'){
       const mm=Number(value), limit=name==='hairFringeLiftMm'?48:24;
       if(!subject.hair||!value.trim()||!Number.isFinite(mm)||Math.abs(mm)>limit)throw Error('Hair edit requires a hair mesh and -'+limit+'..'+limit+' mm');
@@ -378,7 +437,12 @@ if(mode==='--portrait-trial'){
   };
   const layout=g=>JSON.stringify([g.nodes.map(n=>[n.name,n.children,n.mesh,n.skin]),g.skins.map(s=>s.joints),
     g.animations.map(a=>[a.name,a.channels]),g.meshes.map(m=>[m.name,m.primitives.map(p=>!sameHair&&g.materials[p.material].name==='hair'?'hair':[g.accessors[p.indices].count,g.accessors[p.attributes.POSITION].count])]),
-    g.materials,g.images.map(image=>!sameHair&&image.uri===hairUri(g)?'trial hair':image),
+    g.materials.map(m=>{
+      if((used.has('hairTint')&&m.name==='hair')||(used.has('browTint')&&m.name==='eyebrows')){
+        return {...m,pbrMetallicRoughness:{...m.pbrMetallicRoughness,baseColorFactor:'trial tint'}};
+      }
+      return m;
+    }),g.images.map(image=>!sameHair&&image.uri===hairUri(g)?'trial hair':image),
     Object.entries(g.extras.textureHashes).filter(([k])=>sameHair||k!==hairUri(g))]);
   if(layout(before.g)!==layout(after.g))throw Error('Trial altered cast structure, topology counts, materials, animation channels or texture dependencies');
   const h=before.g.meshes.findIndex(m=>m.primitives.some(p=>before.g.materials[p.material].name==='hair'));let hairRegion=null;

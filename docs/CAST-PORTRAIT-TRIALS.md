@@ -73,6 +73,26 @@ All candidates retain the 52-joint rig, five animation clips, clothes and the sa
 
 ### Other art decisions
 
+### Debra and Quinn: reference-led length and color
+
+The shipped Debra mesh looked shoulder-length in frontal portraits, but its loose rear hair extended to **0.969 m** on a 1.76 m figure (waist length), inconsistent with the supplied reference. A lower-tail compression factor of .30 raised the ends to **1.358 m** while retaining the dark brown hair and original scalp/part. The authoring adjustment tapers depth toward the fitted shirt's rear envelope. Crucially, the compressed hair no longer inherits lower spine, hip or leg influence: 1,597 hair vertices had positive lower-body influence in the previous model; none do in the revised model. Fixed-camera front/profile comparisons at rest and a walk animation frame confirmed a shorter upper-back silhouette with a slight outward tip flip. This is a stylized length correction, not actor likeness or simulated hair.
+
+```sh
+node tools/build_cast.mjs --portrait-trial debra hairScale=1.08,.985,1.02 hairTailCompress=.30 hairSweepMm=12 'browTint=#655043' chin/chin-height-incr=.25 chin/chin-prominent-incr=.12 cheek/l-cheek-bones-incr=.46 cheek/r-cheek-bones-incr=.46 eyes/l-eye-scale-decr=.22 eyes/r-eye-scale-decr=.22 eyes/l-eye-height2-decr=.27 eyes/r-eye-height2-decr=.27 eyebrows/eyebrows-angle-down=.12
+```
+
+Final promoted GLB SHA-256 `0052f31c0e9d745a1d662e86ab0a4a59fbe390ab293838a9b65ca13e6a46627d`, 1,594,992 bytes (-4), 30,794 triangles, head RMS 1.46 mm/peak 5.82 mm, hair RMS 169.65 mm/peak 389.58 mm. `hairTailCompress` accepts only the pinned long01 subject and factors .22..1; the shortened shape and upper-body weight remapping are opt-in.
+
+Quinn's previous hair tint was excessively blonde. A light-brown material tint and adjusted brow, lean cheek/chin contours, eye height, and short-hair sweep preserve his distinctive short crop and striped shirt:
+
+```sh
+node tools/build_cast.mjs --portrait-trial quinn 'hairTint=#796143' 'browTint=#66563f' hairScale=1.014,1.035,1.01 hairSweepMm=-12 cheek/l-cheek-bones-incr=.36 cheek/r-cheek-bones-incr=.36 chin/chin-width-incr=.30 chin/chin-height-incr=.20 nose/nose-scale-vert-incr=.24 eyes/l-eye-height2-decr=.23 eyes/r-eye-height2-decr=.23
+```
+
+Final promoted GLB SHA-256 `0eefab61b361c3080ea69b2748ff2f4ae3525102e3fe4c2a8671027b053b3139`, 1,580,312 bytes (-8), 29,763 triangles, head RMS 1.20 mm/peak 5.55 mm, hair RMS 7.22 mm/peak 15.09 mm. Explicit hair/brow tints permit only those two material colors to differ during the trial; texture dependencies are unchanged. Both approved source profiles reproduced their promoted GLBs byte-for-byte as fresh scratch baselines. Both retain five animations/52 joints, and total runtime cast inventory is 30,615,941 bytes.
+
+### Remaining art decisions
+
 1. **Dexter's hairline:** Compare the front fringe and temple transition against the supplied portrait. If volume shifts still read as a cap, hand-shape the part and fringe or adjust the hair-card alpha texture, rather than layering on more jaw morphs.
 2. **Matthews versus Lundy:** Compare both untextured heads at equal portrait crop and in strict profile before tuning the existing brow, nose-depth and chin controls. Use the older gray swept hair versus receding crown as a separate silhouette cue; don't use an extra tie or a color shift to claim new facial likeness.
 3. **Motion after resting portraits:** If character-specific blinks are needed, prototype one existing source eyelid target against the fitted eyeballs on one rig. Verify eye clearance, facial paint and browser GLB cost before introducing any animation system. A rig-only posture adjustment cannot substitute for an eyelid or jaw shape.

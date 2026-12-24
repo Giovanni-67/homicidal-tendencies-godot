@@ -32,8 +32,8 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/debra.glb",
-      "bytes": 1594996,
-      "sha256": "c878a9d3be5dd8f59731b9ecb32273eef71345c503eb3071edceca0a384973c6",
+      "bytes": 1594992,
+      "sha256": "0052f31c0e9d745a1d662e86ab0a4a59fbe390ab293838a9b65ca13e6a46627d",
       "triangles": 30794,
       "joints": 52,
       "clips": [
@@ -137,8 +137,8 @@
       "cast_group": "supporting",
       "location": "metro",
       "path": "assets/cast/quinn.glb",
-      "bytes": 1580320,
-      "sha256": "8b440e1074159c16385890b14f66dc00731115bd62132311f6d1e4285d1dee41",
+      "bytes": 1580312,
+      "sha256": "0eefab61b361c3080ea69b2748ff2f4ae3525102e3fe4c2a8671027b053b3139",
       "triangles": 29763,
       "joints": 52,
       "clips": [

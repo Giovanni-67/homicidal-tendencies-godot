@@ -2,17 +2,21 @@ extends "res://scripts/room_kit.gd"
 func _ready() -> void:
 	set_meta("reference_layout",true)
 	lighting()
+	_tune_metro_lighting()
 	cream = wall_finish()
-	var floor_mat := Surfaces.surface("terrazzo",Color("a2ada7"))
+	# Keep the cooler notes in the enamel and metal, not in every wall.
+	cream.albedo_color=Color("c9c6bc")
+	var floor_mat := Surfaces.surface("terrazzo",Color("adaea7"))
 	box(Vector3(0,-.12,0),Vector3(26,.2,22),floor_mat,true)
-	box(Vector3(4,-.014,0),Vector3(15,.015,15.2),Surfaces.surface("terrazzo",Color("dbdacc")))
+	box(Vector3(4,-.014,0),Vector3(15,.015,15.2),Surfaces.surface("terrazzo",Color("d9d5c8")))
 	# Continuous circulation border frames the lighter bullpen floor.
-	var floor_border:=material(Color("909d96"))
+	var floor_border:=material(Color("969c94"))
 	for z in [-7.65,7.65]:box(Vector3(4,-.005,z),Vector3(15.26,.018,.26),floor_border)
 	for x in [-3.5,11.5]:box(Vector3(x,-.005,0),Vector3(.26,.018,15.04),floor_border)
 	for x in [-13,13]:box(Vector3(x,1.65,0),Vector3(.18,3.3,22),cream,true)
 	for z in [-11,11]:box(Vector3(0,1.65,z),Vector3(26,3.3,.18),cream,true)
 	ceiling(Vector2(26,22))
+	_interview_practical()
 	for x in [-3.5,4.2,10.7]:
 		for z in [-7.1,7.1]:box(Vector3(x,1.5,z),Vector3(.13,3,.13),material(Color("bbc5c1")),true)
 	fan(Vector3(3,2.9,-.4))
@@ -247,7 +251,10 @@ func _ready() -> void:
 	# Real lamp models and small labelled specimens dress the existing lab bench.
 	for z in [-3.5,1.65]:
 		furnishing("lampRoundTable",Vector3(-12.35,1.01,z),.3)
-		room_fill(Vector3(-12.1,1.5,z),Color("e4ece7"),.26,2.6,false)
+	# The lab already has a ceiling pool. Share one of its two fills with
+	# the closed interview room, preserving the total number of lights.
+	room_fill(Vector3(-12.1,1.5,-3.5),Color("e8eee9"),.24,2.6,false)
+	room_fill(Vector3(9,2.94,8.7),Color("e8e4d8"),.39,4.8,false)
 	box(Vector3(-12,1.015,-6),Vector3(.48,.03,.32),dark)
 	var glass_sample:=material(Color("95b9ae"))
 	for x in range(4):
@@ -268,6 +275,44 @@ func _ready() -> void:
 	for x in [-12.85,12.85]:box(Vector3(x,.065,0),Vector3(.04,.13,21.7),dark)
 	batch_static_boxes()
 	batch_static_props()
+
+# Color and intensity tuning applies only to the precinct. Retain the
+# inherited rig's shadow settings and four ceiling-linked local pools.
+func _tune_metro_lighting() -> void:
+	for light in get_children():
+		if light is WorldEnvironment:
+			light.environment.ambient_light_color=Color("e5e1d9")
+			light.environment.ambient_light_energy=.36
+		elif light is DirectionalLight3D:
+			light.light_color=Color("f1eddf")
+			light.light_energy=.44
+		elif light is OmniLight3D:
+			if light.position.x < -8:
+				light.light_color=Color("e8f1f6")
+			elif light.position.z < -8:
+				light.light_color=Color("f3eee0")
+			elif light.position.x > 6:
+				light.light_color=Color("f5f0df")
+				light.light_energy=.54
+			else:
+				light.light_color=Color("f4e9d3")
+
+# The room was missing a visible overhead practical. Reuse the established
+# printed reflector mesh and finish from the bullpen rather than adding a
+# second texture or introducing an extra dynamic shadow map.
+func _interview_practical() -> void:
+	var panel:=get_node_or_null("TrofferLenses") as MultiMeshInstance3D
+	if panel==null:return
+	var casing:=box(Vector3(9,3.20,8.7),Vector3(1.9,.07,.8),material(Color("9ba7a2")))
+	casing.name="InterviewTrofferHousing"
+	var lens:=MeshInstance3D.new()
+	lens.name="InterviewTrofferLens"
+	lens.mesh=panel.multimesh.mesh
+	lens.material_override=panel.material_override
+	lens.position=Vector3(9,3.161,8.7)
+	lens.rotation.x=PI*.5
+	lens.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lens)
 
 # Formed-steel pockets are open at the top; the shallow finger cutout in the
 # lip exposes the paper behind it. The same mesh serves the entire rack.
