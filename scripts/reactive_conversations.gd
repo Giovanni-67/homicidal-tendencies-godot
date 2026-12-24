@@ -25,7 +25,9 @@ func summary(id: String) -> String:
 	if record.rapport[id]!=0:text+=" He remembers your candid response." if record.rapport[id]>0 and id!="debra" else " She remembers your candid response." if record.rapport[id]>0 else " Your earlier brush-off hasn't been forgotten."
 	return text
 func persist() -> void:
-	if not record.save_to(save_path):host.notify("Colleague reactions are session-only; storage write failed.")
+	var ok: bool=record.save_to(save_path)
+	if host.has_method("record_storage_result"):host.record_storage_result("relationships",ok)
+	if not ok:host.notify("Colleague reactions are session-only; storage write failed.")
 func discuss(id: String) -> void:
 	var event=id+":"+topic(id)
 	if record.pending.begins_with(id+":"):event=record.pending

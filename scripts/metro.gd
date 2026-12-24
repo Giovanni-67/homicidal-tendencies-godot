@@ -32,6 +32,7 @@ var visible_choices: Array=[]
 var visible_body := ""
 var toast_seconds := 0.0
 var save_warning := ""
+var reset_save_failures: Array[String]=[]
 var social=preload("res://scripts/social_state.gd").new()
 var observer: Node
 var detection_panel: PanelContainer
@@ -480,8 +481,9 @@ func close_panel(resume_game: bool = true) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if webkit_compatibility_mode else Input.MOUSE_MODE_CAPTURED
 func show_main_menu() -> void:
 	playing = false
-	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings.",[
-		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart),action("Archive stealth exercise",exercise_brief)])
+	var choices=[action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart),action("Archive stealth exercise",exercise_brief)]
+	if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
+	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings."+reset_storage_notice(),choices)
 func show_cast_lineup() -> void:
 	close_panel(false)
 	player.active = false
@@ -586,7 +588,8 @@ func reset_bindings() -> void:
 func show_pause() -> void:
 	var choices=[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)]
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
-	show_panel("PAUSED", "Your investigation and exercise records remain on this device.\n"+social_warning,choices)
+	if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
+	show_panel("PAUSED", ("Your investigation and exercise records remain on this device." if reset_save_failures.is_empty() and social_warning.is_empty() else "Local checkpoint warning:")+reset_storage_notice()+"\n"+social_warning,choices)
 func show_notebook() -> void:
 	if forensic_context:hint_tier=0
 	forensic_context=false
@@ -629,7 +632,8 @@ func show_notebook() -> void:
 		lab.append(notebook_row("Report: "+("SESSION ONLY / storage write failed" if not forensic_warning.is_empty() else "corrected and filed" if forensics.corrected else "filed with limits" if forensics.submitted else "returned for review" if forensics.rejected else "not submitted")))
 		sections.append(notebook_section("LABORATORY ADDENDUM / R3",lab))
 		choices.append(action("R3 laboratory comparisons",open_forensics.bind("report")))
-	if not save_warning.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(save_warning)]))
+	if not reset_save_failures.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(reset_storage_notice().strip_edges())]))
+	elif not save_warning.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(save_warning)]))
 	choices.append(action("Close notebook",close_panel))
 	show_notebook_panel("CASE NOTEBOOK",sections,choices)
 func record_comparison(id: String) -> void:
@@ -758,13 +762,41 @@ func reset_case_records() -> void:
 		if is_instance_valid(player):observer.previous_serial=player.suspicious_actions
 func restart_case() -> void:
 	reset_case_records()
-	persist_wetland();story_flow.save();reactions.persist();persist_forensics();persist_social()
 	story_flow.stage_meeting()
 	if location!="metro":await change_location("metro")
 	player.position=Vector3(-8.5,.1,5.5);player.velocity=Vector3.ZERO;player.yaw=0;player.pitch=-.32
 	player.set_crouched(false)
-	persist_case()
+	write_case_snapshot()
 	show_main_menu()
+
+# Write all independent existing records, preserving each prior durable file
+# on failure. Do not let a later success mask an incomplete multi-record reset.
+# The explicit retry writes current in-memory progress; it never resets it.
+func write_case_snapshot(prefix: String="user://") -> bool:
+	var failures: Array[String]=[]
+	# As in ordinary lab saves, apply the existing consequences only once
+	# the lab report is durable. The dependent records are then saved below,
+	# so recovery has the same result before and after a reload.
+	if forensics.save_to(prefix+"forensics.json"):reconcile_forensic_consequences(false)
+	else:failures.append("forensics")
+	for entry in [["case",state],["wetland",wetland],["social",social],["story",story],["relationships",relationships]]:
+		if not entry[1].save_to(prefix+entry[0]+".json"):failures.append(entry[0])
+	reset_save_failures=failures
+	save_warning="Progress is session-only; storage write failed." if "case" in failures else ""
+	social_warning="Suspicion/exercise changes are session-only; storage write failed." if "social" in failures else ""
+	forensic_warning="Laboratory findings are session-only; storage write failed." if "forensics" in failures else ""
+	story_flow.save_warning="Story decisions are session-only; storage write failed." if "story" in failures else ""
+	return failures.is_empty()
+func reset_storage_notice() -> String:
+	if reset_save_failures.is_empty():return ""
+	return "\n\nSTORAGE WARNING: Could not save: "+", ".join(reset_save_failures)+". This investigation may be only partly saved; older progress may return after reload. Retry saving from Pause or the main menu before closing."
+func record_storage_result(record_name: String, ok: bool) -> void:
+	# A later individual write does not prove that the entire checkpoint is coherent.
+	if not ok and record_name not in reset_save_failures:reset_save_failures.append(record_name)
+func retry_case_snapshot() -> void:
+	write_case_snapshot()
+	if playing:show_pause()
+	else:show_main_menu()
 func interact(id: String) -> void:
 	if id in ["lab_microscope","trace_packet","lab_computer"]:
 		open_forensics({"lab_microscope":"scope","trace_packet":"object","lab_computer":"records"}[id]);return
@@ -808,7 +840,9 @@ func progress(event: String) -> bool:
 	persist_case()
 	return true
 func persist_case() -> void:
-	save_warning = "" if state.save_to("user://case.json") else "Progress is session-only; storage write failed."
+	var ok: bool=state.save_to("user://case.json")
+	record_storage_result("case",ok)
+	save_warning = "" if ok else "Progress is session-only; storage write failed."
 # Optional R3 guidance belongs to the current work session, not the rest
 # of a player's investigation after they close the workstation.
 func forensic_hint_active() -> bool:
@@ -1138,7 +1172,9 @@ func update_detection(active: bool) -> void:
 		detection_text.text="DOAKES / %s / %d%%" % ["QUESTIONING" if social.question_pending else "SUSPICIOUS",roundi(social.suspicion)]
 		detection_detail.text="Scrutiny %.1f / 5. Explain your work or return to legitimate tasks." % social.scrutiny
 func persist_social() -> void:
-	social_warning="" if social.save_to() else "Suspicion/exercise changes are session-only; storage write failed."
+	var ok: bool=social.save_to()
+	record_storage_result("social",ok)
+	social_warning="" if ok else "Suspicion/exercise changes are session-only; storage write failed."
 	if not social_warning.is_empty():notify(social_warning)
 func open_forensics(page: String="records") -> void:
 	audio.cancel_voice(); audio.cue("computer" if page=="records" else "scope")
@@ -1155,17 +1191,19 @@ func close_forensics(resume_game: bool=true) -> void:
 	forensic_screen=null
 	if resume_game:close_panel()
 func persist_forensics() -> void:
-	forensic_warning="" if forensics.save_to() else "Laboratory findings are session-only; storage write failed."
+	var ok: bool=forensics.save_to()
+	record_storage_result("forensics",ok)
+	forensic_warning="" if ok else "Laboratory findings are session-only; storage write failed."
 	if not forensic_warning.is_empty():notify(forensic_warning);return
 	reconcile_forensic_consequences()
-func reconcile_forensic_consequences() -> void:
+func reconcile_forensic_consequences(persist_records: bool=true) -> void:
 	var changed:=false
 	for event in ["returned","corrected"]:
 		if (event=="returned" and not forensics.rejected) or (event=="corrected" and not forensics.corrected):continue
 		for id in ["batista","masuka"]:
 			changed=relationships.respond(id+":forensic_"+event,event=="corrected") or changed
-		if social.forensic_result(event):persist_social()
-	if changed:reactions.persist()
+		if social.forensic_result(event) and persist_records:persist_social()
+	if changed and persist_records:reactions.persist()
 func forensic_conversation(id: String) -> void:
 	var text: String
 	if forensics.corrected:text=Lines.text(id+"_lab_corrected")
@@ -1212,7 +1250,9 @@ func exercise_exit() -> void:
 	show_panel("EXERCISE COMPLETE","Intake logged the sealed decoy record.\n\n"+("Unobserved approach: no visual suspicion was recorded." if not social.exercise_seen else "Completed after observation. Try the other cover route for an unobserved result.")+"\n\nYour investigation and controls are unchanged.",[action("Try another approach",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])
 
 func persist_wetland() -> void:
-	if not wetland.save_to():notify("Field notes are session-only; storage write failed.")
+	var ok: bool=wetland.save_to()
+	record_storage_result("wetland",ok)
+	if not ok:notify("Field notes are session-only; storage write failed.")
 func travel_brief() -> void:
 	if not wetland.lead_ready(state):
 		show_panel("FIELD TRAVEL / LEAD REQUIRED","Read the field-origin supplement on the west laboratory bench, together with the custody request and independent analysis. Establish why Mile Nine relates to B-17 before taking the trip.",[action("Stay at Metro",close_panel)]);return
@@ -1237,6 +1277,7 @@ func show_wetland_notebook() -> void:
 	sections.append(notebook_section("INTERPRETATIONS / NOT AUTOMATIC FACTS",interpretations))
 	var choices=[action("Compare cooler tag and survey log",compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland),action("Close notebook",close_panel)]
 	if location!="swamp":choices.append(action("Original Missing Sample notebook",show_notebook))
+	if not reset_save_failures.is_empty():sections.append(notebook_section("LOCAL RECORD",[notebook_row(reset_storage_notice().strip_edges())]))
 	show_notebook_panel("MILE NINE / NOTEBOOK",sections,choices)
 func compare_wetland() -> void:
 	if wetland.compare():persist_wetland();show_wetland_notebook()

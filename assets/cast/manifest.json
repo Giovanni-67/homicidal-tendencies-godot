@@ -53,8 +53,8 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/masuka.glb",
-      "bytes": 1793472,
-      "sha256": "00b124328121348c194d41b1641607397f73aeb7ef07c57d693ce222b7d19a7b",
+      "bytes": 2142484,
+      "sha256": "781334bfddb0cb037a1f43e4dda956362c57cfc7933abc4a8a1389a655479cd9",
       "triangles": 38297,
       "joints": 52,
       "clips": [
@@ -74,8 +74,8 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/doakes.glb",
-      "bytes": 1741628,
-      "sha256": "b701bc22d539fbded54d1f30166a23bcf83ec4f7e46ca8823cd67a9dfca0c87e",
+      "bytes": 2090640,
+      "sha256": "b9abe01977510c0f67919814d689ac66d87c4ea65027c91be1e554b592b53e25",
       "triangles": 37187,
       "joints": 52,
       "clips": [
@@ -95,8 +95,8 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/batista.glb",
-      "bytes": 1420444,
-      "sha256": "741fc5f097e018a75255b0f1a7e0283e2d778c68a6a5e90a486490382aa59d34",
+      "bytes": 1769452,
+      "sha256": "8e5680341f6f3e5dc1adc35afe8ec0788eaba694705d6c7246a67a31dbdc7611",
       "triangles": 27236,
       "joints": 52,
       "clips": [

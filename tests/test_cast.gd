@@ -1,4 +1,6 @@
 extends SceneTree
+const BLINK_APPROVED_IDS:=["dexter","debra","masuka","doakes","batista"]
+const CAST_IDS:=["dexter","debra","masuka","doakes","batista","matthews","quinn","rita","lundy","harry"]
 class EyeListener extends Node3D:
 	var eye_height := 1.62
 	func view_origin() -> Vector3:
@@ -60,16 +62,30 @@ func verify_blink_timing() -> void:
 	assert(blink.get_blend_shape_value(0)==0.0 and is_equal_approx(actor.blink_phase,-actor.blink_period),"Suspended browser frame resets rather than catching up blinks")
 	actor.free()
 
-func verify_imported_blink(actor, label: String) -> void:
-	if "--require-blink-dexter" in OS.get_cmdline_user_args():
-		assert(not actor.blink_targets.is_empty(),"The coordinated import must expose the verified "+label+" Blink target")
-	if actor.blink_targets.is_empty():return
+func verify_imported_blink(actor, id: String) -> void:
+	var label:=id.capitalize()
+	if id not in BLINK_APPROVED_IDS:
+		assert(actor.blink_targets.is_empty(),label+" has no approved Blink target and must remain unchanged")
+		return
+	assert(not actor.blink_targets.is_empty(),"The imported "+label+" skin must expose its verified Blink target")
 	# Check the imported skin through the same regular _process entry point,
 	# not a manual morph assignment or a synthetic model alone.
 	actor.blink_phase=0.0
-	actor._process(.08)
+	actor._process(.03)
+	for entry in actor.blink_targets:
+		var weight: float=entry.mesh.get_blend_shape_value(entry.index)
+		assert(weight>0.0 and weight<1.0,"Actual "+label+" Blink passes through its closing intermediate")
+	actor._process(.05)
 	for entry in actor.blink_targets:
 		assert(entry.mesh.mesh.get_blend_shape_name(entry.index)=="Blink" and is_equal_approx(entry.mesh.get_blend_shape_value(entry.index),1.0),"Actual "+label+" Blink skin closes during cast processing")
+	actor._process(.045)
+	for entry in actor.blink_targets:
+		var weight: float=entry.mesh.get_blend_shape_value(entry.index)
+		assert(weight>0.0 and weight<1.0,"Actual "+label+" Blink passes through its reopening intermediate")
+	actor._process(.08)
+	for entry in actor.blink_targets:assert(entry.mesh.get_blend_shape_value(entry.index)==0.0,"Actual "+label+" Blink returns to neutral on its normal cadence")
+	actor.blink_phase=0.0
+	actor._process(.08)
 	actor.hide()
 	for entry in actor.blink_targets:assert(entry.mesh.get_blend_shape_value(entry.index)==0.0,"Actual "+label+" Blink skin opens when hidden")
 	actor.show()
@@ -162,7 +178,7 @@ func verify() -> void:
 	var speaker = load("res://scripts/cast.gd").new()
 	root.add_child(speaker)
 	speaker.setup_identity("dexter")
-	verify_imported_blink(speaker,"Dexter")
+	verify_imported_blink(speaker,"dexter")
 	# The authored idle has only minor arm motion. A planted upper-body
 	# settle is visible in the loaded rig, holds a pose, and leaves feet
 	# and document/walk/crouch ownership entirely unchanged.
@@ -241,7 +257,7 @@ func verify() -> void:
 	var reader=load("res://scripts/cast.gd").new()
 	root.add_child(reader)
 	reader.setup_identity("debra")
-	verify_imported_blink(reader,"Debra")
+	verify_imported_blink(reader,"debra")
 	reader.seat_for_review()
 	reader.set_speaking(true,listener)
 	var page: Mesh=reader.review_paper.mesh
@@ -273,5 +289,15 @@ func verify() -> void:
 	reader.set_activity("Idle")
 	assert(not reader.review_paper.visible,"Put paper away when leaving review")
 	reader.free()
+	# The initial player/reader checks already cover Dexter and Debra. Inspect
+	# each remaining authored model sequentially, so only one additional
+	# rig is alive at a time and the main-gallery cost isn't multiplied.
+	for id in CAST_IDS:
+		if id in ["dexter","debra"]:continue
+		var candidate=load("res://scripts/cast.gd").new()
+		root.add_child(candidate)
+		candidate.setup_identity(id)
+		verify_imported_blink(candidate,id)
+		candidate.free()
 	listener.free()
 	quit(0 if success else 1)

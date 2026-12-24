@@ -149,7 +149,8 @@
     "shoes": "shoes02",
     "glassesColor": "#8c887a",
     "scalpClean": true,
-    "rimlessGlasses": true
+    "rimlessGlasses": true,
+    "blinkTarget": true
   },
   {
     "id": "doakes",
@@ -186,7 +187,8 @@
     "cast_group": "primary",
     "shoes": "shoes02",
     "scalpClean": true,
-    "cleanPoloCollar": true
+    "cleanPoloCollar": true,
+    "blinkTarget": true
   },
   {
     "id": "batista",
@@ -230,7 +232,8 @@
       1,
       1.06
     ],
-    "hatBandTint": "#4b3928"
+    "hatBandTint": "#4b3928",
+    "blinkTarget": true
   },
   {
     "id": "matthews",

@@ -150,6 +150,22 @@ Dexter SHA-256 `a7b0c03ce2fa8333fcedea30d45973c40bbf2f51f7e99d7557bd7e769eb697df
 
 In tiny independent Godot projects, importing each prototype exposed one `Blink` blend shape on the imported skin ArrayMesh, 8,449 imported morph vertices, neutral value zero; setting and reading the progressive blend weights and resetting to zero all succeeded while the existing AnimationPlayer clips remained present. The canonical cast verifier now explicitly checks the opted-in name, zero default weight, single POSITION/NORMAL target, finite matched vertex counts, localized position deltas bounded to 15 mm, and absence of shape targets on every non-opted-in profile. Existing animation tracks cannot introduce uncontrolled shape weights. Runtime timing uses the actual named blend shape; do not extend it to other cast until their fitted eyelid coverage is checked individually.
 
+The next bounded iteration independently evaluated Masuka, Doakes and Batista, each with the same four progressive weights, front and three-quarter renders, no face resculpt, and an isolated Godot import:
+
+| Cast | Changed skin vertices | Max position delta | Exposed front eye samples, open → .35 → .65 → fully closed | Promoted GLB size |
+| --- | ---: | ---: | --- | ---: |
+| Masuka | 230 | 10.32 mm | 834 → 399 → 24 → 0 (5,964 samples) | 2,142,484 bytes |
+| Doakes | 230 | 9.97 mm | 1,052 → 535 → 72 → 0 (6,291 samples) | 2,090,640 bytes |
+| Batista | 230 | 10.34 mm | 1,093 → 561 → 88 → 0 (6,470 samples) | 1,769,452 bytes |
+
+Masuka's nearest sampled changed eyelid vertex to any glasses vertex remained at least 9.56 mm through the four progressive weights; the frames and temple hooks remain unchanged. All three scratch GLBs imported exactly one named target on the skin, neutral zero, and accepted the progressive weights/reset with all five skeletal clips intact. Original geometry buffers, base bounds, inverse binds, all original animation sampler data, textures and materials were compared exactly. Total cast inventory is now 32,359,785 bytes. Each approved GLB reproduced as a fresh production-generator scratch baseline:
+
+- Masuka SHA-256 `781334bfddb0cb037a1f43e4dda956362c57cfc7933abc4a8a1389a655479cd9`.
+- Doakes SHA-256 `b9abe01977510c0f67919814d689ac66d87c4ea65027c91be1e554b592b53e25`.
+- Batista SHA-256 `8e5680341f6f3e5dc1adc35afe8ec0788eaba694705d6c7246a67a31dbdc7611`.
+
+The mouth-open source expression was also examined in scratch. Although the catalogue lists complementary teeth and tongue assets, the selected local source pack does not contain their geometry or textures. A restrained mouth aperture exposed a flat pink internal surface rather than believable fitted teeth or oral cavity, so that proposal was rejected. No mouth shape, speech-derived animation, or new audio is included. Further mouth articulation requires real oral geometry and independent fitting.
+
 ### Further character art
 
 1. **Dexter's hairline:** Compare the front fringe and temple transition against the supplied portrait. If volume shifts still read as a cap, hand-shape the part and fringe or adjust the hair-card alpha texture, rather than layering on more jaw morphs.

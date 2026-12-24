@@ -14,6 +14,7 @@ func conversation_panel(id: String, title: String, text: String, choices: Array)
 	host.conversation_panel(id,title,with_save_warning(text),choices)
 func save() -> bool:
 	var ok: bool = state.save_to()
+	if host.has_method("record_storage_result"):host.record_storage_result("story",ok)
 	save_warning = "" if ok else "Story decisions are session-only; storage write failed."
 	if not ok:host.notify(save_warning)
 	return ok
