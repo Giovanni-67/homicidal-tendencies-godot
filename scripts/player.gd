@@ -53,6 +53,16 @@ func _apply_captured_look(event: InputEventMouseMotion) -> void:
 	var motion: Vector2 = event.screen_relative * (0.002 * settings.sensitivity)
 	yaw -= motion.x
 	pitch = clampf(pitch - motion.y, -1.2, 1.2)
+func _apply_keyboard_look(delta: float) -> void:
+	# Physical look keys remain usable with an unlocked pointer, including
+	# browsers that grant pointer lock but fail to deliver relative motion.
+	if not active or settings==null: return
+	var horizontal := Input.get_axis("look_left","look_right") if InputMap.has_action("look_left") and InputMap.has_action("look_right") else 0.0
+	var vertical := Input.get_axis("look_up","look_down") if InputMap.has_action("look_up") and InputMap.has_action("look_down") else 0.0
+	var speed: float = 1.8*settings.sensitivity*maxf(0.0,delta)
+	yaw -= horizontal*speed
+	pitch = clampf(pitch-vertical*speed,-1.2,1.2)
+
 func set_crouched(value: bool) -> void:
 	crouch_blocked = false
 	if not value:
@@ -85,6 +95,7 @@ func safe_camera_offset(origin: Vector3, motion: Vector3) -> Vector3:
 	var safe := get_world_3d().direct_space_state.cast_motion(query)
 	return motion * maxf(0,safe[0]-.01)
 func _physics_process(delta: float) -> void:
+	_apply_keyboard_look(delta)
 	rotation.y = yaw
 	pivot.rotation.x = pitch
 	var wish := Input.get_vector("left", "right", "forward", "back") if active else Vector2.ZERO

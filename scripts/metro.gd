@@ -14,7 +14,11 @@ var status: Label
 var toast: Label
 var crosshair: Label
 var pending_binding := ""
-var bindings_page_two := false
+var bindings_page := 0
+var webkit_compatibility_mode := false
+var browser_engine_family := "native"
+var browser_startup_msaa := -1
+var browser_project_msaa := -1
 var playing := false
 var stalled := 0.0
 var search_distance := 0.0
@@ -54,7 +58,43 @@ var forensic_hint_anchor:=Vector3.ZERO
 var forensic_warning:=""
 var audio: Node
 var voice_subtitle: Label
+# Safari/WebKit can reject automatic pointer lock after a panel callback;
+# its WebGL multisample resolve also reports same-image blits. Do not
+# change the existing native or Chromium render and input behavior.
+static func uses_webkit_compatibility(user_agent:String) -> bool:
+	var ua:=user_agent.to_lower()
+	if not "applewebkit/" in ua:return false
+	for chromium_token in ["chrome/","chromium/","crios/","edg/","opr/"]:
+		if chromium_token in ua:return false
+	return true
+
+# Identify only engine families, not a device fingerprint. CriOS isn't
+# proof of Chromium rendering, so it does not opt into the MSAA restore.
+static func browser_family(user_agent:String) -> String:
+	var ua:=user_agent.to_lower()
+	if uses_webkit_compatibility(ua):return "webkit"
+	if "crios/" in ua:return "unknown"
+	for token in ["chrome/","chromium/","edg/","opr/"]:
+		if token in ua:return "chromium"
+	if "gecko/" in ua and "firefox/" in ua:return "gecko"
+	return "unknown"
+
+func configure_browser_compatibility() -> void:
+	if not OS.has_feature("web"):return
+	# The project feature override starts Web at 0x before any scene or
+	# multisample buffer exists. Only restore 4x for known desktop engines.
+	browser_startup_msaa=int(get_viewport().msaa_3d)
+	browser_project_msaa=int(ProjectSettings.get_setting_with_override("rendering/anti_aliasing/quality/msaa_3d"))
+	var ua=JavaScriptBridge.eval("navigator.userAgent")
+	browser_engine_family=browser_family(ua) if ua is String else "unknown"
+	webkit_compatibility_mode=browser_engine_family=="webkit"
+	if browser_engine_family in ["chromium","gecko"]:
+		get_viewport().msaa_3d=Viewport.MSAA_4X
+	else:
+		get_viewport().msaa_3d=Viewport.MSAA_DISABLED
+
 func _ready() -> void:
+	configure_browser_compatibility()
 	audio = preload("res://scripts/audio_director.gd").new(); add_child(audio); audio.initialize(self,settings); audio.set_room(location)
 	office = preload("res://scripts/office.gd").new()
 	office.name="Office"
@@ -435,7 +475,9 @@ func close_panel(resume_game: bool = true) -> void:
 	sync_browser("")
 	if playing and resume_game:
 		player.active = true
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		# WebKit must be allowed to resume without automatic pointer capture.
+		# A real click in the gameplay canvas remains the explicit retry.
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if webkit_compatibility_mode else Input.MOUSE_MODE_CAPTURED
 func show_main_menu() -> void:
 	playing = false
 	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings.",[
@@ -466,11 +508,13 @@ func start_case() -> void:
 	if state.stage == 0 and location == "metro":
 		notify("Start with the file on the desk in front of you. [%s] Inspect / [%s] Notebook." % [settings.key_label("interact"),settings.key_label("notebook")])
 	else:
-		notify("Click the game to look around. [%s] Notebook / Esc Pause." % settings.key_label("notebook"))
+		notify("Click the game for mouse look, or use %s. [%s] Notebook / Esc Pause." % [keyboard_look_keys(),settings.key_label("notebook")])
 func show_about() -> void:
 	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten stylized characters share a CC0 human asset family. Dialogue uses original scripts and stock Kokoro voices. Space skips speech. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\n%s" % controls_summary(),[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
 func controls_summary() -> String:
-	return "%s/%s/%s/%s move / mouse look / %s inspect / %s crouch / %s,%s peek / %s camera / %s notebook / %s hints / Esc pause\nIn readers: Page Up / Page Down / Home / End scroll." % [settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right"),settings.key_label("interact"),settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right"),settings.key_label("camera"),settings.key_label("notebook"),settings.key_label("hint")]
+	return "%s/%s/%s/%s move / mouse or %s look / %s inspect / %s crouch / %s,%s peek / %s camera / %s notebook / %s hints / Esc pause\nIn readers: Page Up / Page Down / Home / End scroll." % [settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right"),keyboard_look_keys(),settings.key_label("interact"),settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right"),settings.key_label("camera"),settings.key_label("notebook"),settings.key_label("hint")]
+func keyboard_look_keys() -> String:
+	return "/".join([settings.key_label("look_left"),settings.key_label("look_right"),settings.key_label("look_up"),settings.key_label("look_down")])
 func show_asset_credits() -> void:
 	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans.\n\nSound effects by Kenney (CC0). Original music and room sounds. Stock Kokoro voices with original dialogue. Source and license records in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
 func show_settings() -> void:
@@ -521,16 +565,15 @@ func toggle_hints() -> void:
 	settings.hints_enabled = not settings.hints_enabled
 	save_settings()
 	show_settings()
-func show_bindings(message: String = "Select a control, then press a key. Esc cancels. Conflicting keys are rejected.", second_page: bool = false) -> void:
+func show_bindings(message: String = "Select a control, then press a key. Esc cancels. Conflicting keys are rejected.", page_index: int = 0) -> void:
 	var choices: Array = []
-	bindings_page_two = second_page
-	var names := {"forward":"Move forward","back":"Move backward","left":"Move left","right":"Move right","interact":"Inspect / interact","crouch":"Crouch","peek_left":"Peek left","peek_right":"Peek right","camera":"First / third person","notebook":"Notebook","hint":"Ask Dad"}
-	var keys: Array = settings.bindings.keys()
-	var start := 6 if second_page else 0
-	for i in range(start,mini(start+6,keys.size())):
-		var binding: String = keys[i]
+	bindings_page = clampi(page_index,0,2)
+	var names := {"forward":"Move forward","back":"Move backward","left":"Move left","right":"Move right","interact":"Inspect / interact","crouch":"Crouch","peek_left":"Peek left","peek_right":"Peek right","camera":"First / third person","notebook":"Notebook","hint":"Ask Dad","look_left":"Turn left","look_right":"Turn right","look_up":"Look up","look_down":"Look down"}
+	var pages := [["forward","back","left","right","interact","crouch"],["peek_left","peek_right","camera","notebook","hint"],["look_left","look_right","look_up","look_down"]]
+	for binding in pages[bindings_page]:
 		choices.append(action(names[binding]+": "+settings.key_label(binding),capture_binding.bind(binding)))
-	choices.append(action("Previous controls" if second_page else "More controls",show_bindings.bind(message,not second_page)))
+	if bindings_page < pages.size()-1:choices.append(action("More controls",show_bindings.bind(message,bindings_page+1)))
+	if bindings_page > 0:choices.append(action("Previous controls",show_bindings.bind(message,bindings_page-1)))
 	choices.append(action("Reset controls",reset_bindings))
 	choices.append(action("Back",show_settings))
 	show_panel("KEYBINDINGS",message,choices)
@@ -539,7 +582,7 @@ func capture_binding(binding: String) -> void:
 	pending_binding = binding
 	show_panel("PRESS A KEY", "Changing: "+binding+"\nEsc cancels. Duplicate bindings and system shortcuts are unavailable.",[])
 func reset_bindings() -> void:
-	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.",bindings_page_two)
+	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.",bindings_page)
 func show_pause() -> void:
 	var choices=[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)]
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
@@ -809,9 +852,9 @@ func _input(event: InputEvent) -> void:
 			var key: int = event.physical_keycode
 			var target := pending_binding
 			pending_binding = ""
-			if key == KEY_ESCAPE: show_bindings("Change cancelled.",bindings_page_two)
-			elif event.ctrl_pressed or event.alt_pressed or event.meta_pressed: show_bindings("System shortcuts cannot be assigned.",bindings_page_two)
-			else: show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is used, reserved, or could not be saved.",bindings_page_two)
+			if key == KEY_ESCAPE: show_bindings("Change cancelled.",bindings_page)
+			elif event.ctrl_pressed or event.alt_pressed or event.meta_pressed: show_bindings("System shortcuts cannot be assigned.",bindings_page)
+			else: show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is used, reserved, or could not be saved.",bindings_page)
 			get_viewport().set_input_as_handled()
 			return
 		if scroll_modal_reader(event):
@@ -831,7 +874,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
 	if transitioning or not playing or is_instance_valid(modal) or is_instance_valid(cast_review) or is_instance_valid(forensic_screen): return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and player.active:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event.is_action_pressed("interact"):
 		var hit: Dictionary = player.focus_hit()
 		if not hit.is_empty(): interact(hit.id)
@@ -897,6 +941,7 @@ func mission_status() -> String:
 	elif state.stage==3:objective="Review your comparisons in the notebook."
 	elif state.stage==0:objective="Begin with the case file."
 	else:objective="Gather records and compare them in the notebook."
+	if webkit_compatibility_mode:controls+="\nLook: "+keyboard_look_keys()+" / click game for mouse"
 	return title+"\n"+objective+"\n"+controls
 
 func _process(delta: float) -> void:
@@ -960,6 +1005,7 @@ func sync_browser(dialog: String) -> void:
 	identified["live_nodes"]=get_tree().get_node_count()
 	identified["last_blocker"]=player.get_meta("last_blocker","")
 	identified["player_active"]=player.active
+	identified["browser_compatibility"]={"engine_family":browser_engine_family,"webkit_mode":webkit_compatibility_mode,"startup_msaa":browser_startup_msaa,"project_msaa":browser_project_msaa,"viewport_msaa":int(get_viewport().msaa_3d)}
 	identified["forensics"]=forensics.record()
 	identified["audio"]=audio.diagnostics()
 	identified["workstation"]=forensic_screen.snapshot() if is_instance_valid(forensic_screen) else {}

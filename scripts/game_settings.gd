@@ -3,7 +3,12 @@ const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 const MIX_KEY := "homicidal-tendencies-godot.mix.v1"
 const CONTROLS_KEY := "homicidal-tendencies-godot.controls.v1"
 const LEVELS := ["master_volume","dialogue_volume","music_volume","ambient_volume","sfx_volume"]
-const DEFAULTS := {"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"interact":KEY_E,"crouch":KEY_C,"peek_left":KEY_Z,"peek_right":KEY_X,"camera":KEY_V,"notebook":KEY_J,"hint":KEY_H}
+const DEFAULTS := {"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"interact":KEY_E,"crouch":KEY_C,"peek_left":KEY_Z,"peek_right":KEY_X,"camera":KEY_V,"notebook":KEY_J,"hint":KEY_H,"look_left":KEY_LEFT,"look_right":KEY_RIGHT,"look_up":KEY_UP,"look_down":KEY_DOWN}
+# Older checkpoints saved exactly the 11 pre-look actions. Reserve each
+# arrow for its natural direction if available; otherwise choose a free
+# letter, never overriding a player's movement/interact binding.
+const LOOK_ACTIONS := ["look_left","look_right","look_up","look_down"]
+const LOOK_FALLBACK_KEYS := [KEY_U,KEY_O,KEY_I,KEY_K,KEY_L,KEY_Y,KEY_P,KEY_M,KEY_N,KEY_B,KEY_G,KEY_T,KEY_R,KEY_Q,KEY_J,KEY_F]
 var bindings: Dictionary = DEFAULTS.duplicate()
 var text_scale: float = 1.0
 var sensitivity: float = 1.0
@@ -43,9 +48,8 @@ func _uses_web_checkpoint() -> bool:
 	return OS.has_feature("web") and path=="user://controls.cfg"
 
 func _load_config(cfg: ConfigFile) -> void:
-	var proposed := {}
-	for action in DEFAULTS: proposed[action] = cfg.get_value("bindings", action, DEFAULTS[action])
-	if _valid(proposed): bindings = proposed
+	var proposed := _read_bindings(cfg,false)
+	if not proposed.is_empty(): bindings = proposed
 	else: load_warning = "Invalid saved controls; defaults restored."
 	var scale_value = cfg.get_value("settings", "text_scale", 1.0)
 	if (scale_value is float or scale_value is int) and is_finite(scale_value): text_scale = clampf(scale_value, 1.0, 1.5)
@@ -59,11 +63,7 @@ func _load_config(cfg: ConfigFile) -> void:
 		if (value is float or value is int) and is_finite(value): set(channel,clampf(value,0,1))
 
 func _valid_mirror(cfg: ConfigFile) -> bool:
-	var proposed := {}
-	for action in DEFAULTS:
-		if not cfg.has_section_key("bindings",action): return false
-		proposed[action] = cfg.get_value("bindings",action)
-	if not _valid(proposed): return false
+	if _read_bindings(cfg,true).is_empty(): return false
 	if not cfg.has_section_key("settings","hints") or not cfg.get_value("settings","hints") is bool: return false
 	for field in ["text_scale","sensitivity"] + LEVELS:
 		if not cfg.has_section_key("settings",field): return false
@@ -84,13 +84,54 @@ func _restore_web_config(raw: Variant) -> bool:
 	load_warning = ""
 	return true
 
-func _valid(candidate: Dictionary) -> bool:
+func _core_actions() -> Array:
+	var actions := DEFAULTS.keys()
+	for action in LOOK_ACTIONS: actions.erase(action)
+	return actions
+
+func _read_bindings(cfg: ConfigFile, strict: bool) -> Dictionary:
+	var proposed := {}
+	var core := _core_actions()
+	for action in core:
+		if strict and not cfg.has_section_key("bindings",action): return {}
+		proposed[action] = cfg.get_value("bindings",action,DEFAULTS[action])
+	if not _valid_keys(proposed,core): return {}
+	var look_count := 0
+	for action in LOOK_ACTIONS:
+		if cfg.has_section_key("bindings",action):
+			look_count+=1
+			proposed[action]=cfg.get_value("bindings",action)
+	if look_count==LOOK_ACTIONS.size() and _valid(proposed): return proposed
+	# A mirror with partially written look actions must not shadow the
+	# last valid native configuration. All four absent is a legacy mirror.
+	if look_count>0:
+		if strict: return {}
+		load_warning="Invalid saved look controls; look defaults restored."
+	for action in LOOK_ACTIONS: proposed.erase(action)
+	var used := proposed.values()
+	for action in LOOK_ACTIONS:
+		var key: int = DEFAULTS[action]
+		if key in used:
+			for spare in LOOK_FALLBACK_KEYS:
+				if spare not in used:
+					key=spare
+					break
+		if key in used: return {}
+		proposed[action]=key
+		used.append(key)
+	return proposed if _valid(proposed) else {}
+
+func _valid_keys(candidate: Dictionary,actions: Array) -> bool:
 	var used: Array = []
-	for action in DEFAULTS:
+	for action in actions:
 		var key = candidate.get(action)
 		if not key is int or key <= 0 or key == KEY_ESCAPE or OS.get_keycode_string(key).is_empty() or key in used: return false
 		used.append(key)
 	return true
+
+func _valid(candidate: Dictionary) -> bool:
+	return _valid_keys(candidate,DEFAULTS.keys())
+
 func apply() -> void:
 	for action in DEFAULTS:
 		if not InputMap.has_action(action): InputMap.add_action(action)

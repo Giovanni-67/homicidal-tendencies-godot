@@ -51,10 +51,45 @@ func verify() -> void:
 			check(child.get_theme_font_size("font_size") == roundi(20*game.settings.text_scale),"Audio level labels respect chosen text scale")
 	game._input(escape_key())
 	check(game.active_dialog == "SETTINGS","Esc returns from audio to settings")
-	game.show_bindings("Second page",true)
+	game.show_bindings("Second page",1)
+	check("More controls" in game.visible_choices and "Previous controls" in game.visible_choices,"Original second page has access to both neighbors")
 	game.capture_binding("notebook")
 	game._input(escape_key())
-	check("Previous controls" in game.visible_choices,"Cancelling a rebind keeps the second controls page")
+	check(game.bindings_page==1 and "Previous controls" in game.visible_choices,"Cancelling a rebind keeps the second controls page")
+	game.show_bindings("Look controls",2)
+	check(game.visible_choices.size()==7 and "Previous controls" in game.visible_choices and not "More controls" in game.visible_choices,"Third page has four look actions, previous, reset and back")
+	for name in ["Turn left","Turn right","Look up","Look down"]:
+		check(game.visible_choices.any(func(label):return label.begins_with(name+":")),"Look control is exposed: "+name)
+	game.capture_binding("look_right")
+	game._input(escape_key())
+	check(game.bindings_page==2 and "Previous controls" in game.visible_choices,"Cancelling a look rebind stays on its own page")
+	var initial_key=game.settings.bindings["look_right"]
+	game.settings.bindings["look_right"]=KEY_L
+	check("L" in game.keyboard_look_keys() and game.keyboard_look_keys() in game.controls_summary(),"Help advertises current remapped look key, not hardcoded arrows")
+	game.settings.bindings["look_right"]=initial_key
+
+	# Classify on actual WebKit token, not Apple or Safari alone: Chromium UA
+	# strings include both AppleWebKit and Safari too.
+	check(game.uses_webkit_compatibility("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.6 Safari/605.1.15"),"Apple desktop WebKit gets the narrowly scoped fallback")
+	for browser in ["Chrome/136.0.0.0","Chromium/136.0","CriOS/136.0","Edg/136.0","OPR/120.0"]:
+		check(not game.uses_webkit_compatibility("Mozilla/5.0 AppleWebKit/537.36 "+browser+" Safari/537.36"),"Chromium-family UA retains current behavior: "+browser)
+	check(not game.uses_webkit_compatibility("Mozilla/5.0 Gecko/20100101 Firefox/144.0"),"Non-WebKit browsers retain current behavior")
+	check(game.browser_family("AppleWebKit/605.1.15 Version/26.6 Safari/605.1.15")=="webkit","Safari family stays at the Web startup setting")
+	check(game.browser_family("AppleWebKit/537.36 Chrome/136.0.0.0 Safari/537.36")=="chromium","Chromium family restores 4x")
+	check(game.browser_family("Gecko/20100101 Firefox/144.0")=="gecko","Desktop Firefox family restores 4x")
+	check(game.browser_family("AppleWebKit/605.1.15 CriOS/136.0 Mobile/15E148 Safari/604.1")=="unknown","CriOS UA alone doesn't prove a Chromium renderer")
+	check(game.browser_family("")=="unknown","Unknown engine is not opted into MSAA")
+	check(not game.webkit_compatibility_mode and root.msaa_3d==Viewport.MSAA_4X,"Native test retains 4x MSAA and never enables the WebKit workaround")
+	game.webkit_compatibility_mode=true
+	game.playing=true
+	game.close_panel()
+	check(game.player.active and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"WebKit panel closure resumes keyboard movement without a pointer-lock attempt")
+	check(game.keyboard_look_keys() in game.mission_status(),"Unlocked WebKit HUD advertises the actual look bindings")
+	game.show_pause()
+	check(not game.player.active,"A modal still disables gameplay input")
+	game.playing=false
+	game.webkit_compatibility_mode=false
+	game.show_main_menu()
 
 	game.settings.text_scale = 1.5
 	game.apply_hud_text_size()

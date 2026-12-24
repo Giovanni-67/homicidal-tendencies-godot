@@ -42,13 +42,13 @@ python -m http.server 8910 --bind 127.0.0.1 --directory exports/web
 
 ## Controls and saves
 
-Click the game if the camera does not respond. **WASD** move, mouse looks, **E** inspects, **C** crouches, **Z/X** peek, **V** switches camera, **J** opens notebook, **H** asks Harry for optional guidance, **Space** skips speech and **Esc** pauses/releases capture. Menus accept keyboard focus with Tab/Enter; settings allow rebinding, text size, sensitivity and audio levels. If the browser consumes Escape to release pointer lock, press Escape again to open Pause.
+Click the game if mouse look does not respond. **WASD** move, mouse or arrow keys look (all four keyboard-look actions are remappable), **E** inspects, **C** crouches, **Z/X** peek, **V** switches camera, **J** opens notebook, **H** asks Harry for optional guidance, **Space** skips speech and **Esc** pauses/releases capture. Menus accept keyboard focus with Tab/Enter; settings allow rebinding, text size, sensitivity and audio levels. If the browser consumes Escape to release pointer lock, press Escape again to open Pause. On WebKit, the game waits for a real canvas click before attempting capture; keyboard look remains available without capture. Existing custom bindings are preserved, so migrated players may have different look keys; check the last keybindings page.
 
 Progress and settings stay on the current browser/device; a new browser, private session, different preview URL or cleared site data may not contain previous progress. Do not clear storage just to test a newer version. If storage fails, the game reports session-only progress. Save/resume is part of the release test.
 
 ## Release checks
 
-Use the existing Playwright installation (or set `PLAYWRIGHT_MODULE_PATH` to that installation) rather than adding another dependency tree. With a current export already generated:
+Use the existing Playwright installation (or set `PLAYWRIGHT_MODULE_PATH` to that installation) rather than adding another dependency tree. For an already installed alternate browser revision, also set `PLAYWRIGHT_BROWSERS_PATH` to the corresponding existing browser directory; the module and browser revision must match. With a current export already generated:
 
 ```powershell
 node tools/nonlinear-browser-playtest.cjs --serve-local

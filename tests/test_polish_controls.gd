@@ -7,6 +7,21 @@ class QuietPlayer extends "res://scripts/player.gd":
 		camera = Camera3D.new()
 		add_child(camera)
 
+# Retain the actual player physics method while using lightweight graphics,
+# so frame-driven look integration cannot regress behind a passing helper test.
+class MotionStandIn extends Node3D:
+	func set_motion(_walking: bool) -> void: pass
+	func set_crouch(_crouched: bool) -> void: pass
+
+class PhysicsPlayer extends "res://scripts/player.gd":
+	func _ready() -> void:
+		pivot=Node3D.new()
+		add_child(pivot)
+		camera=Camera3D.new()
+		pivot.add_child(camera)
+		cast=MotionStandIn.new()
+		add_child(cast)
+
 class LookSettings extends RefCounted:
 	var sensitivity := 1.0
 
@@ -50,6 +65,74 @@ func verify() -> void:
 	player.yaw = 0.0
 	player._apply_captured_look(event)
 	expect(is_equal_approx(player.yaw, -0.4) and is_equal_approx(player.pitch, -1.2), "Sensitivity or pitch limit changed")
+
+	# Exercise the same polled action path used by physical keyboard
+	# input, without pointer lock or UI-dependent synthesized motion.
+	var controls=load("res://scripts/game_settings.gd").new("user://polish-look-test.cfg")
+	controls.apply()
+	player.settings.sensitivity=1.0
+	player.yaw=0.0;player.pitch=0.0;player.active=true
+	Input.action_press("look_left")
+	Input.action_press("look_up")
+	player._apply_keyboard_look(.25)
+	expect(is_equal_approx(player.yaw,.45) and is_equal_approx(player.pitch,.45),"Unlocked look keys rotate yaw and pitch at a time-based rate")
+	player.yaw=0.0;player.pitch=0.0
+	for i in range(5):player._apply_keyboard_look(.05)
+	expect(is_equal_approx(player.yaw,.45) and is_equal_approx(player.pitch,.45),"Keyboard look is independent of physics cadence")
+	Input.action_press("look_right")
+	player._apply_keyboard_look(.25)
+	expect(is_equal_approx(player.yaw,.45) and is_equal_approx(player.pitch,.9),"Opposing yaw keys cancel")
+	Input.action_release("look_left")
+	player.active=false
+	player._apply_keyboard_look(.25)
+	expect(is_equal_approx(player.yaw,.45) and is_equal_approx(player.pitch,.9),"Inactive player must not turn while navigating a panel")
+	player.active=true;player.settings.sensitivity=2.0
+	player._apply_keyboard_look(.25)
+	expect(is_equal_approx(player.yaw,-.45) and is_equal_approx(player.pitch,1.2),"Keyboard look shares sensitivity and pitch limit")
+	Input.action_release("look_right")
+	Input.action_release("look_up")
+	player.active=false
+
+	# Do not invoke the look helper. Deliver physical events through the
+	# configured InputMap, then let the SceneTree drive _physics_process.
+	var driving_player:=PhysicsPlayer.new()
+	driving_player.settings=LookSettings.new()
+	driving_player.active=true
+	driving_player.position=Vector3(20,0,20)
+	root.add_child(driving_player)
+	driving_player.yaw=0.0;driving_player.pitch=0.0
+	var look_event:=InputEventKey.new()
+	look_event.physical_keycode=controls.bindings.look_right
+	look_event.pressed=true
+	Input.parse_input_event(look_event)
+	Input.flush_buffered_events()
+	var pitch_event:=InputEventKey.new()
+	pitch_event.physical_keycode=controls.bindings.look_up
+	pitch_event.pressed=true
+	Input.parse_input_event(pitch_event)
+	Input.flush_buffered_events()
+	expect(Input.is_action_pressed("look_right") and Input.is_action_pressed("look_up"),"Physical bindings dispatch through InputMap")
+	for frame in range(5):await physics_frame
+	expect(driving_player.yaw<-.05 and is_equal_approx(driving_player.rotation.y,driving_player.yaw),"Held look key changes actual physics yaw and body rotation")
+	expect(driving_player.pitch>.05 and is_equal_approx(driving_player.pivot.rotation.x,driving_player.pitch),"Held pitch key changes actual camera pivot")
+	driving_player.active=false
+	var fixed_yaw:=driving_player.yaw
+	var fixed_pitch:=driving_player.pitch
+	for frame in range(5):await physics_frame
+	expect(is_equal_approx(fixed_yaw,driving_player.yaw) and is_equal_approx(fixed_pitch,driving_player.pitch),"Held physical key cannot rotate inactive modal player")
+	look_event=InputEventKey.new()
+	look_event.physical_keycode=controls.bindings.look_right
+	look_event.pressed=false
+	pitch_event=InputEventKey.new()
+	pitch_event.physical_keycode=controls.bindings.look_up
+	pitch_event.pressed=false
+	Input.parse_input_event(pitch_event)
+	Input.parse_input_event(look_event)
+	Input.flush_buffered_events()
+	driving_player.active=true
+	for frame in range(3):await physics_frame
+	expect(is_equal_approx(fixed_yaw,driving_player.yaw) and is_equal_approx(fixed_pitch,driving_player.pitch),"Releasing physical key clears look input")
+	driving_player.free()
 
 	var clipboard := fixture(Vector3(0, 1.3, -1.8), Vector3(.35,.35,.1), 2)
 	clipboard.set_meta("interaction", "clipboard")
