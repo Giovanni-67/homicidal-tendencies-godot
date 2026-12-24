@@ -60,6 +60,16 @@ func stationary_activity() -> String:
 	if mode=="Working" and not work_break():return "Work"
 	return "Idle"
 
+func attention_activity(conversation: bool) -> String:
+	# Looking up from a document isn't putting it away. Even in a conversation
+	# the reader keeps their hands on the page; the visual handles the glance
+	# separately from the work animation. Other colleagues only use Talk for
+	# an actual exchange, not merely because a player stood nearby.
+	if mode=="Reviewing documents":return "Review"
+	if conversation:return "Talk"
+	if mode=="Coworker exchange":return stationary_activity()
+	return "Idle"
+
 func stationary_facing(delta: float) -> void:
 	if mode=="Coworker exchange":
 		var partner: Node3D=manager.exchange_partner(self)
@@ -80,8 +90,10 @@ func _physics_process(delta: float) -> void:
 		# A modal stops routes, not everyone else's work posture. The actual
 		# speaker turns toward Dexter while stationary coworkers keep their task.
 		if manager.speaker==identity:
-			actor.set_activity("Talk");face(manager.player.global_position,delta)
+			actor.set_attention_target(manager.player)
+			actor.set_activity(attention_activity(true));face(manager.player.global_position,delta)
 		else:
+			actor.set_attention_target(null)
 			actor.set_activity("Idle" if mode in ["Walking","Yielding"] else stationary_activity())
 		attention_time=0.0
 		velocity=Vector3.ZERO;return
@@ -100,10 +112,13 @@ func _physics_process(delta: float) -> void:
 		# Keep the same safe physical stop for passing players, but avoid
 		# turning and gesticulating at everyone who briefly walks by.
 		if attention_time>=.45:
-			face(manager.player.global_position,delta);actor.set_activity("Talk")
+			actor.set_attention_target(manager.player)
+			face(manager.player.global_position,delta);actor.set_activity(attention_activity(false))
 		else:
+			actor.set_attention_target(null)
 			actor.set_activity("Idle" if mode=="Walking" else stationary_activity())
 		velocity=Vector3.ZERO;return
+	actor.set_attention_target(null)
 	if mode in ["Walking","Yielding"]:
 		while waypoint<path.size() and Vector2(global_position.x-path[waypoint].x,global_position.z-path[waypoint].z).length()<.16:waypoint+=1
 		if waypoint>=path.size():

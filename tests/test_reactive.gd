@@ -74,6 +74,33 @@ func verify() -> void:
 	probe.mode=prior_mode;probe.elapsed=prior_elapsed
 	probe._physics_process(.01)
 	check(probe.actor.activity=="Review","Stationary non-speakers retain work posture during a modal")
+	# Approach a reader without opening dialogue, then initiate a real exchange.
+	# Keep the actor in its existing station and check the paper survives both
+	# attention transitions rather than vanishing when the player comes near.
+	var player_before: Vector3=game.player.position
+	var probe_rotation: Vector3=probe.rotation
+	var probe_clock: float=probe.clock
+	var probe_hold: float=probe.held_until
+	var probe_decision: float=probe.decision_elapsed
+	probe.actor.sample_pose(.1)
+	check(probe.actor.review_paper.visible,"Initial reviewing pose has its held form")
+	game.player.position=probe.global_position+Vector3(1.8,0,0)
+	game.routines.enabled=true
+	probe._physics_process(.24);probe._physics_process(.24)
+	probe.actor.sample_pose(.1)
+	check(probe.actor.activity=="Review" and probe.actor.review_paper.visible,"Nearby player does not make a reader drop the form")
+	game.routines.enabled=false;game.routines.face_speaker("batista")
+	probe._physics_process(.1)
+	probe.actor.sample_pose(.1)
+	check(probe.actor.activity=="Review" and probe.actor.review_paper.visible,"Reader keeps the form while addressing Dexter")
+	game.routines.face_speaker("")
+	probe._physics_process(.1)
+	check(probe.attention_activity(false)=="Review","A reader returns to their document posture")
+	probe.mode="Working"
+	check(probe.attention_activity(false)=="Idle" and probe.attention_activity(true)=="Talk","Passing attention is distinct from an actual conversation")
+	probe.mode=prior_mode;probe.rotation=probe_rotation;probe.elapsed=prior_elapsed
+	probe.clock=probe_clock;probe.held_until=probe_hold;probe.decision_elapsed=probe_decision
+	game.player.position=player_before
 	print("ROUTINES READY")
 	game.close_panel(false);game.routines.enabled=true
 	Engine.time_scale=6

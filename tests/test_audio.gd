@@ -66,6 +66,50 @@ func verify() -> void:
 	check(director.music.playing and director.duck<0,"Interview music is lowered under speech")
 	game.close_panel()
 	check(not speaker.speaking and director.voice_queue.is_empty(),"Dismissal releases gestures and queue")
+	# An actual coworker exchange owns exactly one speaking pose, and the
+	# speaker switches together with existing recorded lines/captions.
+	var debra=game.routines.colleagues.debra
+	var batista=game.routines.colleagues.batista
+	var original_debra: Vector3=debra.global_position
+	var original_batista: Vector3=batista.global_position
+	var original_player: Vector3=game.player.global_position
+	var debra_mode: String=debra.mode
+	var batista_mode: String=batista.mode
+	game.player.global_position=Vector3(4.7,0,2.3)
+	debra.global_position=Vector3(5.2,0,.5)
+	batista.global_position=Vector3(4.2,0,.3)
+	debra.mode="Coworker exchange";batista.mode="Coworker exchange"
+	director.exchange(0)
+	check(director.background_actor==debra.actor and debra.actor.speaking and not batista.actor.speaking and debra.actor.look_target==batista.actor,"Ambient line owns the actual speaking colleague and eye-line")
+	check(director.chatter.global_position.distance_to(debra.actor.view_origin())<.01,"Chatter starts at the posed head")
+	debra.global_position.x+=.16
+	director.tick(.05,false,false,false,false)
+	check(director.chatter.global_position.distance_to(debra.actor.view_origin())<.01,"Chatter source follows the speaker instead of remaining at an old position")
+	director.next_background()
+	check(director.background_actor==debra.actor and director.background_queue.size()==1,"Stale callback cannot interrupt an active background line")
+	director.chatter.stop();director.chatter.finished.emit()
+	check(director.background_actor==batista.actor and batista.actor.speaking and not debra.actor.speaking and batista.actor.look_target==debra.actor,"Background line completion releases Debra and activates Batista")
+	director.chatter.stop();director.chatter.finished.emit()
+	check(director.background_actor==null and not batista.actor.speaking and director.voice_caption.is_empty(),"Final background line releases every gesture and caption")
+	director.exchange(1)
+	batista.mode="Walking"
+	director.tick(.05,false,false,false,false)
+	check(director.background_actor==null and not debra.actor.speaking and not director.chatter.playing and director.background_queue.is_empty(),"Interrupted coworker exchange cannot continue in an empty station")
+	batista.mode="Coworker exchange"
+	director.exchange(2)
+	# Same actor now speaks in a foreground interaction. The old background
+	# finished callback must not steal the new focus or clear its caption.
+	game.talk("debra")
+	check(director.background_actor==null and director.voice_actor==debra.actor and debra.actor.speaking and debra.actor.look_target==game.player,"Foreground takes ownership of the same actor")
+	director.next_background()
+	check(debra.actor.speaking and director.voice_caption.begins_with("Debra:"),"Background callback cannot clear an active foreground actor")
+	game.close_panel()
+	director.exchange(0)
+	game.show_pause()
+	check(director.background_actor==null and not debra.actor.speaking and not director.chatter.playing,"Pause cancels ambient speaker focus")
+	game.close_panel()
+	debra.global_position=original_debra;batista.global_position=original_batista;game.player.global_position=original_player
+	debra.mode=debra_mode;batista.mode=batista_mode
 	game.settings.dialogue_volume=0; director.apply_settings()
 	game.show_panel("RITA",lines.text("rita_home"),[])
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Dialogue")) and game.visible_body==lines.text("rita_home") and director.voice_caption.begins_with("Rita:"),"Dialogue off retains text")

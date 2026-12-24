@@ -21,6 +21,7 @@ var caption_speaker := ""
 var recent: Array[String] = []
 var chatter: AudioStreamPlayer3D
 var background_queue: Array = []
+var background_actor: Node3D
 var voice_actor: Node3D
 var voice_caption := ""
 var room := ""
@@ -144,7 +145,37 @@ func exchange(index: int) -> void:
 		if manifest.has(text): background_queue.append(manifest[text])
 	next_background()
 
+func release_background_speaker() -> void:
+	# This actor is separate from the panel speaker. Only the owner of
+	# the active ambient line may release its gesture.
+	if is_instance_valid(background_actor) and background_actor != voice_actor and background_actor.has_method("set_speaking"):
+		background_actor.set_speaking(false)
+	background_actor = null
+
+func stop_background() -> void:
+	chatter.stop()
+	background_queue.clear()
+	release_background_speaker()
+	if not voice.playing and voice_queue.is_empty(): clear_captions()
+
+func background_partner(actor: Node3D, speaker_id: String) -> Node3D:
+	var routines: Node = host.routines
+	if not is_instance_valid(actor) or not is_instance_valid(routines): return null
+	# Production exchanges require the pair to still be at the shared
+	# conversation station. Lightweight AudioDirector hosts may omit routing.
+	if routines.has_method("exchange_partner") and not is_instance_valid(routines.exchange_partner(actor.get_parent())):
+		return null
+	var other: Node3D = routines.actor_for("batista" if speaker_id=="debra" else "debra")
+	return other
+
+func place_background_source() -> void:
+	if is_instance_valid(background_actor):
+		chatter.global_position = background_actor.view_origin() if background_actor.has_method("view_origin") else background_actor.global_position+Vector3.UP*1.5
+
 func next_background() -> void:
+	# Ignore a stale callback while a different line is already in flight.
+	if chatter.playing: return
+	release_background_speaker()
 	if voice.playing or not voice_queue.is_empty():
 		background_queue.clear()
 		return
@@ -155,10 +186,13 @@ func next_background() -> void:
 	while not background_queue.is_empty():
 		var line: Dictionary = background_queue.pop_front()
 		var actor: Node3D = host.routines.actor_for(line.speaker)
-		if not is_instance_valid(actor): continue
+		var partner := background_partner(actor,line.speaker)
+		if not is_instance_valid(actor) or not is_instance_valid(partner): continue
 		chatter.stream = recording(line.file)
 		if chatter.stream == null: continue
-		chatter.global_position = actor.global_position+Vector3.UP*1.5
+		background_actor=actor
+		if actor.has_method("set_speaking"): actor.set_speaking(true,partner)
+		place_background_source()
 		chatter.play()
 		begin_captions(line)
 		return
@@ -226,6 +260,7 @@ func cancel_voice() -> void:
 	if is_instance_valid(voice): voice.stop()
 	if is_instance_valid(chatter): chatter.stop()
 	background_queue.clear()
+	release_background_speaker()
 	voice_queue.clear()
 	clear_captions()
 	voice_id = ""
@@ -256,6 +291,13 @@ func tick(delta: float, active: bool, moving: bool, crouched: bool, tense: bool)
 			bed.stream = streams[key]; bed.stream.loop = true; bed.volume_db = bed_level; bed.play()
 		music.stream = streams.get("tension"); music.stream.loop = true
 		started = true
+	if chatter.playing:
+		# A coworker may yield to the player or leave the station while a
+		# line is playing. Don't leave a disembodied conversation behind.
+		if not is_instance_valid(background_partner(background_actor,caption_speaker.to_lower())):
+			stop_background()
+		else:
+			place_background_source()
 	if caption_index + 1 < captions.size():
 		if voice.playing: advance_captions(voice.get_playback_position())
 		elif chatter.playing: advance_captions(chatter.get_playback_position())

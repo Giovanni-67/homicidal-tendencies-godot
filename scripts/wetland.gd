@@ -14,19 +14,20 @@ func _ready() -> void:
 	# A warm, low horizon under cooler open sky gives the far canopy a silhouette.
 	# One low-resolution sky resource; no layered geometry or additional lights.
 	var haze:=ProceduralSkyMaterial.new()
-	haze.sky_top_color=Color("7297ad");haze.sky_horizon_color=Color("e3d8bc")
-	haze.ground_horizon_color=haze.sky_horizon_color;haze.ground_bottom_color=Color("657670")
+	haze.sky_top_color=Color("62889f");haze.sky_horizon_color=Color("afbeb0")
+	haze.ground_horizon_color=haze.sky_horizon_color;haze.ground_bottom_color=Color("55675c")
 	haze.sky_curve=.22;haze.sun_angle_max=0.0
 	var sky:=Sky.new();sky.radiance_size=Sky.RADIANCE_SIZE_64;sky.sky_material=haze
 	atmosphere.sky=sky;atmosphere.background_mode=Environment.BG_SKY
 	# Cooler diffuse sky light keeps the sunlit ochre reeds distinct from shadowed water.
-	atmosphere.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;atmosphere.ambient_light_color=Color("a4b1b6");atmosphere.ambient_light_energy=.38
+	atmosphere.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;atmosphere.ambient_light_color=Color("9aa8a4");atmosphere.ambient_light_energy=.27
 	atmosphere.ambient_light_sky_contribution=0.0
 	atmosphere.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	atmosphere.fog_enabled=true;atmosphere.fog_light_color=Color("bec7bb");atmosphere.fog_density=.015
-	atmosphere.fog_sky_affect=.18
+	# Humid air reads as muted green-grey, not white haze in the foreground.
+	atmosphere.fog_enabled=true;atmosphere.fog_light_color=Color("879b93");atmosphere.fog_density=.011
+	atmosphere.fog_sky_affect=.12
 	env.environment=atmosphere;add_child(env)
-	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-26,-38,0);sun.light_color=Color("ffe2b3");sun.light_energy=.88
+	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-26,-38,0);sun.light_color=Color("f3e1bd");sun.light_energy=.68
 	sun.shadow_enabled=true;sun.directional_shadow_max_distance=34;add_child(sun)
 	# One walkable shallow bed. Bank boundaries are visible dense hedges, not hidden walls.
 	var mud:=ShaderMaterial.new();var shader:=Shader.new()
@@ -72,8 +73,8 @@ void fragment(){
 	vec3 deep=vec3(.050,.104,.084);
 	vec3 base=mix(deep,shallow,bank*.85);
 	float grazing=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0);
-	float glint=pow(clamp(ripple,0.0,1.0),3.0)*grazing*.033;
-	ALBEDO=mix(base,vec3(.29,.37,.39),grazing*sky_reflection)+vec3(.009)*ripple+vec3(1.0,.89,.71)*glint;
+	float glint=pow(clamp(ripple,0.0,1.0),3.0)*grazing*.022;
+	ALBEDO=mix(base,vec3(.16,.23,.22),grazing*sky_reflection)+vec3(.009)*ripple+vec3(1.0,.89,.71)*glint;
 	NORMAL_MAP=vec3(.5+(cos(a)*.92-cos(b)*.60)*ripple_strength,.5+(cos(a)*.51+cos(b)*1.03)*ripple_strength,1.0);
 	ROUGHNESS=mix(.27,.48,bank);
 	METALLIC=.03;
@@ -311,7 +312,9 @@ func vegetation(id: String, placements: Array[Transform3D], backdrop: bool=false
 				multi.set_instance_color(i,tint)
 			batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if backdrop or id.begins_with("grass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			var shade:=Color("65533c") if bark else Color("3e552f") if id.begins_with("tree") else Color("57633b")
-			if backdrop:shade=Color("747b6c") if bark else Color("6d826b")
+			# The fog already reduces distant contrast. Avoid lightening these
+			# opaque, non-shadowed crowns a second time into ivory silhouettes.
+			if backdrop:shade=Color("595948") if bark else Color("43583e")
 			elif id=="grass_large":shade=Color("536b41")
 			elif id=="grass_leafsLarge":shade=Color("75713d")
 			batch.material_override=material(shade)

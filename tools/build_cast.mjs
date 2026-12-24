@@ -24,7 +24,7 @@ if(mode==='--portrait-audit'){
   console.log(JSON.stringify({id:subject.id,bytes:raw.length,rigJoints:doc.skins[0].joints.length,clips:doc.animations.map(a=>a.name),
     runtimeBlendTargets:Math.max(0,...doc.meshes.flatMap(m=>m.primitives.map(p=>p.targets?.length||0))),
     authoredMorphs:subject.morphs,availableOfflineMorphs:meta.shapes.morphs.length,sourceExpressionTargets:meta.shapes.morphs.filter(m=>m.name.startsWith('expr/')).length,
-    hair:subject.hair||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0},null,2));
+    hair:subject.hair||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0,hairTempleRecedeMm:subject.hairTempleRecedeMm||0},null,2));
   process.exit(0);
 }
 const T=await import(pathToFileURL(modulePath));
@@ -223,6 +223,21 @@ function generate(profile){
       }
     }
     if(profile.recedingHair){const kept=[];for(let i=0;i<index.length;i+=3){const ids=[index[i],index[i+1],index[i+2]],x=ids.reduce((s,v)=>s+Math.abs(hair.pos[v*3]),0)/3,y=ids.reduce((s,v)=>s+hair.pos[v*3+1],0)/3,z=ids.reduce((s,v)=>s+hair.pos[v*3+2],0)/3;if(!(x<.045&&z>.10&&y<profile.height-.08))kept.push(...ids);}index=new Float32Array(kept);}
+    // Raise the front temples while retaining the central hairline, ear roots
+    // and rear crown. Pull toward the curved scalp rather than opening a hole.
+    if(profile.hairTempleRecedeMm){
+      const t=profile.hairTempleRecedeMm/1000,ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+      let ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity,xmax=0;
+      for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
+        ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);xmax=Math.max(xmax,Math.abs(x));}
+      for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
+        const nx=Math.abs(x)/(xmax||1),ny=(y-ymin)/(ymax-ymin||1),nz=(z-zmin)/(zmax-zmin||1);
+        const mask=ease((nx-.18)/.36)*(1-ease((nx-.79)/.21))*ease((nz-.56)/.27)*ease((ny-.36)/.22)*(1-ease((ny-.73)/.23));
+        hair.pos[i]+=Math.sign(x)*t*.16*mask;
+        hair.pos[i+1]+=t*mask;
+        hair.pos[i+2]-=t*.40*mask;
+      }
+    }
     parts.push(part(hair.pos,hair.uv,hair.j,hair.w,index,material('hair',hair.record.texture,profile.hairColor,true)));
   }
   if(profile.hat){const hat=fitted(profile.hat,p);if(profile.hatShape)for(let i=0;i<hat.pos.length;i+=3){hat.pos[i]*=profile.hatShape[0];hat.pos[i+2]*=profile.hatShape[2];}parts.push(part(hat.pos,hat.uv,hat.j,hat.w,hat.indices,material('hat',hat.record.texture,profile.hatColor||'#ffffff')));}
@@ -318,7 +333,7 @@ function write(profile,parts,rig){
 }
 // Single-character A/B for authoring. Never write under the project or refresh Godot imports.
 if(mode==='--portrait-trial'){
-  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm [more edits ...]');
+  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm [more edits ...]');
   const variant=structuredClone(subject), used=new Set();
   for(const edit of args.slice(2)){
     const match=/^([^=]+)=(.+)$/.exec(edit);
@@ -328,8 +343,8 @@ if(mode==='--portrait-trial'){
       const record=meta.proxies.find(m=>m.id===value&&/^hair-/.test(path.basename(m.texture)));
       if(!subject.hair||!record||!fs.existsSync(path.join(source,'prepared-textures',path.basename(record.texture,'.webp')+'.png')))throw Error('Hair proxy requires an existing hair mesh and a prepared pinned hair asset');
       variant.hair=value;
-    }else if(name==='hairSweepMm'||name==='hairFringeLiftMm'){
-      const mm=Number(value), limit=name==='hairSweepMm'?24:48;
+    }else if(name==='hairSweepMm'||name==='hairFringeLiftMm'||name==='hairTempleRecedeMm'){
+      const mm=Number(value), limit=name==='hairFringeLiftMm'?48:24;
       if(!subject.hair||!value.trim()||!Number.isFinite(mm)||Math.abs(mm)>limit)throw Error('Hair edit requires a hair mesh and -'+limit+'..'+limit+' mm');
       variant[name]=mm;
     }else if(name==='hairScale'){

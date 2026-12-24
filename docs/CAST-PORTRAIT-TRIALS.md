@@ -41,6 +41,38 @@ This trial was reproducible: SHA-256 `f5acb55539cef96abe97cee3fe43138e517b171c11
 
 ## Art decisions still worth making
 
+### Command versus senior investigator
+
+Both suit models currently use a slicked-back short04 proxy, so differences in forehead, chin, nose and hair volume are more valuable than another costume variation. Six portraits were tested from identical front and near-profile cameras. The short02 quiff made Matthews too youthful; aggressively reducing Lundy's hair cap let the skin break through. A large temple-recession amount also exposed the underside of the hair shell, so this is a bounded authoring control, not a preset. The new signed `hairTempleRecedeMm` parameter is limited to -24..24 mm, with a tapered mask of the front temple band; confirm the result visually.
+
+Most distinct Matthews trial (fuller cheeks/lower face and larger gray crown):
+
+```sh
+node tools/build_cast.mjs --portrait-trial matthews hairScale=1.02,1.08,1.01 hairSweepMm=-16 chin/chin-width-incr=.65 chin/chin-height-decr=.42 cheek/l-cheek-volume-incr=.32 cheek/r-cheek-volume-incr=.32 eyes/l-eye-bag-incr=.50 eyes/r-eye-bag-incr=.50 nose/nose-scale-depth-incr=.42 nose/nose-width1-incr=.18
+```
+
+Trial SHA `76f8e9eb9744caa579199efb512d2e62df6de5c66a1551e4b973bc355d61187c`, 1,802,300 bytes (unchanged), 37,005 triangles, head RMS 1.25 mm/peak 8.03 mm, hair RMS 9.91 mm/peak 21.44 mm.
+
+Conservative Lundy trial preserves the approved face geometry/paint while increasing forehead exposure:
+
+```sh
+node tools/build_cast.mjs --portrait-trial lundy hairScale=1.012,1.012,1.012 hairFringeLiftMm=8 hairTempleRecedeMm=10
+```
+
+Trial SHA `0a139818d827bc505692d3bb20b2389e1a6df31e1fc885738acd5be9b582e880`, 1,789,372 bytes (+4), 36,798 triangles, hair RMS 6.26 mm/peak 18.76 mm.
+
+The more visually distinct Lundy trial also narrows his chin, lengthens and strengthens his nose, and adjusts brow/eye bags while keeping the same hair recipe:
+
+```sh
+node tools/build_cast.mjs --portrait-trial lundy hairScale=1.012,1.012,1.012 hairFringeLiftMm=8 hairTempleRecedeMm=10 chin/chin-width-decr=.38 chin/chin-height-incr=.34 chin/chin-prominent-incr=.22 nose/nose-scale-vert-incr=.42 nose/nose-point-down=.22 nose/nose-scale-depth-incr=.27 eyes/l-eye-bag-incr=.42 eyes/r-eye-bag-incr=.42 eyebrows/eyebrows-trans-up=.16
+```
+
+Scratch SHA `f09a76bc0483dd8f93700f47fceb58b8e53c5a09d6b0de94cce354e16c454e35`, 1,789,384 bytes (+16), 36,798 triangles, head RMS 2.08 mm/peak 8.22 mm, hair RMS 6.42 mm/peak 19.59 mm. **This mesh trial retains the original scalp paint.** If approved, regenerate its scalp paint from the matching face geometry and rehash the final model before promotion; the scratch hash is not automatically the release hash.
+
+All candidates retain the 52-joint rig, five animation clips, clothes and the same pinned texture dependencies. They were judged for distinguishability and fit, not exact actor likeness. The strongest Matthews variant and the stronger Lundy variant were subsequently approved for the isolated development copy. For Lundy, a minimal scratch project ran the existing `build_cast.mjs --prepare-edits`, `paint_cast_skins.gd`, and `build_cast.mjs` using only his revised profile. Repeating that normal process produced an identical final model and skin: GLB SHA-256 `8fc9f36a76b3e49f6ded820ce258f35dec294bc3cbccc318c050fba5a2d7a001` (1,789,384 bytes), matching prepared/runtime PNG SHA-256 `3a399561147ab1252c5f5411ecb31e12a37df231b7c8d270bb153160e5ce8081` (590,086 bytes). A fixed-camera paired front/profile render verified fit with each model's own skin. Only the matching source profile, Lundy's generated paint record/PNG, the two GLBs, and runtime inventory were integrated. The cast integrity verifier passed; runtime cast assets total 30,615,953 bytes, below the 45 MB limit. The in-game tie overrides are untouched.
+
+### Other art decisions
+
 1. **Dexter's hairline:** Compare the front fringe and temple transition against the supplied portrait. If volume shifts still read as a cap, hand-shape the part and fringe or adjust the hair-card alpha texture, rather than layering on more jaw morphs.
 2. **Matthews versus Lundy:** Compare both untextured heads at equal portrait crop and in strict profile before tuning the existing brow, nose-depth and chin controls. Use the older gray swept hair versus receding crown as a separate silhouette cue; don't use an extra tie or a color shift to claim new facial likeness.
 3. **Motion after resting portraits:** If character-specific blinks are needed, prototype one existing source eyelid target against the fitted eyeballs on one rig. Verify eye clearance, facial paint and browser GLB cost before introducing any animation system. A rig-only posture adjustment cannot substitute for an eyelid or jaw shape.

@@ -50,6 +50,7 @@ var offer_elapsed := 0.0
 var forensics=preload("res://scripts/forensic_state.gd").new()
 var forensic_screen: Control
 var forensic_context:=false
+var forensic_hint_anchor:=Vector3.ZERO
 var forensic_warning:=""
 var audio: Node
 var voice_subtitle: Label
@@ -213,6 +214,9 @@ func setup_routines() -> void:
 	routines.ambient_line.connect(audio.exchange)
 	routines.initialize(office,player)
 func conversation_panel(id: String, title: String, body: String, choices: Array) -> void:
+	# A new physical task supersedes the optional lab hint.
+	if forensic_context:hint_tier=0
+	forensic_context=false
 	if is_instance_valid(routines):routines.face_speaker(id)
 	var extended=choices.duplicate()
 	if id in ["batista","debra","masuka","doakes"] and state.stage==5 and not forensics.findings.is_empty():extended.append(action("Discuss the R3 laboratory addendum",forensic_conversation.bind(id)))
@@ -499,8 +503,13 @@ func cycle_volume() -> void:
 func save_settings() -> void:
 	audio.apply_settings()
 	if not settings.save(): settings.load_warning = "Settings applied this session; local storage write failed."
+# Integer ticks prevent 1.4000000000000004 from skipping 150 percent.
+static func next_text_scale(current: float) -> float:
+	var tick:=clampi(roundi(current*10),10,15)
+	return 1.0 if tick==15 else float(tick+1)/10.0
+
 func cycle_text() -> void:
-	settings.text_scale = 1.0 if settings.text_scale > 1.4 else settings.text_scale+0.1
+	settings.text_scale = next_text_scale(settings.text_scale)
 	apply_hud_text_size()
 	save_settings()
 	show_settings()
@@ -536,6 +545,8 @@ func show_pause() -> void:
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
 	show_panel("PAUSED", "Your investigation and exercise records remain on this device.\n"+social_warning,choices)
 func show_notebook() -> void:
+	if forensic_context:hint_tier=0
+	forensic_context=false
 	audio.cue("folder")
 	if location=="swamp":show_wetland_notebook();return
 	var sections: Array = []
@@ -704,6 +715,9 @@ func restart_case() -> void:
 func interact(id: String) -> void:
 	if id in ["lab_microscope","trace_packet","lab_computer"]:
 		open_forensics({"lab_microscope":"scope","trace_packet":"object","lab_computer":"records"}[id]);return
+	# A new physical task supersedes the optional lab hint.
+	if forensic_context:hint_tier=0
+	forensic_context=false
 	if is_instance_valid(routines):routines.face_speaker(id)
 	if id in ["batista","debra","masuka","doakes","quinn","rita"] and story_flow.conversation(id):return
 	if "callback" in story.evidence:
@@ -742,19 +756,32 @@ func progress(event: String) -> bool:
 	return true
 func persist_case() -> void:
 	save_warning = "" if state.save_to("user://case.json") else "Progress is session-only; storage write failed."
+# Optional R3 guidance belongs to the current work session, not the rest
+# of a player's investigation after they close the workstation.
+func forensic_hint_active() -> bool:
+	return location=="metro" and state.stage==5 and forensic_context and not forensics.submitted and is_instance_valid(player) and forensic_hint_anchor.distance_squared_to(player.position)<=9.0
+
+func current_hint_topic() -> String:
+	if forensic_hint_active():return "forensics"
+	if location=="swamp":return "swamp"
+	if location=="archive":return "archive"
+	if story.available(state,wetland):return "story"
+	return "case"
+
 func show_hint() -> void:
 	if not settings.hints_enabled: notify("Harry hints are disabled in Settings.");return
 	if is_instance_valid(harry):remove_child(harry);harry.queue_free()
 	harry=preload("res://scripts/harry_memory.gd").new();add_child(harry)
 	if not harry.appear(player):remove_child(harry);harry.queue_free();harry=null;notify("Step into a clear space for Harry to appear. His guidance is still available.")
-	if location=="metro" and state.stage==5 and forensic_context and not forensics.submitted:
+	var topic:=current_hint_topic()
+	if topic=="forensics":
 		show_panel("HARRY / LABORATORY LIMITS",forensics.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if story_flow.available() and location not in ["swamp","archive"]:
-		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if location=="swamp":
+	if topic=="story":
+		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier)+"\n\nNext: "+story_objective(),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
+	if topic=="swamp":
 		var hints=[Lines.text("harry_marsh_1"),Lines.text("harry_marsh_2"),Lines.text("harry_marsh_3")]
 		show_panel("HARRY / MARSH REVIEW",hints[hint_tier],[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if location=="archive":show_panel("HARRY / COVER",Lines.text("harry_cover"),[action("Thanks, Dad",close_panel)]);return
+	if topic=="archive":show_panel("HARRY / COVER",Lines.text("harry_cover"),[action("Thanks, Dad",close_panel)]);return
 	show_panel("HARRY MORGAN / MEMORY",state.hint(hint_tier),[action("Thanks, Dad",close_panel)])
 	hint_tier = mini(hint_tier+1,2)
 func notify(message: String) -> void:
@@ -811,6 +838,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		else: failed_interactions += 1
 	if event.is_action_pressed("notebook"): show_notebook()
 	if event.is_action_pressed("hint"): show_hint()
+# The notebook compares accounts; the physical apartment notes handle
+# assessment and preparation. The callback introduces each valid source.
+func story_objective() -> String:
+	var home:=location=="apartment"
+	if story.ended:return "Case complete. Free to revisit your records."
+	if not story.outcome.is_empty():
+		if "batista" not in story.reactions:return "Return to Miami Metro to speak to Batista." if home else "Speak to Batista about the interview."
+		if "rita" not in story.reactions:return "Check in with Rita." if home else "Return home and check in with Rita."
+		return "Open your personal notes to close the evening." if home else "Return home to review your personal notes."
+	if not story.approach.is_empty():
+		return "Return to Miami Metro for the arranged interview." if home else "Meet Quinn in the southeast interview room."
+	if story.compared:
+		if story.reviewed:return "Prepare for the interview in your personal notes." if home else "Return home to prepare for the interview in your personal notes."
+		return "Review your interpretation in your personal notes." if home else "Return home to review your interpretation in your personal notes."
+	if story.evidence.is_empty():return "Return to Miami Metro to check in with Batista." if home else "Check in with Batista about the follow-up."
+	if story.evidence.size()==story.definition.documents.size():return "Compare the collected accounts in the story notebook."
+	# Name the interaction targets, but not the contents or conclusions.
+	if home:
+		if "voicemail" not in story.evidence:return "Listen to the answering machine."
+		return "Return to Miami Metro for the remaining accounts."
+	if "trace_review" not in story.evidence:return "Review the retained record at the laboratory bench."
+	if "quinn_account" not in story.evidence:return "Speak with Quinn about the callback."
+	return "Return home to listen to the answering machine."
+
 func mission_status() -> String:
 	# Read the existing checkpoints; this display never changes the active
 	# objective, reveals uncollected records or selects an interpretation.
@@ -824,26 +875,22 @@ func mission_status() -> String:
 		controls="[%s] Notebook%s / Esc Pause" % [settings.key_label("notebook")," / [%s] Harry" % settings.key_label("hint") if settings.hints_enabled else ""]
 		if wetland.completed:objective="Follow-up filed. Return when ready."
 		elif wetland.finding:objective="Return to Miami Metro to file the follow-up."
-		elif wetland.compared:objective="Review your findings in the notebook."
-		else:objective="Review field records. West trail open; east survey bank closed."
+		elif wetland.compared:
+			objective="Review the screening note before revising your finding." if wetland.premature and "screening" not in wetland.evidence else "Review your findings in the notebook."
+		elif "cooler_tag" in wetland.evidence and "survey_log" in wetland.evidence:objective="Compare the collected records in the field notebook."
+		else:objective="Review field records. West trail open; ask Quinn about bank access."
 	elif location=="apartment":
 		title="DEXTER'S APARTMENT"
-		if story.available(state,wetland) and not story.outcome.is_empty() and "rita" not in story.reactions:objective="Check in with Rita."
+		if story.available(state,wetland):objective=story_objective()
 		else:objective="Review personal notes or return to Miami Metro."
 	elif story.available(state,wetland):
 		title="MIAMI METRO / THE SECOND SIGNATURE"
-		if story.ended:objective="Case complete. Free to revisit your records."
-		elif not story.outcome.is_empty():objective="Follow up with the people involved."
-		elif not story.approach.is_empty():objective="Continue the interview."
-		elif story.reviewed:objective="Prepare for the interview in the story notebook."
-		elif story.compared:objective="Review your interpretation in the story notebook."
-		elif story.evidence.is_empty():objective="Check in with Batista about the follow-up."
-		else:objective="Gather and compare the available accounts."
+		objective=story_objective()
 	elif state.stage==5:
 		title="MIAMI METRO / THE MISSING SAMPLE FILED"
 		if wetland.finding and not wetland.completed:objective="File the field follow-up with Batista."
 		elif wetland.lead_ready(state):objective="Review the Mile Nine travel briefing."
-		else:objective="Review the available follow-up records."
+		else:objective="Read the field-origin record on the laboratory bench."
 	elif state.accused and not state.corrected:
 		objective="Revisit the record before closing the case."
 	elif state.stage==4:objective="Submit your supported finding."
@@ -855,6 +902,9 @@ func mission_status() -> String:
 func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
 	if playing and not is_instance_valid(modal) and not is_instance_valid(cast_review) and not is_instance_valid(forensic_screen):
+		if forensic_context and not forensic_hint_active():
+			forensic_context=false
+			hint_tier=0
 		stalled += delta
 		search_distance += player.velocity.length()*delta
 	var hit: Dictionary = player.focus_hit() if player.active else {}
@@ -932,6 +982,8 @@ func change_location(destination: String) -> void:
 	if destination=="swamp" and not wetland.lead_ready(state):return
 	if transitioning:return
 	transitioning=true;player.active=false
+	forensic_context=false
+	hint_tier=0
 	if is_instance_valid(harry):remove_child(harry);harry.queue_free();harry=null
 	if is_instance_valid(routines):remove_child(routines);routines.queue_free();routines=null
 	audio.cue("door")
@@ -1035,7 +1087,10 @@ func persist_social() -> void:
 func open_forensics(page: String="records") -> void:
 	audio.cancel_voice(); audio.cue("computer" if page=="records" else "scope")
 	close_panel(false);close_forensics(false)
-	forensic_context=true;player.active=false;Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	forensic_context=location=="metro" and state.stage==5 and not forensics.submitted
+	forensic_hint_anchor=player.position
+	hint_tier=0
+	player.active=false;Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	forensic_screen=preload("res://scripts/forensic_workspace.gd").new()
 	canvas.add_child(forensic_screen);forensic_screen.initialize(self,forensics,page)
 	sync_browser("FORENSICS / "+page.to_upper())

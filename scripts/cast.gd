@@ -27,6 +27,8 @@ var posture_pitch := 0.0
 var posture_head_roll := 0.0
 var posture_blend := 0.0
 var look_target: Node3D
+var attention_target: Node3D
+var attention_blend := 0.0
 var pose_clock := 0.0
 var review_paper: MeshInstance3D
 static var review_form_mesh: ArrayMesh
@@ -41,7 +43,7 @@ func _process(delta: float) -> void:
 	root_model.position = rest_position + Vector3(0,-.43 if seated else -.45*crouch_amount,0)
 	# Keep quiet background actors staggered. Conversations, documents and
 	# crouch transitions need faster samples so they don't visibly step.
-	var expressive := speaking or activity in ["Talk","Review"] or speech_blend > .015 or absf(speaking_turn) > .015 or absf(gaze_pitch) > .015
+	var expressive := speaking or activity in ["Talk","Review"] or speech_blend > .015 or absf(speaking_turn) > .015 or absf(gaze_pitch) > .015 or is_instance_valid(attention_target) or attention_blend>.015
 	var interval := movement_interval if moving else (1.0/24.0 if expressive or sampled_crouch_amount != crouch_amount else .1)
 	pose_elapsed += delta
 	if pose_elapsed >= interval:
@@ -268,6 +270,17 @@ func seat_for_review() -> void:
 
 func set_crouch(value: bool) -> void:
 	crouch_target = value
+func view_origin() -> Vector3:
+	# Conversation targets use the posed head, not the character body at the floor.
+	if is_instance_valid(skeleton) and bone_ids.has("Head"):
+		return skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin)+Vector3.UP*.08
+	return global_position+Vector3.UP*1.6
+
+func set_attention_target(listener: Node3D = null) -> void:
+	# Nearby players can attract a silent reader's attention. Do not assign
+	# or clear audio-owned speaking focus here.
+	attention_target=listener
+
 func set_speaking(value: bool, listener: Node3D = null) -> void:
 	if value and not speaking and speech_blend<.22: speech_started_at=pose_clock
 	speaking = value
@@ -318,10 +331,12 @@ func apply_pose(elapsed: float) -> void:
 	# turn further without changing their feet or collision.
 	var turn := 0.0
 	var pitch := 0.0
-	var facing_listener := is_instance_valid(look_target) and not moving
+	var focus := look_target if is_instance_valid(look_target) else attention_target
+	var facing_listener := is_instance_valid(focus) and not moving
+	attention_blend=lerpf(attention_blend,1.0 if facing_listener else 0.0,1.0-exp(-elapsed*5.0))
 	if facing_listener:
-		var eye_point := look_target.global_position
-		if look_target.has_method("view_origin"): eye_point=look_target.view_origin()
+		var eye_point := focus.global_position
+		if focus.has_method("view_origin"): eye_point=focus.view_origin()
 		var toward := to_local(eye_point)
 		var head := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin)) if bone_ids.has("Head") else Vector3(0,1.6,0)
 		var ray := toward-head
@@ -383,7 +398,7 @@ func apply_pose(elapsed: float) -> void:
 			var head := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin))
 			var to_sheet := review_paper.position-head
 			var downward := atan2(-to_sheet.y,Vector2(to_sheet.x,to_sheet.z).length())
-			var reading_pitch := lerpf(clampf(downward*.65,.10,.52),gaze_pitch,speech_blend)
+			var reading_pitch := lerpf(clampf(downward*.65,.10,.52),gaze_pitch,maxf(attention_blend,speech_blend))
 			var neck_share := .28 if bone_ids.has("Neck") else 0.0
 			rotate_pose("Neck",Vector3.RIGHT,reading_pitch*neck_share)
 			rotate_pose("Head",Vector3.RIGHT,reading_pitch*(1.0-neck_share))

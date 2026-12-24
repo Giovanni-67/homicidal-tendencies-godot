@@ -117,7 +117,7 @@
       "location": "metro",
       "path": "assets/cast/matthews.glb",
       "bytes": 1802300,
-      "sha256": "524289b4484d276aa2e0a716a1a47b49337a92ddb0deb68df41568d7d26017f0",
+      "sha256": "76f8e9eb9744caa579199efb512d2e62df6de5c66a1551e4b973bc355d61187c",
       "triangles": 37005,
       "joints": 52,
       "clips": [
@@ -179,8 +179,8 @@
       "cast_group": "supporting",
       "location": "metro",
       "path": "assets/cast/lundy.glb",
-      "bytes": 1789368,
-      "sha256": "9b38fd80133cc80affbd75b810c4226c0ac7f51c298904ccb1b485460ce500a3",
+      "bytes": 1789384,
+      "sha256": "8fc9f36a76b3e49f6ded820ce258f35dec294bc3cbccc318c050fba5a2d7a001",
       "triangles": 36798,
       "joints": 52,
       "clips": [
@@ -336,8 +336,8 @@
     },
     {
       "path": "assets/cast/textures/lundy_skin.png",
-      "bytes": 591515,
-      "sha256": "9dbbef08372c5665d97d56f074b9db9fe61ae7e90ba24508b7b116e4fc22efeb"
+      "bytes": 590086,
+      "sha256": "3a399561147ab1252c5f5411ecb31e12a37df231b7c8d270bb153160e5ce8081"
     },
     {
       "path": "assets/cast/textures/masuka_skin.png",

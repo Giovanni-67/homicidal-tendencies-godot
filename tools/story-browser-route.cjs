@@ -7,7 +7,7 @@ module.exports=async function({p,c,state,choose,pick,go,turn,npc,doc,shot,out}){
  const use=async()=>{await p.keyboard.press('e');await p.waitForTimeout(300);};
  const location=async name=>{await p.waitForFunction(name=>{const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.location===name&&s.player_active},name);};
  async function home(){
-  await turn(0,-.1);await go(0,3.05);await go(2,9.5);await go(0,3.6);await turn(Math.PI,-.1);await use();await pick('Go home');await location('apartment');
+  await turn(0,-.1);await go(2,.75);await go(0,3.05);await go(2,9.5);await go(0,3.6);await turn(Math.PI,-.1);await use();await pick('Go home');await location('apartment');
  }
  async function metro(){
   await turn(0,-.1);await go(2,5.4);await go(0,-7);await turn(Math.PI,-.1);await use();await location('metro');
@@ -28,8 +28,10 @@ module.exports=async function({p,c,state,choose,pick,go,turn,npc,doc,shot,out}){
   assert.equal((await state()).stage,5);assert((await state()).wetland.completed);
   await npc('batista');await pick('Read the sealed callback');await read();assert((await state()).story.evidence.includes('callback'));
   // The account can be collected before either the lab copy or home message.
-  await turn(0,0);await go(0,4.5);await go(2,-.4);await use();await pick('Ask Quinn to explain the missing signature');await read();
-  await turn(0,-.1);await go(0,-5.3);await go(2,0);await go(0,-10);await go(2,-.5);await turn(Math.PI/2,-.28);await use();await pick('Read the retained duplicate review');await read();await go(0,-5.3);await go(2,0);
+  // Batista's current conversation position can be beside the round case
+  // table. Cross the office only along the shared clear aisle.
+  await turn(0,0);await go(2,.75);await go(0,4.5);await go(2,-.4);await use();assert.match((await state()).dialog,/QUINN/);await pick('Ask Quinn to explain the missing signature');await read();
+  await turn(0,-.1);await go(2,.75);await go(0,-5.3);await go(2,0);await go(0,-10);await go(2,-.5);await turn(Math.PI/2,-.28);await use();await pick('Read the retained duplicate review');await read();await go(0,-5.3);await go(2,0);
   await home();await turn(0,-.1);await go(0,-4.8);await go(2,4.9);await turn(0,-.32);await use();await pick('Listen to Cruz\'s message');await read();
   await p.keyboard.press('j');await pick('The Second Signature');await pick('Compare signature, timings and accounts');assert((await state()).story.compared);await shot('story-notebook');await pick('Close notebook');
   await c.storageState({path:path.join(out,'evidence-checkpoint.json')});
@@ -57,7 +59,7 @@ module.exports=async function({p,c,state,choose,pick,go,turn,npc,doc,shot,out}){
  if(process.argv.includes('--check-scrutiny')){await npc('doakes');await pick('Discuss Doakes\'s concerns');await pick('Explain the recorded case work');assert(!(await state()).social.question_pending);assert((await state()).social.questions_answered>0);await pick('End conversation');}
  if(!process.argv.includes('--ending-only')){await npc('debra');await pick('End conversation');await npc('doakes');assert.match((await state()).body,privateRoute?/keep asking/:/receipt has witnesses/);await pick('End conversation');}
  if(privateRoute){assert((await state()).social.scrutiny>=2);await npc('batista');await pick('Hand over the retained copy and acknowledge the omission');await pick('End conversation');assert((await state()).story.repaired);}
- await turn(0,-.1);await go(0,3.05);await go(2,0);await home();await rita();await notes();
+ await home();await rita();await notes();
  assert.match((await state()).dialog,/EPILOGUE/);assert((await state()).story.ended);await shot('story-ending');await pick('Close the notebook for tonight');
  await p.reload();await wait();const final=await state();assert.equal(final.story.outcome,outcome);assert(final.story.ended);assert.equal(final.story.repaired,privateRoute);assert.equal(final.stage,5);assert(final.wetland.completed);
  await choose(0);await location('apartment');
