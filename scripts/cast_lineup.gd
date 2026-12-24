@@ -14,6 +14,8 @@ var rim_light: OmniLight3D
 var portrait_button: Button
 var selected_index := -1
 var portrait_angle := 0
+# Set by the title-menu controller before the gallery enters the tree.
+var text_scale := 1.0
 const PORTRAIT_ANGLES: Array[float]=[0.0,.52,1.22]
 const PORTRAIT_LABELS: Array[String]=["Front","Three-quarter","Side"]
 func _ready() -> void:
@@ -64,65 +66,72 @@ func _ready() -> void:
  camera.make_current()
  var layer:=CanvasLayer.new()
  add_child(layer)
+ var expansion:=clampf((text_scale-1.0)*2.0,0.0,1.0)
+ var footer_y:=686.0-54.0*expansion
+ var tabs_height:=44.0+16.0*expansion
+ var names_height:=44.0+32.0*expansion
  # A quiet cast-selection rail keeps the character silhouette distinct from the UI.
  var footer:=ColorRect.new()
- footer.position=Vector2(0,686)
- footer.size=Vector2(1440,214)
+ footer.position=Vector2(0,footer_y)
+ footer.size=Vector2(1440,900-footer_y)
  footer.color=Color(.028,.046,.052,.91)
  footer.mouse_filter=Control.MOUSE_FILTER_IGNORE
  layer.add_child(footer)
  var rule:=ColorRect.new()
- rule.position=Vector2(38,690)
+ rule.position=Vector2(38,footer_y+4)
  rule.size=Vector2(1298,1)
  rule.color=Color(.65,.57,.40,.65)
  rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
  layer.add_child(rule)
  heading=Label.new()
  heading.position=Vector2(36,32)
- heading.size=Vector2(1050,44)
+ heading.size=Vector2(1050-100*expansion,44+24*expansion)
  heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- heading.add_theme_font_size_override("font_size",30)
+ heading.add_theme_font_size_override("font_size",roundi(30*text_scale))
  heading.add_theme_color_override("font_color",Color("f4f2e6"))
  heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
  layer.add_child(heading)
  supporting_heading=Label.new()
- supporting_heading.position=Vector2(38,78)
- supporting_heading.size=Vector2(1050,52)
- supporting_heading.add_theme_font_size_override("font_size",18)
+ supporting_heading.position=Vector2(38,78+22*expansion)
+ supporting_heading.size=Vector2(1050-100*expansion,52+20*expansion)
+ if expansion>0.0:supporting_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ supporting_heading.add_theme_font_size_override("font_size",roundi(18*text_scale))
  supporting_heading.add_theme_color_override("font_color",Color("cfdbdb"))
  supporting_heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
  layer.add_child(supporting_heading)
  var controls:=VBoxContainer.new()
- controls.position=Vector2(38,704)
+ controls.position=Vector2(38,footer_y+18)
  controls.add_theme_constant_override("separation",8)
  layer.add_child(controls)
  var tabs:=HBoxContainer.new()
  tabs.add_theme_constant_override("separation",12)
  controls.add_child(tabs)
- group_buttons.append(add_button(tabs,"Primary cast",select.bind(-1),250,true))
- group_buttons.append(add_button(tabs,"Supporting cast",select.bind(-2),250,true))
- add_button(tabs,"Back",func():closed.emit(),160)
+ group_buttons.append(add_button(tabs,"Primary cast",select.bind(-1),250,true,tabs_height))
+ group_buttons.append(add_button(tabs,"Supporting cast",select.bind(-2),250,true,tabs_height))
+ add_button(tabs,"Back",func():closed.emit(),160,false,tabs_height)
  var names:=GridContainer.new()
  names.columns=5
  names.add_theme_constant_override("h_separation",12)
  names.add_theme_constant_override("v_separation",8)
  controls.add_child(names)
- for i in records.size(): character_buttons.append(add_button(names,records[i].name,select.bind(i),250,true))
+ for i in records.size(): character_buttons.append(add_button(names,records[i].name,select.bind(i),250,true,names_height))
  # Appended after the name grid to preserve established keyboard navigation.
  portrait_button=Button.new()
- portrait_button.position=Vector2(1100,36)
- portrait_button.size=Vector2(284,48)
- portrait_button.add_theme_font_size_override("font_size",20)
+ portrait_button.position=Vector2(1100-50*expansion,36)
+ portrait_button.size=Vector2(284+50*expansion,48+34*expansion)
+ if expansion>0.0:portrait_button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ portrait_button.add_theme_font_size_override("font_size",roundi(20*text_scale))
  style_button(portrait_button)
  portrait_button.pressed.connect(cycle_portrait_angle)
  layer.add_child(portrait_button)
  tabs.get_child(0).grab_focus()
  select(-1)
-func add_button(parent: Container, text: String, callback: Callable, width: float, selection: bool=false) -> Button:
+func add_button(parent: Container, text: String, callback: Callable, width: float, selection: bool=false, height: float=44.0) -> Button:
  var button:=Button.new()
  button.text=text
- button.custom_minimum_size=Vector2(width,44)
- button.add_theme_font_size_override("font_size",20)
+ button.custom_minimum_size=Vector2(width,height)
+ if text_scale>1.0:button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ button.add_theme_font_size_override("font_size",roundi(20*text_scale))
  button.toggle_mode=selection
  style_button(button)
  button.pressed.connect(callback)
@@ -188,7 +197,10 @@ func select(index: int) -> void:
   place_lights(0,false)
   camera.position=Vector3(0,1.12,6.2)
   camera.fov=35
-  camera.look_at(global_position+Vector3(0,1.02,0))
+  # At larger text sizes the bottom controls occupy more of the frame.
+  # Lift the group composition within the available space without changing
+  # individual portrait camera directions or the default-view framing.
+  camera.look_at(global_position+Vector3(0,1.02-.27*clampf((text_scale-1.0)*2.0,0.0,1.0),0))
   heading.text="PRIMARY CAST" if index==-1 else "SUPPORTING CAST"
   supporting_heading.text="MIAMI METRO / CHARACTER GALLERY     Select a name to inspect."
   view_changed.emit("CAST LINEUP / ALL" if index==-1 else "CAST LINEUP / SUPPORTING")

@@ -149,3 +149,10 @@ Eight focused native suites passed (checkpoint integrity, persistence, rules, st
 - Source builds reproduce both the new fit and previous unfitted approved binaries exactly. Static verifier enforces pinned profile/garment and bounded correction, cast inventory 34,104,801 bytes (4 bytes smaller).
 
 Coordinated Godot import, cast/lineup/reactive native suites, Web export and ten browser gallery portraits/groups passed with clean strict logs. This pass does not change story, dialogue or save schema. Main/live remain unchanged.
+
+## Sixteenth pass: cast gallery text accessibility
+
+- The gallery now honors the same saved global 100–150% text setting as the rest of the interface; the original 100% dimensions remain unchanged. At 150%, title, support text and buttons scale, rows reflow and wrap longer names, the enlarged rotate control fits, and the group camera preserves visible feet above the expanded footer.
+- Native checks assert exact normal dimensions, 150% actual fonts and control bounds/non-overlap, focus and selection. The dedicated compact browser route uses actual Settings, keyboard group/name navigation, physical rotate/back clicks, Escape and reloaded preference, with isolated browser storage.
+
+Four relevant native suites (lineup, UI polish, controls, cast) and Web export passed. Actual Chromium 1280x800 gallery path passed with no page/console errors: 150% selected and retained after reload, supporting group and Matthews portrait/rotation, focus order and return controls. Group and portrait screenshots visually reviewed; long labels wrapped and no clipped controls. The native layout test checks actual geometry; browser screenshot review is not a Safari/Intel-hardware guarantee. Main/live unchanged.

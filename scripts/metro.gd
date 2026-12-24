@@ -490,6 +490,7 @@ func show_cast_lineup() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	canvas.visible = false
 	cast_review = load("res://scripts/cast_lineup.gd").new()
+	cast_review.text_scale=settings.text_scale
 	cast_review.position = Vector3(0,0,40)
 	cast_review.view_changed.connect(sync_browser)
 	cast_review.closed.connect(close_cast_lineup)

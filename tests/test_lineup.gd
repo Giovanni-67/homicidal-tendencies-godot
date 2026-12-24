@@ -7,6 +7,24 @@ func require(condition: bool, message: String) -> bool:
   push_error(message)
   quit(1)
  return condition
+func require_gallery_layout(gallery: Node3D) -> bool:
+ # The documented 1280x800 Mac window has the same aspect ratio as the
+ # game's 1440x900 canvas. Test actual native Control geometry in design
+ # coordinates; browser QA separately checks the compact render.
+ var design:=Rect2(0,0,1440,900)
+ var widgets: Array=[gallery.heading,gallery.supporting_heading]
+ widgets.append_array(gallery.group_buttons)
+ widgets.append(gallery.group_buttons[0].get_parent().get_child(2))
+ widgets.append_array(gallery.character_buttons)
+ if gallery.portrait_button.visible:widgets.append(gallery.portrait_button)
+ for i in widgets.size():
+  var control: Control=widgets[i]
+  var rect:=control.get_global_rect()
+  var minimum:=control.get_combined_minimum_size()
+  if not require(design.encloses(rect) and rect.size.x+.1>=minimum.x and rect.size.y+.1>=minimum.y,"Enlarged gallery control fits its native text and canvas: "+str(control.text)):return false
+  for j in range(i+1,widgets.size()):
+   if not require(not rect.intersects(widgets[j].get_global_rect()),"Enlarged gallery controls never overlap: "+str(control.text)):return false
+ return true
 func verify() -> void:
  # CPU-only mask test: only blue pixels in the known tie UV island change.
  var atlas:=Image.create(1024,1024,false,Image.FORMAT_RGBA8)
@@ -87,6 +105,8 @@ func verify() -> void:
  if not require(identities==["batista","debra","dexter","doakes","harry","lundy","masuka","matthews","quinn","rita"],"The intended ten reference cast profiles, including memory-only Harry"): return
  var gallery=load("res://scripts/cast_lineup.gd").new()
  root.add_child(gallery)
+ await process_frame
+ if not require(gallery.heading.get_theme_font_size("font_size")==30 and gallery.character_buttons[0].get_theme_font_size("font_size")==20 and gallery.character_buttons[0].size.is_equal_approx(Vector2(250,44)),"Default gallery typography and button dimensions unchanged"):return
  if not require(gallery.group_buttons[0].button_pressed and not gallery.group_buttons[1].button_pressed,"Initial gallery shows the primary cast selection"):return
  gallery.select(7)
  if not require(gallery.group_buttons[1].button_pressed and gallery.character_buttons[7].button_pressed and gallery.actors[7].visible and not gallery.actors[0].visible,"Portrait highlight matches the selected actor and group"):return
@@ -95,6 +115,21 @@ func verify() -> void:
  gallery.select(-1)
  if not require(not gallery.character_buttons[7].button_pressed and not gallery.portrait_button.visible,"Returning to the group clears individual selection"):return
  gallery.free()
+ var enlarged=load("res://scripts/cast_lineup.gd").new()
+ enlarged.text_scale=1.5
+ root.add_child(enlarged)
+ await process_frame
+ await process_frame
+ if not require(enlarged.heading.get_theme_font_size("font_size")==45 and enlarged.supporting_heading.get_theme_font_size("font_size")==27 and enlarged.character_buttons[0].get_theme_font_size("font_size")==30,"Gallery honors the saved 150 percent text scale"):return
+ if not require(root.gui_get_focus_owner()==enlarged.group_buttons[0],"Enlarged gallery opens with the same keyboard-first control"):return
+ if not require_gallery_layout(enlarged):return
+ enlarged.select(5)
+ enlarged.cycle_portrait_angle()
+ await process_frame
+ await process_frame
+ if not require(enlarged.portrait_button.get_theme_font_size("font_size")==30 and enlarged.character_buttons[5].button_pressed and "Three-quarter" in enlarged.portrait_button.text,"Enlarged portrait keeps controls, selection and rotation"):return
+ if not require_gallery_layout(enlarged):return
+ enlarged.free()
  var office = load("res://scripts/office.gd").new()
  root.add_child(office)
  var placed: Array[String] = []
