@@ -135,6 +135,23 @@ Promoted GLB SHA-256 `b701bc22d539fbded54d1f30166a23bcf83ec4f7e46ca8823cd67a9dfc
 
 ### Bespoke art remains
 
+### Pinned bilateral blink target (first facial articulation)
+
+The source pack contains actual left/right eyelid-closure morphs, not just head-bone motion. For each individually reviewed profile, `blinkTarget: true` instructs the offline generator to evaluate both pinned `expr/eye-left-closure` and `expr/eye-right-closure` at unit weight on the **already fitted** rest geometry. The authored skin receives exactly one bilateral `Blink` glTF blend target with position and normal deltas, neutral default weight zero. The eyes, base skin vertices, original textures, all other meshes, joints/inverse binds and the five skeletal animation clips remain exactly as before. No facial target is enabled for unreviewed profiles, and no lips or speech are animated by this target.
+
+The first two profiles approved after separate scratch comparisons and isolated Godot imports are Dexter and Debra. Front, near-profile and four progressive states (0/0.35/0.65/1) were rendered. A front bind-space ray grid sampled at 0.5 mm estimated where eyeball geometry remained more than 0.15 mm in front of skin. This is a geometry coverage check, not a general expression/likeness score; front and angled rendered eyes were visually checked separately.
+
+| Cast | Changed skin vertices | Max position delta | Exposed front eye samples, open → .35 → .65 → fully closed | Promoted GLB size |
+| --- | ---: | ---: | --- | ---: |
+| Dexter | 230 | 10.36 mm | 994 → 460 → 18 → 0 (6,428 samples) | 1,818,792 bytes |
+| Debra | 230 | 11.08 mm | 1,371 → 805 → 275 → 0 (6,975 samples) | 1,944,004 bytes |
+
+Dexter SHA-256 `a7b0c03ce2fa8333fcedea30d45973c40bbf2f51f7e99d7557bd7e769eb697df`, Debra SHA-256 `170f3a19237ad2714a7b323adc8a1f04a0fdc90dfcb669e354929efdde7d6e68`. Both promoted files reproduced byte-for-byte as fresh authoring baselines. The dense position/normal targets add 349,012 bytes per model, for total cast inventory 31,312,753 bytes, well below the 45 MB cap.
+
+In tiny independent Godot projects, importing each prototype exposed one `Blink` blend shape on the imported skin ArrayMesh, 8,449 imported morph vertices, neutral value zero; setting and reading the progressive blend weights and resetting to zero all succeeded while the existing AnimationPlayer clips remained present. The canonical cast verifier now explicitly checks the opted-in name, zero default weight, single POSITION/NORMAL target, finite matched vertex counts, localized position deltas bounded to 15 mm, and absence of shape targets on every non-opted-in profile. Existing animation tracks cannot introduce uncontrolled shape weights. Runtime timing uses the actual named blend shape; do not extend it to other cast until their fitted eyelid coverage is checked individually.
+
+### Further character art
+
 1. **Dexter's hairline:** Compare the front fringe and temple transition against the supplied portrait. If volume shifts still read as a cap, hand-shape the part and fringe or adjust the hair-card alpha texture, rather than layering on more jaw morphs.
 2. **Matthews versus Lundy:** Compare both untextured heads at equal portrait crop and in strict profile before tuning the existing brow, nose-depth and chin controls. Use the older gray swept hair versus receding crown as a separate silhouette cue; don't use an extra tie or a color shift to claim new facial likeness.
 3. **Motion after resting portraits:** If character-specific blinks are needed, prototype one existing source eyelid target against the fitted eyeballs on one rig. Verify eye clearance, facial paint and browser GLB cost before introducing any animation system. A rig-only posture adjustment cannot substitute for an eyelid or jaw shape.

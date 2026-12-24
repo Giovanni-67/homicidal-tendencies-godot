@@ -186,6 +186,26 @@ function generate(profile){
   const visible=[];for(let i=0;i<bodyI.length;i+=3)if(![0,1,2].some(k=>covered(bodyI[i+k])))visible.push(bodyI[i],bodyI[i+1],bodyI[i+2]);
   const paintSkin=profile.beard||profile.scalpClean||profile.id==='doakes'||profile.id==='masuka';
   parts.push(part(pos,bodyUV,bodyJ,bodyW,visible,material('skin',(paintSkin?profile.id+'_skin':profile.skin)+'.webp',profile.skinTint||'#ffffff')));
+  if(profile.blinkTarget){
+    // Opt-in per reviewed cast profile: bilateral pinned eyelid-closure
+    // targets on the fitted skin only. Preserve rest geometry and rig,
+    // combine deltas into one named target with a neutral default.
+    const variant=structuredClone(profile);
+    variant.morphs['expr/eye-left-closure']=1;
+    variant.morphs['expr/eye-right-closure']=1;
+    const closed=shaped(variant),closedPos=new Float32Array(pos.length),delta=new Float32Array(pos.length);
+    let affected=0,max=0,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    for(let i=0;i<bodyMap.length;i++){
+      closedPos.set(closed.subarray(bodyMap[i]*3,bodyMap[i]*3+3),i*3);
+      const k=i*3;for(let a=0;a<3;a++)delta[k+a]=closedPos[k+a]-pos[k+a];
+      const d=Math.hypot(delta[k],delta[k+1],delta[k+2]);
+      if(d>1e-7){affected++;max=Math.max(max,d);for(let a=0;a<3;a++){lo[a]=Math.min(lo[a],pos[k+a]);hi[a]=Math.max(hi[a],pos[k+a]);}}
+    }
+    if(!affected||max>.02||lo[1]<profile.height*.9||Math.max(Math.abs(lo[0]),Math.abs(hi[0]))>.10)throw Error('Blink morph is not localized to the fitted eye region');
+    const normal=normals(closedPos,visible),diffNormal=new Float32Array(normal.length);
+    for(let i=0;i<normal.length;i++)diffNormal[i]=normal[i]-parts[0].normal[i];
+    parts[0].blink={delta,diffNormal};
+  }
   if(profile.suit||profile.dress){
     parts.push(part(outfit.pos,profile.pattern?fabricUV(outfit):outfit.uv,outfit.j,outfit.w,outfit.indices,material(profile.suit?'formal-suit':'dress',profile.pattern?profile.pattern+'.webp':profile.whiteTop?outfit.record.texture.replace('.webp','_white.webp'):outfit.record.texture,'#ffffff')));
   }else{
@@ -419,7 +439,7 @@ function write(profile,parts,rig){
     const mat={...p.material,pbrMetallicRoughness:{...p.material.pbrMetallicRoughness}};
     if(mat.texture){let ti=images.findIndex(v=>v.uri==='textures/'+mat.texture);if(ti<0){ti=images.length;images.push({uri:'textures/'+mat.texture});textures.push({source:ti,sampler:0});}mat.pbrMetallicRoughness.baseColorTexture={index:ti};delete mat.texture;}
     const mi=materials.length;materials.push(mat);nodes.push({name:p.material.name,mesh:i,skin:0});
-    return {name:p.material.name,primitives:[{attributes:{POSITION:acc(p.pos,'VEC3'),NORMAL:acc(p.normal,'VEC3'),TEXCOORD_0:acc(p.uv,'VEC2'),JOINTS_0:acc(p.j,'VEC4'),WEIGHTS_0:acc(p.w,'VEC4'),...(p.colors?{COLOR_0:acc(p.colors,'VEC3')}:{} )},indices:acc(p.index,'SCALAR'),material:mi}]};
+    return {name:p.material.name,...(p.blink?{weights:[0],extras:{targetNames:['Blink']}}:{}),primitives:[{attributes:{POSITION:acc(p.pos,'VEC3'),NORMAL:acc(p.normal,'VEC3'),TEXCOORD_0:acc(p.uv,'VEC2'),JOINTS_0:acc(p.j,'VEC4'),WEIGHTS_0:acc(p.w,'VEC4'),...(p.colors?{COLOR_0:acc(p.colors,'VEC3')}:{} )},indices:acc(p.index,'SCALAR'),material:mi,...(p.blink?{targets:[{POSITION:acc(p.blink.delta,'VEC3'),NORMAL:acc(p.blink.diffNormal,'VEC3')}]}:{})}]};
   });
   const inverse=new Float32Array(meta.bones.length*16);rig.world.forEach((m,i)=>inverse.set(m.clone().invert().elements,i*16));
   const skins=[{name:'Shared-Metro-Rig',joints:meta.bones.map((_,i)=>i),skeleton:0,inverseBindMatrices:acc(inverse,'MAT4')}];

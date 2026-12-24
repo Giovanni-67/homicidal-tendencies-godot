@@ -11,8 +11,8 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/dexter.glb",
-      "bytes": 1469780,
-      "sha256": "f5acb55539cef96abe97cee3fe43138e517b171c11fadc28eeb82ccf90584bf5",
+      "bytes": 1818792,
+      "sha256": "a7b0c03ce2fa8333fcedea30d45973c40bbf2f51f7e99d7557bd7e769eb697df",
       "triangles": 28661,
       "joints": 52,
       "clips": [
@@ -32,8 +32,8 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/debra.glb",
-      "bytes": 1594992,
-      "sha256": "0052f31c0e9d745a1d662e86ab0a4a59fbe390ab293838a9b65ca13e6a46627d",
+      "bytes": 1944004,
+      "sha256": "170f3a19237ad2714a7b323adc8a1f04a0fdc90dfcb669e354929efdde7d6e68",
       "triangles": 30794,
       "joints": 52,
       "clips": [

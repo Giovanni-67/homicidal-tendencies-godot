@@ -6,6 +6,15 @@ The work-in-progress branch is [feat/dexter-polish](https://github.com/Giovanni-
 
 The project uses **Godot 4.7.2 standard (GDScript), Compatibility rendering** and a single-threaded WebGL 2 export. Use the matching official Godot version; C#, Unreal, a custom engine build and all-platform templates are not required. The Intel Mac needs a compatible x86-64 or universal macOS editor. No installation is required merely to open a previously built web preview.
 
+## Open the private browser preview
+
+Use the owner-only preview link already provided in chat, with the authorized account. The hosted snapshot may lag the latest branch: getting to its title screen does not prove that it contains every recent change. Compare the stated build/commit with the branch source before reporting a regression.
+
+- **Recommended on the Intel MacBook: Opera GX or another Chromium desktop browser.** Chromium passed the compact controls and reload gates; a Windows WebKit engine test reached playable state via keyboard look but failed mouse capture and reported WebGL framebuffer errors even with multisampling disabled. This is not proof of actual Mac Safari behavior, and Safari is not yet accepted.
+- The Web export is roughly **140 MB uncompressed**: about 101 MB of game data and 40 MB of WebAssembly. A first load may take time on a slow connection. Godot's built-in splash and progress bar report download progress; compilation/initialization can continue after download. Keep the tab open until the title screen appears.
+- If the preview itself asks you to sign in, use the authorized account. If opening it shows the game splash or an engine error instead, wait for loading to finish, note the exact error, and try the same URL in a desktop Chromium browser. Use a normal browser window rather than a private session for persistent progress. Do not clear the site's data or change the preview to public access as a troubleshooting step.
+- A usable game requires WebGL 2, WebAssembly and a desktop keyboard. Touch controls and mobile browser acceptance are not established. If visual rendering or mouse capture fails on the Mac, use the keyboard look fallback below (when available in that candidate), or run the source locally.
+
 ## Run the branch on the MacBook
 
 If you want the source rather than a preview link, clone it into a separate folder. This keeps any existing project and main checkout untouched.
@@ -44,6 +53,10 @@ python -m http.server 8910 --bind 127.0.0.1 --directory exports/web
 
 Click the game if mouse look does not respond. **WASD** move, mouse or arrow keys look (all four keyboard-look actions are remappable), **E** inspects, **C** crouches, **Z/X** peek, **V** switches camera, **J** opens notebook, **H** asks Harry for optional guidance, **Space** skips speech and **Esc** pauses/releases capture. Menus accept keyboard focus with Tab/Enter; settings allow rebinding, text size, sensitivity and audio levels. If the browser consumes Escape to release pointer lock, press Escape again to open Pause. On WebKit, the game waits for a real canvas click before attempting capture; keyboard look remains available without capture. Existing custom bindings are preserved, so migrated players may have different look keys; check the last keybindings page.
 
+For documents, use **Page Up / Page Down / Home / End** to scroll. At 150% text, the lab workspace's five tabs and footer remain keyboard- and mouse-accessible in the current candidate. To mute spoken dialogue but keep subtitles, set Dialogue to zero in Audio settings.
+
+To erase the case deliberately, use **Start a fresh investigation** at the main menu, then **Start fresh case**; all six case progress records are replaced, including social and optional archive history. **Keep current case** cancels. Settings and keybindings stay intact.
+
 Progress and settings stay on the current browser/device; a new browser, private session, different preview URL or cleared site data may not contain previous progress. Do not clear storage just to test a newer version. If storage fails, the game reports session-only progress. Save/resume is part of the release test.
 
 ## Release checks
@@ -58,12 +71,21 @@ $env:BROWSER_ENGINE='webkit'
 node tools/mac-browser-smoke.cjs
 ```
 
+Use the full route on Windows for fresh-session campaign acceptance:
+
+```powershell
+node tools/nonlinear-browser-playtest.cjs --full-campaign
+```
+
+The current Windows nonlinear harness expects installed Chrome. Its checkpoint continuation flags require genuinely earned, local storage-state artifacts and the corresponding original loopback port (not seeded progress). Use `--resume-fresh-reset`, or `--resume-forensics` with `--forensics-compact` or `--forensics-aftermath-only` for the relevant separate checks. See the guard conditions at the start of the harness; never point destructive reset acceptance at your personal preview/profile.
+
 On macOS, the compact smoke commands use shell environment variables, e.g. `BROWSER_ENGINE=chrome node tools/mac-browser-smoke.cjs`. They test a 1280×800 desktop viewport, 150% text, actual keyboard and mouse input, browser pointer-lock recovery, and evidence/settings reload. The local WebKit run is an engine check, **not** a real Safari-on-Mac acceptance test. No touch/mobile or low-end performance guarantee is implied. Tests create their own clean browser context and close it.
 
 Before merging or deploying:
 
 - Native rule, state/persistence, collision, cast, props, environment, UI, audio and mission tests pass.
-- Fresh Missing Sample playthrough reaches a supported resolution; check relevant Mile Nine/Second Signature and apartment continuation routes separately. Seeded visual checkpoints are not substitutes for actual playthroughs.
+- Fresh Missing Sample playthrough reaches a supported resolution. Mile Nine and both Second Signature endings have been completed/reloaded via actual-input paths and genuinely earned checkpoints; retain both branch replays as separate acceptance checks. Seeded visual checkpoints are not substitutes for actual playthroughs.
+- Check optional lab completion, correction and aftermath reload without altering the main case; test the five workspace tabs at compact 1280x800 and 150% text. Confirm a cancelled fresh reset retains all six case records and a confirmed fresh reset clears all six, including field location/social-history sidecars, while preserving user preferences on reload. Tenth-candidate earned-checkpoint tests passed these checks.
 - On the actual preview, check loading, pointer lock, camera movement, Escape/re-click, notebook, save/reload and readable text on a MacBook-size viewport. Confirm actual performance on the Mac rather than extrapolating from Windows headless results.
 - Inspect the improved Metro, lab, apartment, wetland, cast and menus visually. Keep the existing live deployment unchanged until the candidate is accepted.
 

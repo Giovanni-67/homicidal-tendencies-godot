@@ -37,6 +37,7 @@ for record in sources['files']:
   assert p.suffix in {'.webp','.json'}
 inventory=json.loads((ROOT/'assets/cast/manifest.json').read_text())
 roster=json.loads((ROOT/'data/cast.json').read_text())
+profiles={p['id']:p for p in json.loads((ROOT/'art-source/cast/profiles.json').read_text())}
 assert [r['id'] for r in roster]==['dexter','debra','masuka','doakes','batista','matthews','quinn','rita','lundy','harry'], 'Ten named cast profiles must follow the user reference order, with no LaGuerta'
 assert next(r for r in roster if r['id']=='lundy')['story_role']=='investigation_authority'
 assert next(r for r in roster if r['id']=='matthews')['story_role']=='department_command'
@@ -53,6 +54,7 @@ for record in inventory['models']:
  assert {a['name'] for a in g['animations']}=={'Idle','Walk','Work','Review','Talk'}
  for view in g['bufferViews']:
   assert view.get('byteOffset',0)+view['byteLength']<=len(binary)
+ blink_count=0
  for mesh in g['meshes']:
   for p in mesh['primitives']:
    assert {'POSITION','NORMAL','TEXCOORD_0','JOINTS_0','WEIGHTS_0'}<=p['attributes'].keys()
@@ -67,8 +69,25 @@ for record in inventory['models']:
    assert all(math.isfinite(v) and v>=0 for v in weights)
    assert all(abs(sum(weights[i:i+4])-1)<.001 for i in range(0,len(weights),4))
    assert all(0<=v<52 for v in joints) and all(0<=v<count for v in indices)
+   if p.get('targets'):
+    assert profiles[record['id']].get('blinkTarget') and mesh['name']=='skin'
+    assert mesh['weights']==[0] and mesh['extras']['targetNames']==['Blink'] and len(p['targets'])==1
+    target=p['targets'][0]
+    assert set(target)=={'POSITION','NORMAL'}
+    for semantic in target:
+     meta=g['accessors'][target[semantic]]
+     assert meta['type']=='VEC3' and meta['componentType']==5126 and meta['count']==count
+     assert all(math.isfinite(v) for v in accessor(g,target[semantic],binary))
+    offsets=accessor(g,target['POSITION'],binary)
+    affected=[i for i in range(count) if math.hypot(*offsets[i*3:i*3+3])>1e-7]
+    assert affected and all(math.hypot(*offsets[i*3:i*3+3])<=.015 and positions[i*3+1]>=record['height']*.9 and abs(positions[i*3])<=.10 for i in affected)
+    blink_count+=1
+   else:
+    assert not mesh.get('weights') and not mesh.get('extras',{}).get('targetNames')
+ assert blink_count==int(bool(profiles[record['id']].get('blinkTarget')))
 
  for animation in g['animations']:
+  assert all(c['target']['path']!='weights' for c in animation['channels']), 'Runtime blink is independent of the existing skeletal clips'
   for sampler in animation['samplers']:
    a=g['accessors'][sampler['input']]
    assert a['type']=='SCALAR' and a['min']==[0] and a['max'][0]>0

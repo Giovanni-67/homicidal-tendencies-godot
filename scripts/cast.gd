@@ -31,6 +31,13 @@ var look_target: Node3D
 var attention_target: Node3D
 var attention_blend := 0.0
 var pose_clock := 0.0
+var blink_targets: Array[Dictionary]=[]
+var blink_seed: int=0
+var blink_sequence: int=0
+var blink_period:=0.0
+var blink_phase:=0.0
+var blink_weight:=0.0
+const BLINK_DURATION:=.195
 var review_paper: MeshInstance3D
 static var review_form_mesh: ArrayMesh
 static var matthews_suit_map: Texture2D
@@ -38,7 +45,9 @@ static var matthews_suit_map_attempted := false
 const FORMAL_SUIT_ATLAS="res://assets/cast/textures/clothes-male_elegantsuit01.png"
 const TIE_ATLAS_BOUNDS=Rect2i(365,75,61,116)
 func _process(delta: float) -> void:
-	if animation==null:return
+	if animation==null:
+		if not blink_targets.is_empty():advance_blink(delta)
+		return
 	pose_clock += delta
 	crouch_amount = move_toward(crouch_amount,1.0 if crouch_target else 0.0,delta*5)
 	root_model.position = rest_position + Vector3(0,-.43 if seated else -.45*crouch_amount,0)
@@ -50,6 +59,69 @@ func _process(delta: float) -> void:
 	if pose_elapsed >= interval:
 		sample_pose(maxf(0,pose_elapsed))
 		pose_elapsed=0
+	if not blink_targets.is_empty():advance_blink(delta)
+
+static func blink_interval(seed: int, sequence: int) -> float:
+	# Stable per identity and cycle. Neither the random number generator nor
+	# the animation sampling cadence participates in this independent timing.
+	return 3.0+float(posmod(hash(str(seed)+":"+str(sequence)),3001))*.001
+
+static func blink_envelope(elapsed: float) -> float:
+	if elapsed<0.0 or elapsed>=BLINK_DURATION:return 0.0
+	if elapsed<.07:return smoothstep(0.0,.07,elapsed)
+	if elapsed<.09:return 1.0
+	return 1.0-smoothstep(.09,BLINK_DURATION,elapsed)
+
+func discover_blink(model: Node3D, seed: int) -> void:
+	# A blink exists only when imported skin explicitly exposes the verified
+	# target. No eye-rotation, material or face deformation is fabricated.
+	blink_targets.clear()
+	blink_seed=seed;blink_sequence=0
+	for visual in model.find_children("*","MeshInstance3D",true,false):
+		if not visual.mesh is ArrayMesh:continue
+		for i in visual.mesh.get_blend_shape_count():
+			if visual.mesh.get_blend_shape_name(i)!="Blink":continue
+			blink_targets.append({"mesh":visual,"index":i})
+			visual.set_blend_shape_value(i,0.0)
+	if blink_targets.is_empty():return
+	blink_period=blink_interval(blink_seed,blink_sequence)
+	blink_phase=-blink_period
+	blink_weight=0.0
+	if not visibility_changed.is_connected(blink_visibility_changed):
+		visibility_changed.connect(blink_visibility_changed)
+
+func write_blink(value: float) -> void:
+	# There is no per-frame morph upload while the face is between blinks.
+	if is_equal_approx(value,blink_weight):return
+	blink_weight=value
+	for entry in blink_targets:
+		if is_instance_valid(entry.mesh):
+			entry.mesh.set_blend_shape_value(entry.index,value)
+
+func reset_blink() -> void:
+	if blink_targets.is_empty():return
+	blink_phase=-blink_period
+	write_blink(0.0)
+
+func blink_visibility_changed() -> void:
+	if not is_visible_in_tree():reset_blink()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED,NOTIFICATION_DISABLED]:
+		reset_blink()
+
+func advance_blink(delta: float) -> void:
+	if not is_visible_in_tree() or not can_process() or not is_processing() or delta>1.0:
+		# Inactive/hidden models never resume in a half-closed pose, including
+		# after an unusually long suspended browser frame.
+		reset_blink()
+		return
+	blink_phase+=maxf(0.0,delta)
+	if blink_phase>=BLINK_DURATION:
+		blink_sequence+=1
+		blink_period=blink_interval(blink_seed,blink_sequence)
+		blink_phase-=blink_period
+	write_blink(blink_envelope(blink_phase))
 static func profile(id: String) -> Dictionary:
 	var roster: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/cast.json"))
 	for item in roster:
@@ -234,6 +306,7 @@ func apply_material_finish(id: String) -> void:
 func setup(path: String, height: float = 1.78) -> void:
 	root_model = load(path).instantiate()
 	add_child(root_model)
+	discover_blink(root_model,String(get_meta("cast_id",path)).hash())
 	var bounds := AABB()
 	var first := true
 	for node in root_model.find_children("*", "MeshInstance3D", true, false):

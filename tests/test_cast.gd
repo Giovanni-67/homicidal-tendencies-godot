@@ -3,13 +3,97 @@ class EyeListener extends Node3D:
 	var eye_height := 1.62
 	func view_origin() -> Vector3:
 		return to_global(Vector3.UP*eye_height)
+
+func shape_fixture(shape_name: String) -> MeshInstance3D:
+	# A synthetic target tests scheduling and suppression without depending
+	# on a newly imported asset. Real-skin coverage is exercised below too.
+	var mesh:=ArrayMesh.new()
+	mesh.add_blend_shape(shape_name)
+	mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_RELATIVE
+	var base: Array=[]
+	base.resize(Mesh.ARRAY_MAX)
+	base[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO,Vector3.RIGHT,Vector3.UP])
+	var target: Array=[]
+	target.resize(Mesh.ARRAY_MAX)
+	target[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.DOWN*.01])
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,base,[target])
+	var visual:=MeshInstance3D.new()
+	visual.mesh=mesh
+	return visual
+
+func verify_blink_timing() -> void:
+	var actor=load("res://scripts/cast.gd").new()
+	root.add_child(actor)
+	var model:=Node3D.new()
+	actor.add_child(model)
+	var blink:=shape_fixture("Blink")
+	var unrelated:=shape_fixture("Other")
+	model.add_child(blink);model.add_child(unrelated)
+	actor.discover_blink(model,42)
+	assert(actor.blink_targets.size()==1,"Only an explicit Blink target is animated")
+	var prior: float=actor.blink_period
+	var varied := false
+	for i in range(10):
+		var interval: float=actor.blink_interval(42,i)
+		assert(interval>=3.0 and interval<=6.0 and is_equal_approx(interval,actor.blink_interval(42,i)),"Deterministic blink intervals stay within 3–6 seconds")
+		varied=varied or not is_equal_approx(interval,prior)
+	assert(varied and not is_equal_approx(actor.blink_interval(42,0),actor.blink_interval(43,0)),"Identities and cycles have staggered timing")
+	assert(actor.BLINK_DURATION>=.16 and actor.BLINK_DURATION<=.22,"Blink closes and reopens briefly")
+	assert(actor.blink_envelope(0)==0.0 and actor.blink_envelope(.08)==1.0 and actor.blink_envelope(.195)==0.0,"Blink includes fully open and closed poses")
+	actor.blink_phase=-.03
+	actor.advance_blink(.108)
+	assert(is_equal_approx(blink.get_blend_shape_value(0),1.0) and unrelated.get_blend_shape_value(0)==0.0,"Morph target closes without touching another blend shape")
+	actor.advance_blink(.15)
+	assert(blink.get_blend_shape_value(0)==0.0 and actor.blink_sequence==1,"Blink reopens and schedules its next interval")
+	actor.blink_phase=0.0;actor.advance_blink(.08)
+	actor.hide()
+	assert(blink.get_blend_shape_value(0)==0.0,"Hiding a closing actor resets its eyelids immediately")
+	actor.advance_blink(.1)
+	assert(is_equal_approx(actor.blink_phase,-actor.blink_period),"Hidden actor does not advance its blink clock")
+	actor.show()
+	actor.blink_phase=0.0;actor.advance_blink(.08)
+	actor.process_mode=Node.PROCESS_MODE_DISABLED
+	assert(blink.get_blend_shape_value(0)==0.0,"Suspending a closing actor resets its eyelids")
+	actor.process_mode=Node.PROCESS_MODE_INHERIT
+	actor.blink_phase=0.0;actor.advance_blink(.08)
+	actor.advance_blink(1.2)
+	assert(blink.get_blend_shape_value(0)==0.0 and is_equal_approx(actor.blink_phase,-actor.blink_period),"Suspended browser frame resets rather than catching up blinks")
+	actor.free()
+
+func verify_imported_blink(actor, label: String) -> void:
+	if "--require-blink-dexter" in OS.get_cmdline_user_args():
+		assert(not actor.blink_targets.is_empty(),"The coordinated import must expose the verified "+label+" Blink target")
+	if actor.blink_targets.is_empty():return
+	# Check the imported skin through the same regular _process entry point,
+	# not a manual morph assignment or a synthetic model alone.
+	actor.blink_phase=0.0
+	actor._process(.08)
+	for entry in actor.blink_targets:
+		assert(entry.mesh.mesh.get_blend_shape_name(entry.index)=="Blink" and is_equal_approx(entry.mesh.get_blend_shape_value(entry.index),1.0),"Actual "+label+" Blink skin closes during cast processing")
+	actor.hide()
+	for entry in actor.blink_targets:assert(entry.mesh.get_blend_shape_value(entry.index)==0.0,"Actual "+label+" Blink skin opens when hidden")
+	actor.show()
+	actor.blink_phase=0.0
+	actor._process(.08)
+	paused=true
+	for entry in actor.blink_targets:assert(entry.mesh.get_blend_shape_value(entry.index)==0.0,"Actual "+label+" Blink skin opens on scene-tree pause")
+	paused=false
+	actor.blink_phase=0.0
+	actor._process(.08)
+	actor.process_mode=Node.PROCESS_MODE_DISABLED
+	for entry in actor.blink_targets:assert(entry.mesh.get_blend_shape_value(entry.index)==0.0,"Actual "+label+" Blink skin opens when processing is disabled")
+	actor.process_mode=Node.PROCESS_MODE_INHERIT
+	print("ACTUAL IMPORTED BLINK TARGETS ", label,": ",actor.blink_targets.size())
+
 func _initialize() -> void:
 	call_deferred("verify")
 func verify() -> void:
+	verify_blink_timing()
 	var cast = load("res://scripts/cast.gd").new()
 	root.add_child(cast)
 	cast.position = Vector3(8,0,-4)
 	cast.setup("res://assets/characters/Player.glb")
+	assert(cast.blink_targets.is_empty(),"An unsupported model remains untouched")
 	await process_frame
 	var idle_start: float = cast.animation.current_animation_position
 	for i in range(15):cast._process(.02)
@@ -78,6 +162,7 @@ func verify() -> void:
 	var speaker = load("res://scripts/cast.gd").new()
 	root.add_child(speaker)
 	speaker.setup_identity("dexter")
+	verify_imported_blink(speaker,"Dexter")
 	# The authored idle has only minor arm motion. A planted upper-body
 	# settle is visible in the loaded rig, holds a pose, and leaves feet
 	# and document/walk/crouch ownership entirely unchanged.
@@ -156,6 +241,7 @@ func verify() -> void:
 	var reader=load("res://scripts/cast.gd").new()
 	root.add_child(reader)
 	reader.setup_identity("debra")
+	verify_imported_blink(reader,"Debra")
 	reader.seat_for_review()
 	reader.set_speaking(true,listener)
 	var page: Mesh=reader.review_paper.mesh

@@ -5,6 +5,12 @@ const fs=require('node:fs/promises');const path=require('node:path');const asser
 const fullCampaign=process.argv.includes('--full-campaign');
 const resumeForensics=process.argv.includes('--resume-forensics');
 const resumeFreshReset=process.argv.includes('--resume-fresh-reset');
+const resumeArchive=process.argv.includes('--resume-archive-roundtrip');
+if(resumeArchive){
+ const allowed=new Set(['--serve-local','--resume-archive-roundtrip']);
+ const conflict=process.argv.slice(2).find(x=>!allowed.has(x));
+ if(conflict||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!process.env.TEST_PORT||!process.argv.includes('--serve-local')){console.error('Archive roundtrip acceptance requires earned local TEST_STORAGE_STATE, matching TEST_PORT, --serve-local and no alternate route flags');process.exit(2);}
+}
 const compactForensics=process.argv.includes('--forensics-compact');
 const resumeAftermath=process.argv.includes('--forensics-aftermath-only')&&resumeForensics;
 if(compactForensics&&resumeAftermath){console.error('Compact lab and aftermath replay must be independent');process.exit(2);}
@@ -109,6 +115,31 @@ async function confirmFreshReset(){
  await p.waitForFunction(()=>{const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.dialog==='HOMICIDAL TENDENCIES'&&s.location==='metro'});
  assertFreshCase(await state());
 }
+async function archiveRoundtrip(){
+ const before=await state(),checkpointBytes=await fs.readFile(process.env.TEST_STORAGE_STATE);
+ const storage=JSON.parse(checkpointBytes);
+ assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Checkpoint origin must match TEST_PORT');
+ assert.equal(before.stage,5);assert.equal(before.location,'metro');
+ assert(before.evidence.length>0&&before.wetland.completed&&before.forensics.corrected,'Require earned prior completed cases and optional laboratory record');
+ const savedRecords=s=>({stage:s.stage,evidence:s.evidence,comparisons:s.comparisons,trust:s.trust,accused:s.accused,corrected:s.corrected,wetland:s.wetland,story:s.story,forensics:s.forensics,relationships:s.relationships,social:s.social});
+ assert.equal(before.social.exercise_caught,false);assert.equal(before.social.exercise_completed,false);
+ const prefs=await controlsRecord();
+ // Only the existing title, exercise entry and pause/return UI are used.
+ // This route tests separation and persistence, not exercise completion.
+ await pick('Archive stealth exercise');await waitDialog('ARCHIVE STEALTH EXERCISE');await pick('Enter exercise');
+ await p.waitForFunction(()=>{const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.location==='archive'&&s.guard&&s.player_active},null,{timeout:30000});
+ assert.deepEqual(savedRecords(await state()),savedRecords(before));
+ await shot('archive-entry');
+ await p.keyboard.press('Escape');await waitDialog('PAUSED');await pick('Return to Miami Metro');
+ await p.waitForFunction(()=>{const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.location==='metro'&&s.player_active&&!s.guard},null,{timeout:30000});
+ assert.deepEqual(savedRecords(await state()),savedRecords(before));
+ assert.equal(await controlsRecord(),prefs);
+ await p.keyboard.press('Escape');await waitDialog('PAUSED');await pick('Main menu');await waitDialog('HOMICIDAL TENDENCIES');
+ await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,{timeout:60000});await waitDialog('HOMICIDAL TENDENCIES');
+ const reloaded=await state();assert.equal(reloaded.location,'metro');assert.deepEqual(savedRecords(reloaded),savedRecords(before));assert.equal(await controlsRecord(),prefs);
+ await shot('archive-return-reloaded');
+ await fs.writeFile(path.join(out,'archive-roundtrip-results.json'),JSON.stringify({entry:'local earned corrected-lab checkpoint, targeted archive entry and return; exercise not completed',checkpointFile:path.basename(process.env.TEST_STORAGE_STATE),checkpointSha256:require('node:crypto').createHash('sha256').update(checkpointBytes).digest('hex'),physicalInput:true,caseProgressInjectedByRoute:false,fullCampaign:false,allCaseRecordsPreserved:true,controlsPreserved:true,reloaded:true},null,2));
+}
 async function resetFromEarnedCheckpoint(){
  const before=await state(),checkpointBytes=await fs.readFile(process.env.TEST_STORAGE_STATE);
  const storage=JSON.parse(checkpointBytes);
@@ -193,6 +224,7 @@ let local;try{
  if(process.argv.includes("--audio"))await require("./audio-browser-route.cjs").installProbe(p);
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
+ if(resumeArchive){await archiveRoundtrip();assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);console.log('EARNED CHECKPOINT ARCHIVE ROUNDTRIP AND RELOAD PASS');return;}
  if(resumeFreshReset){await resetFromEarnedCheckpoint();assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);console.log('EARNED CHECKPOINT FRESH-RESET AND CONTROLS RELOAD PASS');return;}
  if(resumeForensics){
   const start=await state(),checkpointBytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(checkpointBytes);

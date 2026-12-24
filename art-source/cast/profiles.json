@@ -54,7 +54,8 @@
       1
     ],
     "hairFringeLiftMm": 18,
-    "hairSweepMm": 21
+    "hairSweepMm": 21,
+    "blinkTarget": true
   },
   {
     "id": "debra",
@@ -110,7 +111,8 @@
       1.02
     ],
     "hairTailCompress": 0.3,
-    "hairSweepMm": 12
+    "hairSweepMm": 12,
+    "blinkTarget": true
   },
   {
     "id": "masuka",
