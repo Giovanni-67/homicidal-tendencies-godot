@@ -186,6 +186,24 @@ Exact approved model hashes:
 
 All five separately imported into an isolated Godot project, each exposing exactly one skin `Blink` target at neutral zero, accepting 0/.35/.65/1/0 and retaining the five existing skeletal clips. Their original mesh attributes and indices, material and texture records, inverse binds and animation sampler buffers were compared byte-for-byte. All five production profile scratch baselines then matched the promoted GLBs exactly, with the canonical verifier passing. Ten cast profiles now use this one independently fitted target, not mouth or other expression tracks. Aggregate cast inventory **34,104,805 bytes**, a bounded +1,745,020 bytes this pass, below the unchanged 45 MB budget.
 
+### Fitted trouser cuffs and shoe uppers
+
+In the all-cast Godot lineup, Masuka, Doakes, and Harry exhibited dark oval shoe-upper breakthrough through trouser cuffs. The reviewed correction is opt-in for only those profiles and the existing pinned male_casualsuit01 / shoes02 pairing. It computes the fitted trouser cross-section per leg and y, then eases the hidden upper of the shoe inward, leaving the visible sole unchanged.
+
+| Cast | Changed shoe vertices | Maximum horizontal displacement | Four-view bind cuff breakthrough samples, before to after | Largest bind breakthrough, before to after |
+| --- | ---: | ---: | ---: | ---: |
+| Masuka | 63 | 15.21 mm | 349 to 0 | 9.34 mm to 0 |
+| Doakes | 69 | 15.17 mm | 515 to 0 | 8.26 mm to 0 |
+| Harry | 63 | 15.36 mm | 431 to 0 | 8.51 mm to 0 |
+
+The scratch verifier compared all other mesh attributes, UVs, skin joints/weights, inverse binds, all original animation sampler buffers, materials, texture records, and Blink target deltas exactly. All shoe y coordinates and all sole positions/normals below the 6% body-height threshold were unchanged. A four-direction orthographic 2 mm ray grid sampled bind and eight existing Walk phases; no phase or direction showed increased cuff breakthrough count or depth. Paired rest and two walking-frame renders showed the holes gone without a new visible defect. Projected toe/leg overlap in extreme gait is not in itself proof of surface intersection; no broader collision claim is made.
+
+Reproduce the reviewed build with the normal pinned cast pipeline, or reverse the fit in isolated scratch via `node tools/build_cast.mjs --portrait-trial masuka trouserShoeFit=false` (repeat for doakes and harry; caller must set the local Three.js path and use scratch outside the project). The authoring helper asserts the declared garment combination, exact planted height, unchanged sole positions and normals, and at most 16 mm horizontal displacement. The source fit changes no model dependencies; aggregate cast inventory is now **34,104,801 bytes**, four bytes smaller.
+
+- Masuka 2,142,480 bytes, SHA-256 `750ed3b33c9ac0ad8535d180e3e9a7e42915ee4ab814a1142704f3dd961037e8`.
+- Doakes 2,090,640 bytes, SHA-256 `3e053889c5949b713526a3d17f2e31383a7150f54662a25119cad9a200674ec0`.
+- Harry 2,184,532 bytes, SHA-256 `1c9f1e15e687072612d332ee4bf7138f67db9f35241418943f5707a3ee0c07fc`.
+
 ### Further character art
 
 1. **Dexter's hairline:** Compare the front fringe and temple transition against the supplied portrait. If volume shifts still read as a cap, hand-shape the part and fringe or adjust the hair-card alpha texture, rather than layering on more jaw morphs.

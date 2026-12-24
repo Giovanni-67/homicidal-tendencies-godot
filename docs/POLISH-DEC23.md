@@ -141,3 +141,11 @@ Canonical asset verification and coordinated Godot import passed. Five affected 
 - Native fixtures exercise absent, invalid and unavailable records, exact preservation, retry, reset and controls; malformed JSON is handled without noisy engine parse warnings. Browser coverage uses an isolated local test context and actual first-document progress, deliberate invalid case/future-version social records, the real retry and confirmation controls, and reload. No actual user's save was read or changed.
 
 Eight focused native suites passed (checkpoint integrity, persistence, rules, story, reactive, forensics, polish controls and mission status). Web release export passed. Initial browser check displayed the exact correct warning but a literal-parentheses regex assertion was incorrect; after correcting the test, actual input confirmed blocked progression, byte-preservation during retry and cancel, successful restoration, explicit fresh reset and reload with clean strict logs. Main/live unchanged.
+
+## Fifteenth pass: precise footwear fit
+
+- Removed visible shoe-upper poke-through at the trouser cuffs on Masuka, Doakes and Harry. Three opt-in profiles fit the existing shoe upper inside the existing garment without raising the sole, replacing the footwear or changing other mesh/rig/animation/Blink data.
+- Four-direction bind-space crossings reduced 349/515/431 to zero, respectively. Eight sampled walk phases by four views had no worse count/depth. Actual paired front/profile rest and walk images confirm the visible holes are gone. Only 63/69/63 upper vertices moved horizontally; maximum shift below 16 mm, vertical coordinate unchanged, sole position and normal unchanged.
+- Source builds reproduce both the new fit and previous unfitted approved binaries exactly. Static verifier enforces pinned profile/garment and bounded correction, cast inventory 34,104,801 bytes (4 bytes smaller).
+
+Coordinated Godot import, cast/lineup/reactive native suites, Web export and ten browser gallery portraits/groups passed with clean strict logs. This pass does not change story, dialogue or save schema. Main/live remain unchanged.

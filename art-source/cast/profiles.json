@@ -150,7 +150,8 @@
     "glassesColor": "#8c887a",
     "scalpClean": true,
     "rimlessGlasses": true,
-    "blinkTarget": true
+    "blinkTarget": true,
+    "trouserShoeFit": true
   },
   {
     "id": "doakes",
@@ -188,7 +189,8 @@
     "shoes": "shoes02",
     "scalpClean": true,
     "cleanPoloCollar": true,
-    "blinkTarget": true
+    "blinkTarget": true,
+    "trouserShoeFit": true
   },
   {
     "id": "batista",
@@ -472,6 +474,7 @@
     "shoes": "shoes02",
     "eyes": "blue",
     "whiteTop": true,
-    "blinkTarget": true
+    "blinkTarget": true,
+    "trouserShoeFit": true
   }
 ]

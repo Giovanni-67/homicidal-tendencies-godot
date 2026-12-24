@@ -41,6 +41,11 @@ profiles={p['id']:p for p in json.loads((ROOT/'art-source/cast/profiles.json').r
 assert [r['id'] for r in roster]==['dexter','debra','masuka','doakes','batista','matthews','quinn','rita','lundy','harry'], 'Ten named cast profiles must follow the user reference order, with no LaGuerta'
 assert next(r for r in roster if r['id']=='lundy')['story_role']=='investigation_authority'
 assert next(r for r in roster if r['id']=='matthews')['story_role']=='department_command'
+for profile in profiles.values():
+ if 'trouserShoeFit' in profile:
+  assert isinstance(profile['trouserShoeFit'],bool)
+  if profile['trouserShoeFit']:
+   assert profile['outfit']=='male_casualsuit01' and profile['shoes']=='shoes02', 'Cuff fit requires the reviewed garment/shoe pairing'
 used=set()
 for record in inventory['models']:
  data=read_record(record,ROOT/record['path'])

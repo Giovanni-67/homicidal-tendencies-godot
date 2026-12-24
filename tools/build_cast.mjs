@@ -132,6 +132,60 @@ function fabricUV(q){const uv=new Float32Array(q.pos.length/3*2);for(let i=0;i<u
 function normals(pos,indices){
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(pos,3));geom.setIndex(Array.from(indices));geom.computeVertexNormals();return geom.getAttribute('normal').array;
 }
+function tuckShoeUpper(shoe,trousers,profile){
+  const out=new Float32Array(shoe.pos),begin=profile.height*.060,full=profile.height*.075,margin=.012;
+  const legs={};
+  for(const sign of [-1,1]){
+    const triangles=[];for(let i=0;i<trousers.indices.length;i+=3){
+      const tri=[0,1,2].map(k=>{const j=trousers.indices[i+k]*3;return Array.from(trousers.pos.subarray(j,j+3))});
+      if(tri.some(v=>v[0]*sign<=0)||Math.max(...tri.map(v=>v[1]))<begin||Math.min(...tri.map(v=>v[1]))>profile.height*.15)continue;
+      triangles.push(tri);
+    }
+    legs[sign]=triangles;
+  }
+  let changed=0,peak=0;
+  const cross=(ax,az,bx,bz)=>ax*bz-az*bx;
+  for(let i=0;i<out.length;i+=3){
+    const [x,y,z]=out.subarray(i,i+3);if(y<=begin)continue;
+    const segments=[];
+    for(const tri of legs[Math.sign(x)||1]){
+      const hits=[];
+      for(let k=0;k<3;k++){
+        const a=tri[k],b=tri[(k+1)%3],ay=a[1]-y,by=b[1]-y;
+        if((ay<=0&&by>0)||(by<=0&&ay>0)){
+          const t=ay/(ay-by);hits.push([a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t]);
+        }
+      }
+      if(hits.length===2)segments.push(hits);
+    }
+    if(!segments.length)continue;
+    const pts=segments.flat(),cx=(Math.min(...pts.map(v=>v[0]))+Math.max(...pts.map(v=>v[0])))*.5,
+      cz=(Math.min(...pts.map(v=>v[1]))+Math.max(...pts.map(v=>v[1])))*.5;
+    const radius=Math.hypot(x-cx,z-cz);if(radius<1e-8)continue;
+    const dx=(x-cx)/radius,dz=(z-cz)/radius;
+    let hit=Infinity;
+    for(const [a,b] of segments){
+      const ex=b[0]-a[0],ez=b[1]-a[1],ax=a[0]-cx,az=a[1]-cz,den=cross(dx,dz,ex,ez);
+      if(Math.abs(den)<1e-10)continue;
+      const r=cross(ax,az,ex,ez)/den,t=cross(ax,az,dx,dz)/den;
+      if(r>0&&t>=0&&t<=1)hit=Math.min(hit,r);
+    }
+    if(!Number.isFinite(hit))continue;
+    const t=Math.min(1,(y-begin)/(full-begin)),smooth=t*t*(3-2*t),move=Math.max(0,radius-Math.max(.012,hit-margin))*smooth;
+    if(move<=1e-7)continue;
+    out[i]=x-dx*move;out[i+2]=z-dz*move;changed++;peak=Math.max(peak,move);
+  }
+  const oldN=normals(shoe.pos,shoe.indices),newN=normals(out,shoe.indices);
+  for(let i=0;i<out.length;i+=3)if(out[i+1]<=begin)newN.set(oldN.subarray(i,i+3),i);
+  // Reproducible fit must leave soles planted and touch only a bounded upper region.
+  if(!changed||peak>.016||profile.outfit!=='male_casualsuit01'||profile.shoes!=='shoes02')throw Error('Unsupported or excessive shoe-upper fit: '+profile.id);
+  for(let i=0;i<out.length;i+=3){
+    if(out[i+1]!==shoe.pos[i+1]||Math.hypot(out[i]-shoe.pos[i],out[i+2]-shoe.pos[i+2])>.016)throw Error('Shoe fit changed planted height or exceeded limit');
+    if(out[i+1]<=begin&&[0,1,2].some(k=>out[i+k]!==shoe.pos[i+k]||newN[i+k]!==oldN[i+k]))throw Error('Shoe fit changed sole geometry');
+  }
+  console.log(JSON.stringify({cuffFit:profile.id,changed,peakMm:peak*1000,preserveUntil:begin,marginMm:margin*1000}));
+  return {...shoe,pos:out,normal:newN};
+}
 function indices(values){let max=0;for(const value of values)max=Math.max(max,value);return max>65535?new Uint32Array(values):new Uint16Array(values);}
 function part(pos,uv,j,w,index,material,normal){
   const weights=new Float32Array(w);for(let i=0;i<w.length;i+=4){const sum=w[i]+w[i+1]+w[i+2]+w[i+3]||1;for(let k=0;k<4;k++)weights[i+k]/=sum;}
@@ -219,7 +273,10 @@ function generate(profile){
   const eyesMaterial=material('eyes',(profile.eyes||'brown')+'.webp','#ffffff',true);eyesMaterial.alphaMode='BLEND';
   attach('high-poly',eyesMaterial);
   const brow=profile.id==='debra'?'eyebrow003':'eyebrow002';attach(brow,material('eyebrows',proxy(brow).record.texture,profile.browColor||profile.hairColor||'#514436',true));
-  attach(profile.shoes||'shoes02',material('shoes',shoes.record.texture,'#55504b'));
+  if(profile.trouserShoeFit){
+    const q=tuckShoeUpper(shoes,lower,profile);
+    parts.push(part(q.pos,q.uv,q.j,q.w,q.indices,material('shoes',q.record.texture,'#55504b'),q.normal));
+  }else attach(profile.shoes||'shoes02',material('shoes',shoes.record.texture,'#55504b'));
   if(profile.hair){
     const hair=fitted(profile.hair,p);let index=hair.indices;
     if(profile.hairShape)for(let i=0;i<hair.pos.length;i+=3){hair.pos[i]*=profile.hairShape[0];hair.pos[i+1]=profile.height*.94+(hair.pos[i+1]-profile.height*.94)*profile.hairShape[1];hair.pos[i+2]*=profile.hairShape[2];}
@@ -464,13 +521,16 @@ function write(profile,parts,rig){
 }
 // Single-character A/B for authoring. Never write under the project or refresh Godot imports.
 if(mode==='--portrait-trial'){
-  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm | hairTailCompress=factor | hairTint=#RRGGBB | browTint=#RRGGBB | hatBandTint=#RRGGBB | rimlessGlasses=true | glassesTint=#RRGGBB | cleanPoloCollar=true [more edits ...]');
+  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm | hairTailCompress=factor | hairTint=#RRGGBB | browTint=#RRGGBB | hatBandTint=#RRGGBB | rimlessGlasses=true | glassesTint=#RRGGBB | cleanPoloCollar=true | trouserShoeFit=true [more edits ...]');
   const variant=structuredClone(subject), used=new Set();
   for(const edit of args.slice(2)){
     const match=/^([^=]+)=(.+)$/.exec(edit);
     if(!match||used.has(match[1]))throw Error('Invalid or repeated edit: '+edit);
     const [,name,value]=match;used.add(name);
-    if(name==='cleanPoloCollar'){
+    if(name==='trouserShoeFit'){
+      if(subject.outfit!=='male_casualsuit01'||subject.shoes!=='shoes02'||!['true','false'].includes(value))throw Error('Shoe-upper fit requires the pinned trousers and shoes02 plus boolean trouserShoeFit');
+      variant.trouserShoeFit=value==='true';
+    }else if(name==='cleanPoloCollar'){
       if(!subject.polo||!['true','false'].includes(value))throw Error('Collar trial requires an existing polo profile and a boolean cleanPoloCollar');
       variant.cleanPoloCollar=value==='true';
     }else if(name==='rimlessGlasses'){

@@ -53,8 +53,8 @@
       "cast_group": "primary",
       "location": "metro",
       "path": "assets/cast/masuka.glb",
-      "bytes": 2142484,
-      "sha256": "781334bfddb0cb037a1f43e4dda956362c57cfc7933abc4a8a1389a655479cd9",
+      "bytes": 2142480,
+      "sha256": "750ed3b33c9ac0ad8535d180e3e9a7e42915ee4ab814a1142704f3dd961037e8",
       "triangles": 38297,
       "joints": 52,
       "clips": [
@@ -75,7 +75,7 @@
       "location": "metro",
       "path": "assets/cast/doakes.glb",
       "bytes": 2090640,
-      "sha256": "b9abe01977510c0f67919814d689ac66d87c4ea65027c91be1e554b592b53e25",
+      "sha256": "3e053889c5949b713526a3d17f2e31383a7150f54662a25119cad9a200674ec0",
       "triangles": 37187,
       "joints": 52,
       "clips": [
@@ -201,7 +201,7 @@
       "location": "memory",
       "path": "assets/cast/harry.glb",
       "bytes": 2184532,
-      "sha256": "f30fca8557ea2ea90d7790c7ef52d741e7e33dc2b2f6cb7e5449efbad1d10ef1",
+      "sha256": "1c9f1e15e687072612d332ee4bf7138f67db9f35241418943f5707a3ee0c07fc",
       "triangles": 38834,
       "joints": 52,
       "clips": [
