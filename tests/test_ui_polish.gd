@@ -98,6 +98,41 @@ func verify() -> void:
 	check("L" in game.keyboard_look_keys() and game.keyboard_look_keys() in game.controls_summary(),"Help advertises current remapped look key, not hardcoded arrows")
 	game.settings.bindings["look_right"]=initial_key
 
+	# Occupied physical keys can be exchanged without a temporary spare key.
+	game.show_bindings("Movement controls",0)
+	var before_swap: Dictionary=game.settings.bindings.duplicate()
+	game.capture_binding("forward")
+	game._input(input_key(KEY_UP))
+	check(game.active_dialog=="SWAP CONTROLS?" and "Move forward" in game.visible_body and "Look up" in game.visible_body,"Occupied look key offers a clear, deliberate movement-key swap")
+	check(game.settings.bindings==before_swap,"Opening swap confirmation does not mutate controls")
+	if game.active_dialog=="SWAP CONTROLS?":
+		var safe_focus:=root.gui_get_focus_owner()
+		check(safe_focus is Button and safe_focus.text=="Cancel","Cancel is the default swap confirmation focus")
+		game._input(escape_key())
+		check(game.active_dialog=="KEYBINDINGS" and game.bindings_page==0 and game.settings.bindings==before_swap,"Esc cancels swap on the current controls page")
+		game.capture_binding("forward")
+		game._input(input_key(KEY_UP))
+		var cancel: Button
+		for item in game.modal.find_children("*","Button",true,false):
+			if item.text=="Cancel":cancel=item;break
+		check(is_instance_valid(cancel),"Cancel action is available")
+		if is_instance_valid(cancel):cancel.pressed.emit()
+		check(game.active_dialog=="KEYBINDINGS" and game.settings.bindings==before_swap,"Cancel button keeps both controls")
+		game.capture_binding("forward")
+		game._input(input_key(KEY_UP))
+		var confirm: Button
+		for item in game.modal.find_children("*","Button",true,false):
+			if item.text=="Swap keys":confirm=item;break
+		check(is_instance_valid(confirm),"Confirm swap button is available")
+		if is_instance_valid(confirm):
+			confirm.pressed.emit()
+			check(game.active_dialog=="KEYBINDINGS" and game.bindings_page==0,"Confirmed swap returns to the same controls page")
+			check(game.settings.bindings.forward==KEY_UP and game.settings.bindings.look_up==KEY_W,"Confirmed swap exchanges both physical controls")
+			check(game.settings._valid(game.settings.bindings),"Confirmed swap preserves unique keybindings")
+	game.settings.bindings=before_swap
+	game.settings.apply()
+	check(game.settings.save(),"Restore original test controls after swap")
+
 	# Classify on actual WebKit token, not Apple or Safari alone: Chromium UA
 	# strings include both AppleWebKit and Safari too.
 	check(game.uses_webkit_compatibility("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.6 Safari/605.1.15"),"Apple desktop WebKit gets the narrowly scoped fallback")
