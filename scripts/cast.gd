@@ -445,8 +445,13 @@ func apply_pose(elapsed: float) -> void:
 		var head := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin)) if bone_ids.has("Head") else Vector3(0,1.6,0)
 		var ray := toward-head
 		var residual_limit := .32 if has_meta("routine_controlled") else 1.03
-		turn = clampf(atan2(ray.x,ray.z),-residual_limit,residual_limit)
-		pitch = clampf(atan2(-ray.y,maxf(.25,Vector2(ray.x,ray.z).length()))*.60,-.32,.32)
+		var target_yaw := atan2(ray.x,ray.z)
+		# At a fixed station a person can't track someone directly behind
+		# without moving their feet. Ease the head back to neutral beyond an
+		# over-the-shoulder glance; avoid snapping between +/- limits at pi.
+		var rear_visibility := 1.0-smoothstep(deg_to_rad(100.0),deg_to_rad(165.0),absf(target_yaw))
+		turn = clampf(target_yaw,-residual_limit,residual_limit)*rear_visibility
+		pitch = clampf(atan2(-ray.y,maxf(.25,Vector2(ray.x,ray.z).length()))*.60,-.32,.32)*rear_visibility
 	speaking_turn = lerpf(speaking_turn,turn,1.0-exp(-elapsed*6.0))
 	gaze_pitch = lerpf(gaze_pitch,pitch,1.0-exp(-elapsed*5.0))
 	if absf(speaking_turn)>.001:
