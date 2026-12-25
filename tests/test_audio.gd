@@ -53,6 +53,16 @@ func verify() -> void:
 	game.settings.hints_enabled=true
 	game.show_hint()
 	check(director.voice_id=="harry" and director.voice.playing and director.voice_actor==game.harry.actor,"Harry appears and speaks a recorded hint")
+	# A newly applicable text-only hint must not retain the prior recorded
+	# line, caption, speaker pose, or skip reservation.
+	var original_case_stage: int=game.state.stage
+	game.state.stage=5
+	game.show_hint()
+	check(game.active_dialog=="HARRY / FIELD FOLLOW-UP" and not ("fresh case" in game.visible_body),"Actual Harry panel follows the active unfinished field case")
+	check(not director.voice.playing and director.voice_caption.is_empty() and director.voice_queue.is_empty() and not game.modal_speech_skip_reserved,"Text-only field guidance cancels stale voice and skip reservation")
+	game.state.stage=original_case_stage
+	game.show_hint()
+	check(director.voice_id=="harry" and director.voice.playing,"Recorded guidance resumes when the original context becomes applicable")
 	game.show_pause()
 	check(director.voice_caption.is_empty() and not director.voice.playing,"Pause clears speech")
 	game.close_panel()

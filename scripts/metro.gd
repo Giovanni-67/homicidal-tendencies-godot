@@ -1,6 +1,7 @@
 extends Node3D
 const Lines = preload("res://scripts/voice_lines.gd")
 const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
+const HintGuidance = preload("res://scripts/hint_guidance.gd")
 var office: Node3D
 var location := "metro"
 var cast_review: Node3D
@@ -25,6 +26,7 @@ var stalled := 0.0
 var search_distance := 0.0
 var failed_interactions := 0
 var hint_tier := 0
+var hint_progress_key := ""
 var document_id := "file"
 var page := 0
 var browser_elapsed := 0.0
@@ -891,24 +893,28 @@ func current_hint_topic() -> String:
 	if location=="swamp":return "swamp"
 	if location=="archive":return "archive"
 	if story.available(state,wetland):return "story"
+	if state.stage==5 and not wetland.completed:return "field"
 	return "case"
+
+func next_hint_panel() -> Dictionary:
+	var topic := current_hint_topic()
+	var key := HintGuidance.progress_key(self, topic)
+	# Asking repeatedly within one task reveals more, but actual progress
+	# or a different context starts a new hint sequence.
+	if key != hint_progress_key:
+		hint_tier=0
+		hint_progress_key=key
+	var panel := HintGuidance.content(self, topic, hint_tier)
+	if topic!="archive":hint_tier=mini(hint_tier+1,2)
+	return panel
 
 func show_hint() -> void:
 	if not settings.hints_enabled: notify("Harry hints are disabled in Settings.");return
 	if is_instance_valid(harry):remove_child(harry);harry.queue_free()
 	harry=preload("res://scripts/harry_memory.gd").new();add_child(harry)
 	if not harry.appear(player):remove_child(harry);harry.queue_free();harry=null;notify("Step into a clear space for Harry to appear. His guidance is still available.")
-	var topic:=current_hint_topic()
-	if topic=="forensics":
-		show_panel("HARRY / LABORATORY LIMITS",forensics.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if topic=="story":
-		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier)+"\n\nNext: "+story_objective(),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if topic=="swamp":
-		var hints=[Lines.text("harry_marsh_1"),Lines.text("harry_marsh_2"),Lines.text("harry_marsh_3")]
-		show_panel("HARRY / MARSH REVIEW",hints[hint_tier],[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if topic=="archive":show_panel("HARRY / COVER",Lines.text("harry_cover"),[action("Thanks, Dad",close_panel)]);return
-	show_panel("HARRY MORGAN / MEMORY",state.hint(hint_tier),[action("Thanks, Dad",close_panel)])
-	hint_tier = mini(hint_tier+1,2)
+	var panel := next_hint_panel()
+	show_panel(panel.title,panel.body,[action("Thanks, Dad",close_panel)])
 func notify(message: String) -> void:
 	toast.text = message
 	position_toast()
