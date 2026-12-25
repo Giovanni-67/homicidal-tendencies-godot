@@ -39,6 +39,8 @@ var blink_phase:=0.0
 var blink_weight:=0.0
 const BLINK_DURATION:=.195
 var review_paper: MeshInstance3D
+var station_review_display: Node3D
+var station_review_blend := 0.0
 static var review_form_mesh: ArrayMesh
 static var matthews_suit_map: Texture2D
 static var matthews_suit_map_attempted := false
@@ -404,6 +406,11 @@ static func quiet_weight_shift(time: float,phase: float) -> float:
 	if seconds<7.9:return -.8*smoothstep(6.0,7.9,seconds)
 	if seconds<10.1:return -.8
 	return -.8*(1.0-smoothstep(10.1,12.2,seconds))
+static func station_review_weight(time: float) -> float:
+	# Read the paper first; dwell on the actual workstation display briefly,
+	# then return to the document. The endpoints are continuous.
+	var phase := fposmod(time,12.0)
+	return smoothstep(5.0,5.8,phase)*(1.0-smoothstep(7.8,8.6,phase))
 func apply_pose(elapsed: float) -> void:
 	if skeleton == null: return
 	# Additive pose offsets run only at the staggered sample rate.
@@ -414,6 +421,8 @@ func apply_pose(elapsed: float) -> void:
 			rotate_pose(side+"Leg",Vector3.RIGHT,1.51 if seated else 2.12*crouch_amount)
 			if not seated: rotate_pose(side+"Foot",Vector3.RIGHT,-crouch_amount)
 	var reading := activity == "Review" and is_instance_valid(review_paper)
+	var reviewing_display := seated and reading and is_instance_valid(station_review_display) and not moving and not speaking and not is_instance_valid(look_target) and not is_instance_valid(attention_target)
+	station_review_blend=lerpf(station_review_blend,station_review_weight(pose_clock) if reviewing_display else 0.0,1.0-exp(-elapsed*5.0)) if seated and reading else 0.0
 	# Character posture fades away during walk, crouch and document handling
 	# so authored movement, feet and paper alignment remain authoritative.
 	var posture_target := 1.0 if not moving and not seated and activity!="Review" and crouch_amount<.01 else 0.0
@@ -510,7 +519,15 @@ func apply_pose(elapsed: float) -> void:
 			var head := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin))
 			var to_sheet := review_paper.position-head
 			var downward := atan2(-to_sheet.y,Vector2(to_sheet.x,to_sheet.z).length())
-			var reading_pitch := lerpf(clampf(downward*.65,.10,.52),gaze_pitch,maxf(attention_blend,speech_blend))
+			var page_pitch := clampf(downward*.65,.10,.52)
+			if is_instance_valid(station_review_display) and station_review_blend>.001:
+				var to_display := to_local(station_review_display.global_position)-head
+				# A real display must be within comfortable forward view. No
+				# arbitrary target or fake keyboard movement is inferred.
+				if to_display.z>.3 and to_display.length()<2.0:
+					var display_pitch := clampf(atan2(-to_display.y,Vector2(to_display.x,to_display.z).length())*.65,-.20,.52)
+					page_pitch=lerpf(page_pitch,display_pitch,station_review_blend)
+			var reading_pitch := lerpf(page_pitch,gaze_pitch,maxf(attention_blend,speech_blend))
 			var neck_share := .28 if bone_ids.has("Neck") else 0.0
 			rotate_pose("Neck",Vector3.RIGHT,reading_pitch*neck_share)
 			rotate_pose("Head",Vector3.RIGHT,reading_pitch*(1.0-neck_share))

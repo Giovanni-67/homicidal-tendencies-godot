@@ -156,6 +156,25 @@ func verify() -> void:
       var hand: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftHand).origin)
       if not require(hips.distance_to(prop.global_position+Vector3.UP*.61)<.1 and absf(foot.y-.08)<.09,"Seat, hips and feet must remain aligned throughout review"): return
       if not require(actor.review_paper.visible and actor.review_paper.global_position.distance_to(hand)<.27 and actor.review_paper.global_position.y>.78,"Review sheet stays in reach and clears desk"): return
+     # The command-desk reader checks the real screen and then the held
+     # document; the physical page, planted feet and chair stay authoritative.
+     actor.pose_clock=1.0
+     actor.sample_pose(.8)
+     var paper_head: Quaternion=actor.skeleton.get_bone_global_pose(actor.bone_ids.Head).basis.get_rotation_quaternion()
+     var paper_hand: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftHand).origin)
+     var paper_position: Vector3=actor.review_paper.global_position
+     var foot_position: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftFoot).origin)
+     actor.pose_clock=6.6
+     actor.sample_pose(.8)
+     var display_head: Quaternion=actor.skeleton.get_bone_global_pose(actor.bone_ids.Head).basis.get_rotation_quaternion()
+     var shift: float=paper_head.angle_to(display_head)
+     var lift: Quaternion=display_head*paper_head.inverse()
+     var lift_direction: float=Vector3(lift.x,lift.y,lift.z).normalized().dot(Vector3.RIGHT)*signf(lift.w)
+     print("COMMAND MONITOR LIFT DIRECTION ",lift_direction)
+     if not require(lift_direction<-.90 and actor.station_review_blend>.95 and is_instance_valid(actor.station_review_display) and actor.station_review_display.get_parent().is_in_group("office_monitor") and actor.station_review_display.global_position.distance_to(Vector3(0,1.05,-10.57))<.10,"Monitor glance must face upward and target the real command display"): return
+     if not require(shift>.14 and shift<.60,"Command review must visibly raise the actual head toward the monitor, not repeat the paper pose: %s"%shift): return
+     if not require(actor.review_paper.visible and paper_position.distance_to(actor.review_paper.global_position)<.03 and paper_hand.distance_to(actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftHand).origin))<.03 and foot_position.distance_to(actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftFoot).origin))<.005,"Monitor check must preserve the sheet, grip and planted foot"): return
+     print("COMMAND REVIEW HEAD SHIFT ",shift," rad")
      var listener:=Node3D.new()
      root.add_child(listener)
      listener.global_position=actor.to_global(Vector3(.5,1,2))
@@ -165,11 +184,15 @@ func verify() -> void:
       var left: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftHand).origin)
       var right: Vector3=actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids.RightHand).origin)
       if not require(actor.review_paper.global_position.distance_to((left+right)*.5)<.08 and actor.review_paper.global_position.y>.78,"A seated speaker keeps the paper in hand as the torso turns"): return
+     if not require(actor.station_review_blend<.10 and actor.seated and actor.review_paper.visible,"Speech must release the monitor glance without standing or clearing the page"): return
      actor.set_speaking(false)
+     actor.pose_clock=1.0; actor.sample_pose(1.2)
+     if not require(actor.station_review_blend<.01 and actor.review_paper.visible,"Silence resumes paper review without losing the page"): return
      listener.free()
      continue
     if not first and not require(not space.intersects(bounds),actor.get_meta("cast_id")+" body intersects furniture "+prop.name): return
   if not require(seats==(1 if actor.get_meta("cast_id")=="matthews" else 0),"Exactly one matched seat for the command desk"): return
+  if actor.get_meta("cast_id")!="matthews" and not require(not is_instance_valid(actor.station_review_display),"Only the command reader owns a monitor review target"): return
  placed.sort()
  if not require(placed==["batista","debra","doakes","lundy","masuka","matthews","quinn"],"Seven intended precinct NPCs, with Rita kept at home"): return
  office.free()

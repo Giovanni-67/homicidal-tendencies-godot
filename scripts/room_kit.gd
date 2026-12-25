@@ -356,7 +356,19 @@ func actor(id: String, pos: Vector3, yaw: float = 0.0, seated: bool = false) -> 
 	model.position = pos
 	model.rotation.y = yaw
 	model.setup_identity(id)
-	if seated: model.seat_for_review()
+	if seated:
+		model.seat_for_review()
+		# Only the already occupied command station gets the review target.
+		# Bind the nearby real display center, not a guessed world coordinate.
+		if id=="matthews":
+			var closest := 1.6
+			for monitor in get_tree().get_nodes_in_group("office_monitor"):
+				if monitor.get_parent()!=self:continue
+				var display := monitor.get_node_or_null("WorkstationDisplay") as Node3D
+				if not is_instance_valid(display):continue
+				var distance: float=model.global_position.distance_to(display.global_position)
+				if distance<closest:
+					closest=distance;model.station_review_display=display
 	model.add_to_group("miami_metro_cast")
 	interact(id, "Talk to "+model.profile(id).name, pos+Vector3(0,.73,.09) if seated else pos+Vector3(0,.95,0), Vector3(.75,1.46,.74) if seated else Vector3(.75,1.9,.65),true)
 
