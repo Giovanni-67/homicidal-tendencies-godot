@@ -29,6 +29,7 @@ var document_id := "file"
 var page := 0
 var browser_elapsed := 0.0
 var active_dialog := ""
+var modal_speech_skip_reserved := false
 var visible_choices: Array=[]
 var visible_body := ""
 var toast_seconds := 0.0
@@ -325,6 +326,7 @@ func show_notebook_panel(title: String, sections: Array, choices: Array) -> void
 		blocks.append("\n".join(lines))
 	show_panel(title,"\n\n".join(blocks),choices,true,sections)
 func show_panel(title: String, body: String, choices: Array, document: bool = false, notebook_sections: Array = []) -> void:
+	modal_speech_skip_reserved = false
 	audio.cancel_voice()
 	if title!="HOMICIDAL TENDENCIES": audio.cue("folder" if document else "menu")
 	if is_instance_valid(harry) and not title.begins_with("HARRY"):harry.dismiss()
@@ -425,7 +427,11 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	if column.get_child_count()>2: column.get_child(2).grab_focus()
 	sync_browser(title)
 	fit_panel.call_deferred(modal,column,document or title not in ["SETTINGS","AUDIO SETTINGS","KEYBINDINGS"])
-	if not document: audio.speak_panel(body)
+	if not document:
+		audio.speak_panel(body)
+		# Reserve the documented skip key for this recorded conversation,
+		# even after a clip completes or the player has already skipped it.
+		modal_speech_skip_reserved = audio.voice.playing or not audio.voice_queue.is_empty()
 func fit_panel(target: PanelContainer, column: VBoxContainer, begin_at_heading := false) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(target) or target != modal: return
@@ -453,6 +459,7 @@ func scroll_modal_reader(event: InputEventKey) -> bool:
 	scroll.scroll_vertical = roundi(clampf(target,0.0,bottom))
 	return true
 func close_panel(resume_game: bool = true) -> void:
+	modal_speech_skip_reserved = false
 	audio.cancel_voice()
 	audio.cue("close")
 	if is_instance_valid(harry):harry.dismiss()
@@ -917,6 +924,12 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 			close_cast_lineup()
 			get_viewport().set_input_as_handled()
+		return
+	# A recorded modal owns both halves of the skip key, including held
+	# key repeats, so the GUI cannot interpret an extra Space as acceptance.
+	if event is InputEventKey and event.physical_keycode==KEY_SPACE and is_instance_valid(modal) and modal_speech_skip_reserved:
+		if event.pressed and not event.echo and audio.voice.playing:audio.cancel_voice()
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_SPACE and audio.voice.playing and (is_instance_valid(modal) or KEY_SPACE not in settings.bindings.values()):

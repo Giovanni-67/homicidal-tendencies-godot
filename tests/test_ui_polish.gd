@@ -18,6 +18,17 @@ func input_key(code: Key) -> InputEventKey:
 func escape_key() -> InputEventKey:
 	return input_key(KEY_ESCAPE)
 
+func press_physical_key(code: Key) -> void:
+	var event:=input_key(code)
+	event.keycode=code
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await process_frame
+	var release:=event.duplicate() as InputEventKey
+	release.pressed=false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	await process_frame
 func verify() -> void:
 	var game = load("res://scenes/metro.tscn").instantiate()
 	root.add_child(game)
@@ -180,6 +191,30 @@ func verify() -> void:
 	game.show_settings()
 	game._input(escape_key())
 	check(game.active_dialog == "HOMICIDAL TENDENCIES","Settings return to title after leaving the paused case")
+	# Space is a documented speech skip, not an investigation decision.
+	# Exercise actual GUI key events, not calls to the choice callback.
+	var selected: Array[int]=[0]
+	game.playing=true
+	game.show_panel("RECORDED CONVERSATION",preload("res://scripts/voice_lines.gd").text("batista_hello"),[game.action("Continue conversation",func():selected[0]+=1)])
+	for i in range(3):await process_frame
+	check(game.audio.voice.playing,"Recorded conversation starts speech")
+	await press_physical_key(KEY_SPACE)
+	check(not game.audio.voice.playing and selected[0]==0,"First Space skips speech without choosing")
+	await press_physical_key(KEY_SPACE)
+	check(selected[0]==0,"Repeated Space after skip cannot accidentally choose a dialogue action")
+	var held_repeat:=input_key(KEY_SPACE)
+	held_repeat.keycode=KEY_SPACE
+	held_repeat.echo=true
+	Input.parse_input_event(held_repeat)
+	Input.flush_buffered_events()
+	await process_frame
+	check(selected[0]==0,"Held Space repeat cannot choose recorded dialogue")
+	await press_physical_key(KEY_ENTER)
+	check(selected[0]==1,"Enter still activates the focused voiced-dialogue choice")
+	game.show_panel("ORDINARY MENU","No speech in this menu.",[game.action("Continue",func():selected[0]+=1)])
+	for i in range(3):await process_frame
+	await press_physical_key(KEY_SPACE)
+	check(selected[0]==2,"Space retains standard activation in unvoiced menus")
 	game.audio.cancel_voice()
 	game.queue_free()
 	await process_frame

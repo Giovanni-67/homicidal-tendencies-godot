@@ -143,11 +143,24 @@ exports.runContinuity=async({p,state,npc,pick,out})=>{
  };
  await p.keyboard.press('h');
  const hint=await collect('Harry');
- assert.equal((await state()).audio.caption,'','Completed sample clears captions');
+ const completedHint=await state();
+ assert.equal(completedHint.audio.caption,'','Completed sample clears captions');
+ // A second skip press after natural playback has finished must not activate
+ // the focused dialogue action. Enter still selects it normally.
+ for(let i=0;i<2;i++){
+  await p.keyboard.press('Space');
+  await p.waitForTimeout(180);
+  const after=await state();
+  assert.equal(after.dialog,completedHint.dialog,'Space after completed speech must not choose an action');
+  assert.deepEqual(after.choices,completedHint.choices);
+ }
  await pick('Thanks, Dad');
  await npc('batista');
  const coworker=await collect('Batista');
  assert.equal(coworker.initial.speaker,'batista');
+ const completedCoworker=await state();
+ await p.keyboard.press('Space');await p.waitForTimeout(180);
+ assert.equal((await state()).dialog,completedCoworker.dialog,'Finished NPC dialogue keeps its action selection on Space');
  await pick('End conversation');
  await fs.writeFile(path.join(out,'dialogue-continuity.json'),JSON.stringify({hint,coworker},null,2));
 };
