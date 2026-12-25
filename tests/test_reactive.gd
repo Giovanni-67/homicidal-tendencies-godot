@@ -48,6 +48,59 @@ func verify() -> void:
 		for station in body.stations:
 			var route=game.routines.navigation.path(body.global_position,station[0])
 			check(not route.is_empty() and route[-1].distance_to(station[0])<.75,"Station physically reachable: "+id+" "+str(station[0]))
+	# Verify blocked movement keeps the prior station intent and that
+	# coworkers waiting alone don't perform a phantom conversation.
+	var probe=game.routines.colleagues.batista
+	var doakes=game.routines.colleagues.doakes
+	var masuka=game.routines.colleagues.masuka
+	var prior_station: int=probe.station
+	var prior_mode: String=probe.mode
+	var prior_elapsed: float=probe.elapsed
+	var previous_doakes: String=doakes.mode
+	var previous_masuka: String=masuka.mode
+	doakes.mode="Walking";masuka.mode="Walking"
+	check(not probe.request_station(1) and probe.station==prior_station and probe.mode==prior_mode,"Blocked route does not advance station intent")
+	doakes.mode=previous_doakes;masuka.mode=previous_masuka
+	probe.mode="Coworker exchange"
+	check(game.routines.exchange_partner(probe)==null and probe.stationary_activity()=="Idle","A lone coworker waits rather than talking to empty space")
+	probe.mode="Working"
+	var saw_break := false
+	var saw_work := false
+	for i in range(120):
+		probe.elapsed=3.0+i*.1
+		saw_break=saw_break or probe.stationary_activity()=="Idle"
+		saw_work=saw_work or probe.stationary_activity()=="Work"
+	check(saw_break and saw_work,"Desk activity includes brief natural breaks")
+	probe.mode=prior_mode;probe.elapsed=prior_elapsed
+	probe._physics_process(.01)
+	check(probe.actor.activity=="Review","Stationary non-speakers retain work posture during a modal")
+	# Approach a reader without opening dialogue, then initiate a real exchange.
+	# Keep the actor in its existing station and check the paper survives both
+	# attention transitions rather than vanishing when the player comes near.
+	var player_before: Vector3=game.player.position
+	var probe_rotation: Vector3=probe.rotation
+	var probe_clock: float=probe.clock
+	var probe_hold: float=probe.held_until
+	var probe_decision: float=probe.decision_elapsed
+	probe.actor.sample_pose(.1)
+	check(probe.actor.review_paper.visible,"Initial reviewing pose has its held form")
+	game.player.position=probe.global_position+Vector3(1.8,0,0)
+	game.routines.enabled=true
+	probe._physics_process(.24);probe._physics_process(.24)
+	probe.actor.sample_pose(.1)
+	check(probe.actor.activity=="Review" and probe.actor.review_paper.visible,"Nearby player does not make a reader drop the form")
+	game.routines.enabled=false;game.routines.face_speaker("batista")
+	probe._physics_process(.1)
+	probe.actor.sample_pose(.1)
+	check(probe.actor.activity=="Review" and probe.actor.review_paper.visible,"Reader keeps the form while addressing Dexter")
+	game.routines.face_speaker("")
+	probe._physics_process(.1)
+	check(probe.attention_activity(false)=="Review","A reader returns to their document posture")
+	probe.mode="Working"
+	check(probe.attention_activity(false)=="Idle" and probe.attention_activity(true)=="Talk","Passing attention is distinct from an actual conversation")
+	probe.mode=prior_mode;probe.rotation=probe_rotation;probe.elapsed=prior_elapsed
+	probe.clock=probe_clock;probe.held_until=probe_hold;probe.decision_elapsed=probe_decision
+	game.player.position=player_before
 	print("ROUTINES READY")
 	game.close_panel(false);game.routines.enabled=true
 	Engine.time_scale=6
@@ -97,4 +150,7 @@ func verify() -> void:
 	check(not is_instance_valid(game.harry),"Pause/escape context dismisses Harry too")
 	Engine.time_scale=1
 	print("REACTIVE CAST PASS / failures ",failures," / paths ",game.routines.navigation.path_requests)
+	game.queue_free()
+	await process_frame
+	await create_timer(.1).timeout
 	quit(0 if failures==0 else 1)

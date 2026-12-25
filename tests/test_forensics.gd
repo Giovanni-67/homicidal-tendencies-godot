@@ -44,9 +44,60 @@ func verify() -> void:
 	var game=load("res://scripts/metro.gd").new();root.add_child(game)
 	await process_frame;await physics_frame
 	var preserved=[case_fingerprint(game.state),game.story.record().duplicate(true),game.wetland.record().duplicate(true)]
+	var initial_stage: int=game.state.stage
+	var initial_scale: float=game.settings.text_scale
+	game.state.stage=5
 	game.open_forensics("scope");await process_frame
+	game.state.stage=initial_stage
 	check(not game.player.active and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"Workbench releases movement and mouse capture")
 	check(game.forensic_screen.widgets.has("focus") and game.forensic_screen.widgets.has("magnification"),"Microscope has actual focus and power controls")
+	var screen=game.forensic_screen
+	screen.switch_slide("r3");screen.widgets.focus.value=61
+	screen.switch_slide("control");screen.widgets.focus.value=24
+	screen.switch_slide("r3")
+	check(is_equal_approx(screen.focus_value,.61) and is_equal_approx(screen.widgets.focus.value,61.0),"Each slide retains its independent focus")
+	check(screen.widgets.focus_readout.text.contains("61%"),"Focus value has a readable indicator")
+	screen.switch_slide("control")
+	check(is_equal_approx(screen.focus_value,.24),"Switching back restores the reference adjustment")
+	check(screen.widgets.record_slide.has_theme_stylebox_override("focus"),"Workstation buttons have an explicit keyboard focus indicator")
+	var slider: Control=screen.widgets.focus
+	slider.grab_focus()
+	check(slider.get_node(slider.focus_next)==screen.widgets.observation and slider.get_node(slider.focus_previous)==screen.widgets.magnification,"Keyboard traversal visits slider controls in displayed order")
+	check(screen.widgets.focus_readout.get_theme_color("font_color")==Color("82470e"),"Focused adjustment also highlights its numeric readout")
+	game.settings.text_scale=1.5
+	screen.select("scope");await process_frame;await process_frame
+	check(not screen.uses_stacked_layout(1280,1.5) and screen.uses_stacked_layout(1024,1.5),"Desktop enlarged view keeps specimen and controls together; narrower view stacks")
+	check(screen.split_rows[0].vertical==screen.uses_stacked_layout(screen.get_viewport_rect().size.x,1.5) and screen.widgets.record_slide.get_theme_font_size("font_size")>=25,"Enlarged controls use the viewport-aware layout and text size")
+	# Real layout regression: wrapped HBox actions used to become a 16px-wide
+	# column of letters, pushing the workbench and footer below the viewport.
+	# Exercise every tab at a 1280x800 logical viewport, rather than testing
+	# the layout policy alone. The normal project scales its 1440x900 canvas.
+	var original_logical_size:=root.content_scale_size
+	root.content_scale_size=Vector2i(1280,800)
+	await process_frame
+	for page in ["scope","object","photos","records","report"]:
+		screen.select(page)
+		await process_frame
+		await process_frame
+		var visible_rect: Rect2=screen.get_viewport_rect()
+		var close_rect: Rect2=screen.widgets.close.get_global_rect()
+		check(visible_rect.size==Vector2(1280,800),"Compact layout regression actually uses 1280x800 logical viewport")
+		check(visible_rect.encloses(screen.get_global_rect()) and visible_rect.encloses(screen.message.get_global_rect()),"Whole workbench and status remain in viewport at 150%: "+page)
+		check(close_rect.size.x>200 and close_rect.size.y<100 and visible_rect.encloses(close_rect),"Close action retains a readable width and stays visible: "+page)
+		for nav_id in ["scope","object","photos","records","report","harry"]:
+			check(visible_rect.encloses(screen.widgets[nav_id].get_global_rect()),"Navigation stays visible: "+nav_id)
+		if page=="photos":
+			var toggle_rect: Rect2=screen.widgets.photo_detail.get_global_rect()
+			check(toggle_rect.size.x>200 and toggle_rect.size.y<100,"Photo toolbar action cannot collapse into a tall narrow column")
+		if page=="records":
+			var scroll: ScrollContainer=screen.content.get_parent()
+			screen.widgets.lab_notes.grab_focus()
+			await process_frame
+			await process_frame
+			check(scroll.get_global_rect().encloses(screen.widgets.lab_notes.get_global_rect()),"Keyboard focus scrolls the last records action into view at 150%")
+	root.content_scale_size=original_logical_size
+	await process_frame
+	game.settings.text_scale=initial_scale
 	game.forensic_screen.select("object");await process_frame
 	var view=game.forensic_screen.viewport
 	check(view!=null and view.own_world_3d and game.forensic_screen.evidence_root!=null,"Evidence is an isolated rotatable 3D view")
@@ -55,6 +106,26 @@ func verify() -> void:
 	check(not is_instance_valid(view),"Inspection viewport is actually freed after changing tabs")
 	game.forensic_screen.select("photos");await process_frame
 	check(game.forensic_screen.widgets.has("photo_detail"),"Photographs support a real detail view")
+	var detail: Control=screen.widgets.photo_detail
+	var field: TextureRect=screen.photo_views.field
+	var reference: TextureRect=screen.photo_views.reference
+	check(screen.widgets.record_photos.disabled and detail.get_node(detail.focus_next)==screen.widgets.close,"Keyboard traversal skips an unavailable photograph-record action and wraps")
+	check(screen.photo_mode_text.text.begins_with("FULL VIEWS") and field.texture.resource_path.ends_with("/field.svg") and reference.texture.resource_path.ends_with("/reference.svg"),"Both original photographs share an explicit full-view mode")
+	game.state.stage=5
+	detail.grab_focus()
+	screen.widgets.photo_detail.pressed.emit()
+	await process_frame
+	check(screen.photo_zoom and screen.widgets.photo_detail==detail and detail.has_focus(),"Enlarging photographs preserves the toggle and its actual keyboard focus")
+	check(screen.photo_views.field==field and screen.photo_views.reference==reference,"Enlarging both photographs updates the existing image nodes in place")
+	check(screen.photo_mode_text.text.begins_with("DETAIL VIEWS") and field.texture.resource_path.ends_with("/field_detail.svg") and reference.texture.resource_path.ends_with("/reference_detail.svg"),"Both photographs change to their paired detail assets")
+	check(not screen.widgets.record_photos.disabled and detail.get_node(detail.focus_next)==screen.widgets.record_photos,"Detail mode updates keyboard traversal to include the now-available action")
+	screen.widgets.photo_detail.pressed.emit()
+	await process_frame
+	check(not screen.photo_zoom and screen.widgets.record_photos.disabled and detail.get_node(detail.focus_next)==screen.widgets.close and detail.has_focus(),"Returning to full views updates action availability without losing focus")
+	var findings_before: Array=game.forensics.findings.duplicate()
+	screen.record_photos()
+	check(game.forensics.findings==findings_before and screen.message.text.begins_with("Enlarge both"),"Recording without detail mode explains the unavailable action without altering evidence")
+	game.state.stage=initial_stage
 	game.forensic_warning="storage write failed";game.forensic_screen.select("report");await process_frame
 	check(game.forensic_screen.message.text.contains("SESSION ONLY") and game.forensic_screen.widgets.has("retry_save"),"Storage failure is not presented as a durably filed report and offers retry")
 	game.forensic_warning=""
@@ -66,6 +137,10 @@ func verify() -> void:
 	game.conversation_panel("masuka","CALIBRATION","Reference examined",[])
 	check(not game.visible_choices.has("Discuss the R3 laboratory addendum"),"Calibration does not divert a new player's original case conversation")
 	game.state.stage=old_stage;game.close_panel(false)
-	game.free()
+	game.queue_free()
+	await process_frame
+	await process_frame
+	# The audio thread must release the final switch and button decoders before quit.
+	await create_timer(.25).timeout
 	print("INTERACTIVE FORENSICS, NONLINEAR FINDINGS, CORRECTION AND SAVE REGRESSION: "+("PASS" if failures==0 else "FAIL"))
 	quit(1 if failures else 0)

@@ -4,9 +4,13 @@
 
 A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore records and witness accounts in different orders, compare contradictions, weigh competing hypotheses and submit a supported finding. An unsupported allegation damages trust but can be corrected.
 
-**Status:** playable first story loop, from Missing Sample through Mile Nine and The Second Signature. The ten-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses and basic dialogue need further refinement. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. The Second Signature continues both completed reports through apartment preparation, a staged Quinn interview and two persistent narrative outcomes. Four priority colleagues have lightweight work routines and remembered reactions. Harry appears as an optional, nonblocking memory with contextual subtitles; comprehensive schedules remain outside this slice. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
+**Status:** playable first story loop, from Missing Sample through Mile Nine and The Second Signature. The ten-character cast uses authored stylized interpretations guided by the supplied photos; facial likenesses are approximate. The environment includes glazed offices, lab cabinetry, an interview room and a separately explorable apartment. The Second Signature continues both completed reports through apartment preparation, a staged Quinn interview and two persistent narrative outcomes. Four priority colleagues have lightweight work routines and remembered reactions. Harry appears as an optional, nonblocking memory with spoken guidance and timed subtitles; comprehensive schedules remain outside this slice. See the [Mile Nine implementation and source record](docs/EVERGLADES.md) for the outdoor scope and verification limits.
+
+See the [development roadmap and release gates](docs/ROADMAP.md) for the original five phases, current quality priorities and verification limits.
 
 ## Available now
+
+- [Voices and sound](docs/MILESTONE-8.md) for ten characters, private thoughts on first discoveries, quieter apartment ambience and a responsive investigation score. Press **Space** to skip speech without selecting a response. Open **Settings and controls → Audio** for the five volume levels. Set Dialogue to zero for subtitles only.
 
 - First- and third-person movement, crouch view, collision-limited corner peeking and camera obstruction checks.
 - Interactive R3 laboratory addendum: focused microscopy, rotatable specimen examination, photographic comparisons and computer reports, with recoverable mistakes and persistent colleague reactions. [Forensic gameplay and verification](docs/MILESTONE-7.md).
@@ -31,13 +35,13 @@ A Godot browser remake about Dexter Morgan's work at Miami Metro. Explore record
 Godot **4.7.2**, GDScript, Compatibility renderer. Single-threaded WebGL 2 web export. Use the official standard editor and only web export templates; full engine compilation, C# tooling and all-platform templates are unnecessary.
 
 ```powershell
-.\Build-Web.ps1 -Godot 'C:\path\to\Godot_console.exe' -ExportWeb
+python -B tools/verify_project.py release --godot 'C:\path\to\Godot_console.exe' --export-web
 python -m http.server 8910 --bind 127.0.0.1 --directory exports/web
 ```
 
 Open http://127.0.0.1:8910/. Click Begin case to capture the mouse; Escape releases it and opens pause. WASD move, E inspect, C crouch view, Z/X peek, V camera, J notebook, H optional hints. Files stay on the current device/browser; clearing site data can erase them. A failed storage write is reported as session-only progress.
 
-Build-Web.ps1 imports resources, runs rule/save/remapping, cast placement/material/animation and skinned-geometry tests, and verifies selected source hashes. Current case browser automation is in tools/nonlinear-browser-playtest.cjs (the earlier linear-case harness is historical); it uses an existing Playwright installation or PLAYWRIGHT_MODULE_PATH, avoiding another dependency tree. Use --serve-local for a test-owned loopback preview that closes with the test. Set TEST_OUTPUT outside the source tree if desired.
+The verification entry point is `python -B tools/verify_project.py`: use `targeted --plan` to review selected tests, `targeted --godot PATH` during development, and `release --godot PATH` for the full native/source gate. Add `--export-web --browser smoke` for a fresh local browser acceptance candidate when relevant. CI uses the same full gate; the per-clone pre-commit hook is opt-in. Build-Web.ps1 remains a compatibility wrapper. For existing browser journeys and safety constraints, see [the playtest handoff](docs/PLAYTEST-HANDOFF.md). No verification command publishes the game.
 
 The two original game repositories remain separate. Godot mission code translates existing design concepts; it does not import Unreal binaries. See [asset credits](assets/CREDITS.md), [design](docs/DESIGN.md), and [verification](docs/VERIFICATION.md).
 

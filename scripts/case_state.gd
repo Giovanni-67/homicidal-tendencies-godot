@@ -1,4 +1,6 @@
 extends RefCounted
+const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
+const Lines = preload("res://scripts/voice_lines.gd")
 const WEB_CASE_KEY := "homicidal-tendencies-godot.case.v2"
 var stage: int = 0
 var suspicion: int = 0
@@ -62,11 +64,7 @@ func save_to(path: String) -> bool:
  var checkpoint_ok=false
  if browser_case:
   checkpoint_ok=JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(WEB_CASE_KEY)+","+JSON.stringify(serialized)+");return 'saved';}catch(e){return 'failed';}})()") == "saved"
- var f=FileAccess.open(path,FileAccess.WRITE)
- if f==null: return checkpoint_ok
- f.store_string(serialized)
- var ok=f.get_error()==OK
- f.close()
+ var ok=CheckpointIO.write_text(path,serialized)
  return checkpoint_ok if browser_case else ok
 func load_from(path: String) -> bool:
  var serialized
@@ -76,10 +74,10 @@ func load_from(path: String) -> bool:
   if not FileAccess.file_exists(path): return false
   serialized=FileAccess.get_file_as_string(path)
  var d=JSON.parse_string(serialized)
- if not d is Dictionary: return false
+ if not d is Dictionary or not (d.get("version") is int or d.get("version") is float): return false
  for key in ["stage","suspicion"]:
   var n=d.get(key)
-  if not (n is float or n is int) or not is_finite(n) or n!=int(n): return false
+  if not (n is float or n is int) or not is_finite(n) or n<0 or n>100 or n!=int(n): return false
  if d.stage<0 or d.stage>5 or d.suspicion<0 or d.suspicion>100: return false
  var candidate=get_script().new()
  if d.get("version")==1:
@@ -92,7 +90,7 @@ func load_from(path: String) -> bool:
  elif d.get("version")==2:
   var saved_trust=d.get("trust")
   if not (saved_trust is int or saved_trust is float): return false
-  if not is_finite(saved_trust) or saved_trust!=int(saved_trust) or saved_trust<0 or saved_trust>2: return false
+  if not is_finite(saved_trust) or saved_trust<0 or saved_trust>2 or saved_trust!=int(saved_trust): return false
   if not d.get("evidence") is Array or not d.get("comparisons") is Array: return false
   for id in d.evidence:
    if not id is String or not candidate.collect(id): return false
@@ -114,16 +112,16 @@ func load_from(path: String) -> bool:
  return true
 func hint(tier: int) -> String:
  var hints: Array
- if stage==5: return "The report is filed. You can start a fresh investigation from the main menu."
+ if stage==5: return Lines.text("harry_case_1")
  if accused and not corrected:
-  hints=["An accusation needs a fair review.","What else could explain corridor access?","Compare the security log with the facilities sheet, and ask the detective who observed the crew."]
+  hints=[Lines.text("harry_case_2"),Lines.text("harry_case_3"),Lines.text("harry_case_4")]
  elif not has("file") or not has("sample"):
-  hints=["Copies can disagree without either telling the whole story.","Find the original request and intake copy.","The request is at your desk; the intake receipt is at Masuka's desk."]
+  hints=[Lines.text("harry_case_5"),Lines.text("harry_case_6"),Lines.text("harry_case_7")]
  elif not has("lab") or not has("transfer"):
-  hints=["A label is not the same thing as the contents or the route.","Look for independent analysis and a transport record.","Check the lab bench report and the transport copy in the bullpen."]
+  hints=[Lines.text("harry_case_8"),Lines.text("harry_case_9"),Lines.text("harry_case_10")]
  elif not (has("debra") or has("doakes")):
-  hints=["Records cannot describe everything a person saw.","Ask someone who was there.","Debra and Doakes can give different views of the evening."]
+  hints=[Lines.text("harry_case_11"),Lines.text("harry_case_12"),Lines.text("harry_case_13")]
  elif not supported():
-  hints=["Collecting facts is only half the work.","Which records describe the same seal?","Use the notebook comparisons to connect identifiers and custody."]
- else: hints=["What explanation survives all the evidence?","Separate a handling error from an intentional act.","Review your hypothesis, then take a supported conclusion to Batista."]
+  hints=[Lines.text("harry_case_14"),Lines.text("harry_case_15"),Lines.text("harry_case_16")]
+ else: hints=[Lines.text("harry_case_17"),Lines.text("harry_case_18"),Lines.text("harry_case_19")]
  return hints[clampi(tier,0,2)]

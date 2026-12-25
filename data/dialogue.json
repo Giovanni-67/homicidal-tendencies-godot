@@ -1,0 +1,586 @@
+{
+  "batista_access": {
+    "text": "Doakes saw the escort. Facilities keeps a duty sheet. Check it before you put that man's name next to a missing sample.",
+    "style": "professional"
+  },
+  "batista_after_private": {
+    "text": "You tell me there's nothing to add, but Quinn says you have the signed copy. I can't protect a witness whose request isn't in the file. Bring it back. This is damaging my trust, Dexter.",
+    "style": "emotional"
+  },
+  "batista_after_public": {
+    "text": "Lundy has the signed statement. Cruz's protected interview is arranged. Quinn's omission gets a separate review. You kept your findings and your suspicions apart.",
+    "style": "emotional"
+  },
+  "batista_allegation": {
+    "text": "Batista: You put a man's name on that allegation, Dex. His kids go to school here. Check the access log against the duty sheet and what Doakes saw. I need a correction on record before I take your report.",
+    "style": "emotional"
+  },
+  "batista_callback": {
+    "text": "Dex, that cooler was a separate lead. We got a call from the survey witness. Quinn's got a signed copy that isn't in our file. This callback's for you. Keep it separate from the custody correction.",
+    "style": "professional"
+  },
+  "batista_evening": {
+    "text": "The callback is separate from your completed report. Compare the lab copy with the message and Quinn's account. The interview room is available when you're ready.",
+    "style": "professional"
+  },
+  "batista_field": {
+    "text": "Batista: The R3 tag and survey log belong to an earlier environmental sample. That's a different trip from Q442. I'll keep the screening with the custody review. You did right checking, Dex.",
+    "style": "professional"
+  },
+  "batista_field_callback": {
+    "text": "Batista: There is a separate callback about a second signature. Speak to me when your custody report is also closed.",
+    "style": "professional"
+  },
+  "batista_filed": {
+    "text": "Cold Storage Two. Sealed, safe, right where it belongs. I filed the correction. Thanks, Dex.",
+    "style": "ordinary"
+  },
+  "batista_hello": {
+    "text": "Hey, Dex. B-17 isn't on its shelf. Before I get somebody out of bed, can you find out where that sealed package went?",
+    "style": "ordinary"
+  },
+  "batista_lab_corrected": {
+    "text": "You corrected it, Dex. Both drafts stay on file. That's how we earn back trust.",
+    "style": "professional"
+  },
+  "batista_lab_rejected": {
+    "text": "Color isn't proof. Check the packing stock, the labels and the photos. Bring me a correction, Dex.",
+    "style": "professional"
+  },
+  "batista_lab_submitted": {
+    "text": "Sediment and packing trace fit the survey use. Good work. We still can't name a handler or a motive.",
+    "style": "professional"
+  },
+  "batista_late": {
+    "text": "Cruz gets her interview. I'm glad you brought the copy back, Dex. But I had to put the time on that receipt. Doakes is going to ask why it took so long. So am I.",
+    "style": "emotional"
+  },
+  "batista_pending": {
+    "text": "I can't take your report yet, hermano. The access log, the duty sheet, what Doakes saw. Check all three. We owe the guy that much.",
+    "style": "professional"
+  },
+  "batista_pending_lab": {
+    "text": "Put observations before interpretations. I will accept an addendum with limits; don't reopen a settled allegation on color alone.",
+    "style": "professional"
+  },
+  "batista_rapport": {
+    "text": "Dex, when I sign off on your work, I'm giving somebody my word. That still means something to me.",
+    "style": "emotional"
+  },
+  "batista_route": {
+    "text": "Same seal, same contents. Good. Now show me the route on the transport docket. I want a report I can stand behind.",
+    "style": "professional"
+  },
+  "batista_shift_0": {
+    "text": "I'll keep the original with the file.",
+    "style": "ordinary"
+  },
+  "batista_shift_1": {
+    "text": "Check the bottom shelf, Deb. I put your name on it.",
+    "style": "ordinary"
+  },
+  "batista_shift_2": {
+    "text": "Give it to the night shift. My witness called back.",
+    "style": "ordinary"
+  },
+  "debra_access": {
+    "text": "The damn log tells you who opened the door. Doakes saw who went through it. Check the maintenance sheet.",
+    "style": "professional"
+  },
+  "debra_after_private": {
+    "text": "Quinn went quiet when your name came up. Don't tell me this is just lab work. I know what it looks like when someone owes a favor.",
+    "style": "emotional"
+  },
+  "debra_after_public": {
+    "text": "You made Quinn answer for the gap without pretending it proved murder. That's the difference between asking questions and deciding who people are.",
+    "style": "emotional"
+  },
+  "debra_cart": {
+    "text": "Yeah, that was the cold-storage cart. I saw it. If you're hoping I read the goddamn label from across the room, sorry, Dex.",
+    "style": "ordinary"
+  },
+  "debra_evening": {
+    "text": "Quinn should've told Batista. That pisses me off too. But protecting a source and hurting one? Two very different things, Dex. Show him what you found.",
+    "style": "emotional"
+  },
+  "debra_hello": {
+    "text": "Dex, tell me you looked at that damn transfer. I was right there. Ask me what I saw.",
+    "style": "ordinary"
+  },
+  "debra_lab_corrected": {
+    "text": "You fixed the damn report. Good. They're keeping the first draft too, so nobody has to guess what changed.",
+    "style": "professional"
+  },
+  "debra_lab_rejected": {
+    "text": "Red doesn't mean blood, Dex. Check the packing stock and match those labels to the photos. Fix it.",
+    "style": "professional"
+  },
+  "debra_lab_submitted": {
+    "text": "So the R3 trace fits the survey log. Dirt and packing material. Doesn't tell us who touched it or why.",
+    "style": "professional"
+  },
+  "debra_pending_lab": {
+    "text": "The field photographs and labels came from different records. Match the markings before assuming they're the same case item.",
+    "style": "professional"
+  },
+  "debra_rapport": {
+    "text": "I'm your sister, Dex. I can handle ugly. What I can't fucking stand is having to guess which part you left out.",
+    "style": "emotional"
+  },
+  "debra_route": {
+    "text": "The seal's intact. The lab agrees. So where the hell did the cart go? Check the transport docket.",
+    "style": "professional"
+  },
+  "debra_shift_0": {
+    "text": "Leave a copy for the morning shift.",
+    "style": "ordinary"
+  },
+  "debra_shift_1": {
+    "text": "Angel, did you eat my sandwich?",
+    "style": "ordinary"
+  },
+  "debra_shift_2": {
+    "text": "You still need room two at four?",
+    "style": "ordinary"
+  },
+  "dexter_account": {
+    "text": "DEXTER: The message says she asked for another witness, not for silence. And you left Batista out.",
+    "style": "professional"
+  },
+  "dexter_choice": {
+    "text": "Quinn has offered an interview at Metro. I can invite Lundy and preserve the witness's request, or meet Quinn alone and keep control of the envelope. Neither choice belongs in my blood-spatter report.",
+    "style": "professional"
+  },
+  "dexter_debt": {
+    "text": "I keep a copy. I tell Quinn I'll decide when it becomes official. He agrees too quickly. For a moment, I like the silence. Then I remember whose voice I'm holding.",
+    "style": "emotional"
+  },
+  "dexter_end_debt": {
+    "text": "I wanted the truth in my hands. I got it, along with a debt I can call in and a silence I have to explain. Rita noticed the part of me that didn't come home.",
+    "style": "emotional"
+  },
+  "dexter_end_record": {
+    "text": "Tonight I found a mistake, a frightened witness and a man trying to hide his own failure. None of them gave me permission. I left the envelope where other people could see it. Coming home felt less like an alibi.",
+    "style": "emotional"
+  },
+  "dexter_envelope": {
+    "text": "DEXTER: There is always a difference. Tonight I have to decide whether I care about it.",
+    "style": "emotional"
+  },
+  "dexter_find_callback": {
+    "text": "Another signature. Angel thinks I'm good at spotting omissions. He has no idea.",
+    "style": "ordinary"
+  },
+  "dexter_find_cooler_tag": {
+    "text": "An empty box. A remarkable number of people seem to know exactly what was inside it.",
+    "style": "ordinary"
+  },
+  "dexter_find_file": {
+    "text": "The request is signed. Somebody was certain enough to use ink. A luxury I don't have yet.",
+    "style": "ordinary"
+  },
+  "dexter_find_lab": {
+    "text": "The lab gives me a result. People prefer a story. I get paid to know the difference.",
+    "style": "ordinary"
+  },
+  "dexter_find_sample": {
+    "text": "I recognize Vince's handwriting. I'm less confident he does.",
+    "style": "ordinary"
+  },
+  "dexter_find_transfer": {
+    "text": "A cart, a time, a destination. Paperwork makes an excellent witness. Until somebody writes on it.",
+    "style": "ordinary"
+  },
+  "dexter_find_voicemail": {
+    "text": "She asked for a witness. I replayed that part twice. The first time, I was listening for something else.",
+    "style": "ordinary"
+  },
+  "dexter_monster": {
+    "text": "DEXTER: A part of me wants a monster. The man in this room is something harder to excuse. Fallible. So am I.",
+    "style": "emotional"
+  },
+  "dexter_private": {
+    "text": "The lab gives me an omission. The phone gives me fear. Part of me wants those two things to be permission. They aren't.",
+    "style": "emotional"
+  },
+  "dexter_record": {
+    "text": "I call Lundy to countersign. Cruz gets a protected interview. Quinn gets to explain himself. I get a receipt. Funny how little paper it takes to put a private verdict out of reach.",
+    "style": "emotional"
+  },
+  "dexter_repaired": {
+    "text": "I handed the copy back. The witness no longer waits on my permission. The late receipt still has my name on it.",
+    "style": "emotional"
+  },
+  "dexter_rita": {
+    "text": "Dexter: Five minutes. I'll even put the phone in the other room.",
+    "style": "ordinary"
+  },
+  "doakes_after_private": {
+    "text": "An empty interview chair, a missing copy, Quinn looking over his shoulder. I'm going to keep asking you about this, Morgan.",
+    "style": "emotional"
+  },
+  "doakes_after_public": {
+    "text": "The receipt has witnesses. I'll check it. Keep doing work I can verify, Morgan.",
+    "style": "emotional"
+  },
+  "doakes_corner": {
+    "text": "You duck down. You peek around corners. In a police station. What the hell are you working on, Morgan?",
+    "style": "emotional"
+  },
+  "doakes_evening": {
+    "text": "Morgan, when you stop doing your job and start choosing what other people get to know, I notice. Keep the interview on record.",
+    "style": "professional"
+  },
+  "doakes_hello": {
+    "text": "You want to talk about last night, Morgan? Ask. Quit hovering.",
+    "style": "ordinary"
+  },
+  "doakes_lab_corrected": {
+    "text": "I saw the correction. That's one less question I have for you, Morgan. The first draft stays.",
+    "style": "professional"
+  },
+  "doakes_lab_rejected": {
+    "text": "You called it blood on color alone? Check the reference, labels and photos. File a correction. I'm watching.",
+    "style": "professional"
+  },
+  "doakes_lab_submitted": {
+    "text": "Sediment. Packing trace. Consistent with survey use. Put a name or a motive on that and we're gonna have a problem.",
+    "style": "professional"
+  },
+  "doakes_log": {
+    "text": "You got a badge swipe. You want a thief. Ask me what I saw before you put those together.",
+    "style": "professional"
+  },
+  "doakes_pending_lab": {
+    "text": "I can check a documented examination, Morgan. If you send another unsupported conclusion around this department, I notice.",
+    "style": "professional"
+  },
+  "doakes_rapport": {
+    "text": "You always got an answer, Morgan. Give me something I can check.",
+    "style": "emotional"
+  },
+  "doakes_route": {
+    "text": "You got an intact seal. Matching analysis. Now give me a route I can verify. Where's the docket?",
+    "style": "professional"
+  },
+  "doakes_satisfied": {
+    "text": "Then keep your work in order. I'll be watching.",
+    "style": "professional"
+  },
+  "doakes_scrutiny": {
+    "text": "You're drawing attention, Morgan. Give me facts, not a story.",
+    "style": "emotional"
+  },
+  "doakes_unsatisfied": {
+    "text": "That's not an explanation. Next time, come prepared.",
+    "style": "professional"
+  },
+  "harry_case_1": {
+    "text": "You filed the report, son. Walk away from the desk for a minute. You can always start a fresh case from the main menu.",
+    "style": "ordinary"
+  },
+  "harry_case_10": {
+    "text": "Check the lab bench report and the transport copy in the bullpen.",
+    "style": "ordinary"
+  },
+  "harry_case_11": {
+    "text": "Records cannot describe everything a person saw.",
+    "style": "ordinary"
+  },
+  "harry_case_12": {
+    "text": "Ask someone who was there.",
+    "style": "ordinary"
+  },
+  "harry_case_13": {
+    "text": "Debra and Doakes can give different views of the evening.",
+    "style": "ordinary"
+  },
+  "harry_case_14": {
+    "text": "Collecting facts is only half the work.",
+    "style": "ordinary"
+  },
+  "harry_case_15": {
+    "text": "Which records describe the same seal?",
+    "style": "ordinary"
+  },
+  "harry_case_16": {
+    "text": "Use the notebook comparisons to connect identifiers and custody.",
+    "style": "ordinary"
+  },
+  "harry_case_17": {
+    "text": "What explanation survives all the evidence?",
+    "style": "ordinary"
+  },
+  "harry_case_18": {
+    "text": "Separate a handling error from an intentional act.",
+    "style": "ordinary"
+  },
+  "harry_case_19": {
+    "text": "Review your hypothesis, then take a supported conclusion to Batista.",
+    "style": "ordinary"
+  },
+  "harry_case_2": {
+    "text": "You put a name on that accusation, Dexter. Give him the fair review you'd want for yourself.",
+    "style": "ordinary"
+  },
+  "harry_case_3": {
+    "text": "What else could explain corridor access?",
+    "style": "ordinary"
+  },
+  "harry_case_4": {
+    "text": "Compare the security log with the facilities sheet, and ask the detective who observed the crew.",
+    "style": "ordinary"
+  },
+  "harry_case_5": {
+    "text": "You know this, son. Two copies can disagree without either one telling the whole story.",
+    "style": "ordinary"
+  },
+  "harry_case_6": {
+    "text": "Find the original request and intake copy.",
+    "style": "ordinary"
+  },
+  "harry_case_7": {
+    "text": "The request is at your desk; the intake receipt is at Masuka's desk.",
+    "style": "ordinary"
+  },
+  "harry_case_8": {
+    "text": "A label is not the same thing as the contents or the route.",
+    "style": "ordinary"
+  },
+  "harry_case_9": {
+    "text": "Look for independent analysis and a transport record.",
+    "style": "ordinary"
+  },
+  "harry_code": {
+    "text": "Harry: Slow down, son. An incomplete witness record. No victim. No verified killing. No proof Quinn hurt her. Check what the two accounts agree on. You can still give him a fair interview.",
+    "style": "emotional"
+  },
+  "harry_cost": {
+    "text": "Harry: You can preserve this statement without owning the man who withheld it. Keep it as leverage and the witness waits while you hold the power. You can later hand it over, but you won't erase this choice.",
+    "style": "emotional"
+  },
+  "harry_cover": {
+    "text": "Watch his shoulders, son. Get behind something solid. Once he loses you, he'll search the last place he saw you.",
+    "style": "ordinary"
+  },
+  "harry_end_debt": {
+    "text": "HARRY: You can call it control. That doesn't make it justice.",
+    "style": "emotional"
+  },
+  "harry_end_record": {
+    "text": "HARRY: The Code has limits. Knowing when to stop is one of them.",
+    "style": "emotional"
+  },
+  "harry_lab_1": {
+    "text": "Harry: A result has limits. Keep the correction and the original findings on the record.",
+    "style": "ordinary"
+  },
+  "harry_lab_2": {
+    "text": "Harry: Read both sides of the retained packet. Its stock reference matters.",
+    "style": "ordinary"
+  },
+  "harry_lab_3": {
+    "text": "Harry: Turn the packet over and bring each label close enough to read.",
+    "style": "ordinary"
+  },
+  "harry_lab_4": {
+    "text": "Harry: Compare the retained sample with the packing reference. Each slide needs its own focus.",
+    "style": "ordinary"
+  },
+  "harry_lab_5": {
+    "text": "Harry: At the highest power, look at the grain edges and the grooves on the blue fibres.",
+    "style": "ordinary"
+  },
+  "harry_lab_6": {
+    "text": "Harry: Connect shape to the reference, and the packet's identifiers to the photographs. A resemblance isn't an identity or a motive.",
+    "style": "ordinary"
+  },
+  "harry_marsh_1": {
+    "text": "Harry: Record what the cooler actually says. An empty container isn't a route for a sealed package.",
+    "style": "ordinary"
+  },
+  "harry_marsh_2": {
+    "text": "Harry: The survey log is on the eastern platform. Observe Quinn and use the shrubs, or accept an escort if challenged.",
+    "style": "ordinary"
+  },
+  "harry_marsh_3": {
+    "text": "Harry: Compare the protected tag with the independently dated retrieval entry. If you rushed an allegation, check the screening packet too.",
+    "style": "ordinary"
+  },
+  "harry_private": {
+    "text": "Harry: Privacy isn't permission. You can still put this on record.",
+    "style": "emotional"
+  },
+  "harry_story_1": {
+    "text": "Harry: You put the statement where it could be checked, then came home. The Code includes knowing when to stop. Tonight is finished.",
+    "style": "ordinary"
+  },
+  "harry_story_10": {
+    "text": "Harry: Compare the accounts, assess them in your apartment notes, and choose who should witness the interview.",
+    "style": "ordinary"
+  },
+  "harry_story_11": {
+    "text": "Harry: Quinn is waiting in the southeast Metro interview room. The door opens normally. Bring the accounts into the conversation, and keep the difference between an omission and a killing in mind.",
+    "style": "ordinary"
+  },
+  "harry_story_12": {
+    "text": "Harry: Consequences don't end at the interview door. Hear Batista at work and Rita at home. Then return to your personal notes.",
+    "style": "ordinary"
+  },
+  "harry_story_2": {
+    "text": "Harry: Handing the copy over late repaired the witness's access. It did not erase your choice. You can remember that tomorrow; tonight is finished.",
+    "style": "ordinary"
+  },
+  "harry_story_3": {
+    "text": "Harry: The private debt is still yours to answer for. You can still return the signed copy to Batista. The evening is over, but the choice remains.",
+    "style": "ordinary"
+  },
+  "harry_story_4": {
+    "text": "Harry: Batista has a separate callback after the two reports. Closing one question doesn't make every other question disappear.",
+    "style": "ordinary"
+  },
+  "harry_story_5": {
+    "text": "Harry: Paper tells one part of this. People tell the rest.",
+    "style": "ordinary"
+  },
+  "harry_story_6": {
+    "text": "Harry: Quinn's wording, the retained lab copy and the message at home concern the same omitted name.",
+    "style": "ordinary"
+  },
+  "harry_story_7": {
+    "text": "Harry: Record Batista's callback, the lab review, Quinn's account and Cruz's voicemail, then compare them in the story notebook.",
+    "style": "ordinary"
+  },
+  "harry_story_8": {
+    "text": "Harry: Consider what this evidence can justify before you arrange anything.",
+    "style": "ordinary"
+  },
+  "harry_story_9": {
+    "text": "Harry: Your private notes at home are where you draw that line.",
+    "style": "ordinary"
+  },
+  "lundy_review": {
+    "text": "People have a tendency to fill a gap in a record with the person they like least. I'd prefer you leave it blank until you can prove something, Morgan.",
+    "style": "professional"
+  },
+  "masuka_access": {
+    "text": "A badge gets you through a door. It's a lousy way to track a package. Ask Doakes about the crew, then check the duty sheet.",
+    "style": "professional"
+  },
+  "masuka_carbon": {
+    "text": "Masuka: Original analysis still stands. Now Batista wants to know if the carbon copy picked up a missing signature. I love a good impression. Just read the limits before you get excited.",
+    "style": "professional"
+  },
+  "masuka_evening": {
+    "text": "The retained duplicate is on the west analysis bench. It can authenticate a signature, not a motive.",
+    "style": "professional"
+  },
+  "masuka_hello": {
+    "text": "I did the intake. Original dispatch on your desk, receipt on mine, independent analysis on the west lab bench. Usually I buy a guy dinner before I let him go through my drawers.",
+    "style": "ordinary"
+  },
+  "masuka_lab": {
+    "text": "An independent lab checked the contents. My intentions are a little outside their area of expertise.",
+    "style": "professional"
+  },
+  "masuka_lab_corrected": {
+    "text": "You checked the reference and owned the mistake. The first draft stays on file. Welcome to the club.",
+    "style": "professional"
+  },
+  "masuka_lab_rejected": {
+    "text": "I've seen ketchup put on a better show. Compare the packing reference, then the labels and photos. Correct the draft.",
+    "style": "professional"
+  },
+  "masuka_lab_submitted": {
+    "text": "Sediment and packing trace, consistent with survey use. I can give you a beautiful comparison. I can't give you a suspect.",
+    "style": "professional"
+  },
+  "masuka_pending_lab": {
+    "text": "The retained R3 residue is on the optical bench. I kept T-19 packing stock as an independent comparison. A reference is useful only if you actually examine it.",
+    "style": "professional"
+  },
+  "masuka_rapport": {
+    "text": "Make fun of my sex life all you want. Hell, I'll help. But if I screw up a form, you check the original. My work matters.",
+    "style": "emotional"
+  },
+  "masuka_route": {
+    "text": "Intact seal. Matching analysis. Substitution's a tough sell, even for me. The transport docket should tell you where it went.",
+    "style": "professional"
+  },
+  "masuka_seal": {
+    "text": "The seals match. The sample numbers don't. I typed from a handwritten copy. That tells you something about my eyesight. It tells you squat about what was in the bag.",
+    "style": "professional"
+  },
+  "matthews_review": {
+    "text": "Morgan. Lundy is overseeing this review. Batista gets your verified finding, and I get a custody record I can put in front of a judge. Are we clear?",
+    "style": "professional"
+  },
+  "quinn_account": {
+    "text": "Quinn: No further contact meant her house. The contractor had her address. I was moving the interview.",
+    "style": "emotional"
+  },
+  "quinn_bank": {
+    "text": "Morgan, this bank is under an erosion closure. Stay with me while you check the log. You're not under arrest, but I'm recording the unauthorized entry.",
+    "style": "professional"
+  },
+  "quinn_choice": {
+    "text": "Quinn: Give it to Lundy. Or keep it, if this is really about having something on me.",
+    "style": "emotional"
+  },
+  "quinn_claim": {
+    "text": "Quinn: An empty cooler isn't a sealed package. I need the tag checked against the retrieval log and the technician's screening note before I accept a correction. Your Metro report remains on record.",
+    "style": "professional"
+  },
+  "quinn_debt": {
+    "text": "You have the copy, Morgan. You made your point. Now let her give the statement she asked to give.",
+    "style": "professional"
+  },
+  "quinn_envelope": {
+    "text": "Quinn: You think I made her disappear. I took her name off a copy. That's what I did. There's a difference.",
+    "style": "emotional"
+  },
+  "quinn_form": {
+    "text": "Hey, keep it down. You wanna know what happened with that form? Ask me what I actually did.",
+    "style": "ordinary"
+  },
+  "quinn_hello": {
+    "text": "A missing sample? Jeez, start with the transfer. Then ask Masuka what he actually signed for. Watch his face when you ask.",
+    "style": "ordinary"
+  },
+  "quinn_proof": {
+    "text": "Then produce a victim. You can't.",
+    "style": "emotional"
+  },
+  "quinn_public": {
+    "text": "The statement is in Lundy's file. I have to answer for leaving it out. At least she gets to speak for herself.",
+    "style": "professional"
+  },
+  "quinn_request": {
+    "text": "Quinn: I know. Read her request before you tell me what I am.",
+    "style": "emotional"
+  },
+  "quinn_trail": {
+    "text": "West trail's open. East bank's giving way. I'll walk you over to the log, but stick to solid ground. Leave the survey gear alone.",
+    "style": "professional"
+  },
+  "quinn_training": {
+    "text": "Quinn: I saw you in the restricted archive and reached you. The decoy record is returned under supervision. This is an observation exercise, not an arrest. Review your cover and try a different approach.",
+    "style": "professional"
+  },
+  "rita_after_private": {
+    "text": "You said the case was finished. Then you checked the phone twice while I was talking. You can be in this room and still leave me waiting, Dexter.",
+    "style": "emotional"
+  },
+  "rita_after_public": {
+    "text": "You came back. I don't need the details. I needed to know you would stop and come home. Sit with me before you open that notebook again.",
+    "style": "emotional"
+  },
+  "rita_evening": {
+    "text": "Someone called for you. She sounded scared. You don't have to tell me her story, Dexter. Just tell me whether you're coming back tonight.",
+    "style": "emotional"
+  },
+  "rita_home": {
+    "text": "Long day? I warmed up your plate twice. How about five minutes with me before you open that notebook?",
+    "style": "ordinary"
+  }
+}

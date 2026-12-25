@@ -1,0 +1,12 @@
+#!/bin/sh
+# Opt in per clone: git config --local core.hooksPath .githooks
+# Set GODOT and DEXTER_PYTHON if the existing executables are not on PATH.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+if [ -n "${DEXTER_PYTHON:-}" ]; then
+    exec "$DEXTER_PYTHON" -B tools/verify_project.py targeted --staged
+elif command -v python3 >/dev/null 2>&1; then
+    exec python3 -B tools/verify_project.py targeted --staged
+else
+    exec python -B tools/verify_project.py targeted --staged
+fi

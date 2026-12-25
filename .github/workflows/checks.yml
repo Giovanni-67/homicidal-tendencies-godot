@@ -10,13 +10,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python tools/verify_assets.py
-      - run: python tools/verify_prop_assets.py
-      - run: python tools/verify_cast_assets.py
-      - run: python tools/verify_wetland_assets.py
-      - run: python tools/verify_polish_assets.py
-      - run: python tools/verify_interior_assets.py
-      - run: python tools/verify_forensic_assets.py
       - name: Download checksum-verified official editor
         run: |
           mkdir -p /tmp/godot
@@ -28,12 +21,5 @@ jobs:
           grep "$file" SHA512-SUMS.txt | sha512sum -c -
           unzip -q "$file"
           chmod +x Godot_v4.7.2-stable_linux.x86_64
-      - name: Import and exercise actual Godot rules
-        run: |
-          gd=/tmp/godot/Godot_v4.7.2-stable_linux.x86_64
-          "$gd" --headless --editor --path . --import 2>&1 | tee /tmp/import.log
-          if grep -Eq '^(SCRIPT ERROR|ERROR):' /tmp/import.log; then exit 1; fi
-          for test in test_rules test_persistence test_cast test_environment test_props test_lineup test_collision test_stealth test_wetland test_batching test_story test_reactive test_layout test_forensics; do
-            "$gd" --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "/tmp/$test.log"
-            if grep -Eq '^(SCRIPT ERROR|ERROR):' "/tmp/$test.log"; then exit 1; fi
-          done
+      - name: Complete source, resource UID and native verification
+        run: python -B tools/verify_project.py release --godot /tmp/godot/Godot_v4.7.2-stable_linux.x86_64

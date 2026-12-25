@@ -7,6 +7,17 @@ var wood := Surfaces.surface("oak",Color("cbb693"))
 var paper := material(Color("e2decb"))
 var screen := material(Color("244d53"), true)
 var actors: Array = []
+# Per-room finishes retain the imported textures, without altering cached GLTF
+# resources or creating a new material for every repeated chair/stool.
+var seating_finishes: Dictionary = {}
+var stool_finish: StandardMaterial3D
+var workstation_display_material: StandardMaterial3D
+var workstation_display_mesh: QuadMesh
+var lab_strip_housing: StandardMaterial3D
+var lab_strip_diffuser: StandardMaterial3D
+# A compact, source-local mesh can be reused by every copy of a static prop.
+# Original assets remain on disk and their scene nodes/pivots are unchanged.
+var compact_prop_meshes: Dictionary={}
 func batch_static_boxes() -> void:
 	# Only direct, stationary opaque boxes. Keep their original nodes/colliders
 	# for interactions and physics; moving doors, imported art and glass stay separate.
@@ -155,7 +166,7 @@ func wall_clock(pos: Vector3, yaw: float=0) -> void:
 		tick.rotation.z=-angle
 	var minute:=door_detail(holder,Vector3(.045,.055,.03),Vector3(.014,.15,.008),dark,"MinuteHand");minute.rotation.z=-.65
 	door_detail(holder,Vector3(-.045,.0,.04),Vector3(.12,.018,.008),dark,"HourHand")
-func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> void:
+func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
 	label.position = pos
@@ -166,6 +177,7 @@ func sign_text(text: String, pos: Vector3, size: int = 40, yaw: float = 0) -> vo
 	label.shaded = true
 	label.rotation.y = yaw
 	add_child(label)
+	return label
 func interact(id: String, label: String, pos: Vector3, size: Vector3, solid: bool = false) -> void:
 	var body := StaticBody3D.new()
 	body.position = pos
@@ -191,6 +203,11 @@ func imported(path: String, pos: Vector3, desired_width: float, desired_height: 
 		var a: AABB = (model.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
 		if first: bounds = a; first = false
 		else: bounds = bounds.merge(a)
+	# Only these reviewed stationary props have many distinct opaque meshes
+	# with shared materials. Keep all transparent/mixed visuals independent
+	# so per-object glass ordering cannot change.
+	if path.ends_with("/keyboard-detailed.glb") or path.ends_with("/metal_office_desk_1k.gltf") or path.ends_with("/chemistry_set_1k.gltf") or path.ends_with("/vintage_microscope_1k.gltf"):
+		compact_opaque_model(model,path)
 	if bounds.size.x > 0.001:
 		var factor := desired_height / bounds.size.y if desired_height > 0.0 else desired_width / bounds.size.x
 		model.scale *= factor
@@ -198,7 +215,119 @@ func imported(path: String, pos: Vector3, desired_width: float, desired_height: 
 		placement.set_meta("prop_size",bounds.size*factor)
 	placement.position = pos
 	placement.set_meta("prop_source",path)
+	if path.ends_with("/metal_stool_01_1k.gltf"):
+		for visual in model.find_children("*","MeshInstance3D",true,false):
+			for surface in range(visual.mesh.get_surface_count()):
+				var original=visual.get_active_material(surface)
+				if not original is StandardMaterial3D:continue
+				if stool_finish==null:
+					stool_finish=original.duplicate()
+					# Keep the worn metal/wood maps but avoid crushed, mirror-dark legs
+					# in the low-intensity Compatibility renderer's interior reflections.
+					stool_finish.metallic=.38
+					stool_finish.roughness=.82
+				visual.set_surface_override_material(surface,stool_finish)
 	return placement
+
+func compact_opaque_model(model: Node3D, key: String) -> void:
+	# Bake identical opaque surfaces into the model's original local space;
+	# imported() still computes placement bounds from the full original asset.
+	# Do not touch skin, transparency, multi-material glass objects, or nodes
+	# carrying a nonstandard render layer/shadow treatment.
+	if not compact_prop_meshes.has(key):
+		var groups: Dictionary={}
+		var paths: Array[NodePath]=[]
+		var original_surface_count := 0
+		for visual in model.find_children("*","MeshInstance3D",true,false):
+			if not visual.is_visible_in_tree() or visual.skin!=null or not visual.mesh is ArrayMesh:continue
+			if visual.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON or visual.layers!=1 or visual.mesh.get_blend_shape_count()>0:continue
+			var transform: Transform3D=model.global_transform.affine_inverse()*visual.global_transform
+			# Reviewed models use rigid transforms. Decline unsupported scales
+			# or reflections rather than risk changing normal/tangent behavior.
+			if not transform.basis.is_equal_approx(transform.basis.orthonormalized()) or transform.basis.determinant()<=0.0:continue
+			var opaque:=true
+			for surface in visual.mesh.get_surface_count():
+				var mat: Material=visual.get_active_material(surface)
+				if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or visual.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES:
+					opaque=false;break
+			if not opaque:continue
+			paths.append(model.get_path_to(visual))
+			for surface in visual.mesh.get_surface_count():
+				var mat: Material=visual.get_active_material(surface)
+				# Importer compression flags aren't vertex attributes; append_from
+				# decodes the arrays. Group the standard attribute-presence bits.
+				var attributes: int=visual.mesh.surface_get_format(surface)&((1<<Mesh.ARRAY_MAX)-1)
+				var group_key:=str([mat.get_rid(),attributes])
+				if not groups.has(group_key):
+					var tool:=SurfaceTool.new()
+					tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+					groups[group_key]={"builder":tool,"material":mat}
+				groups[group_key].builder.append_from(visual.mesh,surface,transform)
+				original_surface_count+=1
+		if original_surface_count<=groups.size():return
+		var merged:=ArrayMesh.new()
+		for group in groups.values():
+			var tool: SurfaceTool=group.builder
+			tool.set_material(group.material)
+			tool.commit(merged)
+		if merged.get_surface_count()!=groups.size():return
+		compact_prop_meshes[key]={"mesh":merged,"paths":paths,"original_surfaces":original_surface_count}
+	var cached: Dictionary=compact_prop_meshes[key]
+	# Leave every authored node/transform in its original scene for bounds,
+	# interaction metadata and collision grounding; only stop its rendering.
+	for path in cached.paths:
+		if not model.has_node(path):return
+	var compact:=MeshInstance3D.new()
+	compact.name="CompactOpaqueVisual"
+	compact.mesh=cached.mesh
+	compact.set_meta("original_surfaces",cached.original_surfaces)
+	compact.add_to_group("compact_opaque_prop")
+	model.add_child(compact)
+	for path in cached.paths:
+		model.get_node(path).visible=false
+
+func add_workstation_display(monitor: Node3D, width: float) -> void:
+	if workstation_display_material==null:
+		# A small, reusable, purely decorative desktop texture. No case data, text,
+		# real records, animation, or screen-capture viewport is involved.
+		var canvas:=Image.create(256,116,false,Image.FORMAT_RGBA8)
+		canvas.fill(Color("394e59"))
+		canvas.fill_rect(Rect2i(3,3,250,106),Color("819196"))
+		canvas.fill_rect(Rect2i(3,3,250,11),Color("304f61"))
+		canvas.fill_rect(Rect2i(9,7,54,3),Color("c3d2d2"))
+		for x in [230,237,244]:canvas.fill_rect(Rect2i(x,6,4,4),Color("8ca7b1"))
+		canvas.fill_rect(Rect2i(7,18,52,86),Color("546b76"))
+		for y in [25,39,53,67,81]:
+			canvas.fill_rect(Rect2i(11,y,6,6),Color("a6b4b1"))
+			canvas.fill_rect(Rect2i(22,y+1,29,3),Color("91a5aa"))
+		canvas.fill_rect(Rect2i(63,18,186,86),Color("abb6b3"))
+		canvas.fill_rect(Rect2i(67,22,178,12),Color("627f89"))
+		for x in [73,125,183]:canvas.fill_rect(Rect2i(x,26,34,3),Color("bbc9c7"))
+		for i in range(6):
+			var y:=37+i*10
+			if i%2==0:canvas.fill_rect(Rect2i(67,y,178,9),Color("bbc3bd"))
+			canvas.fill_rect(Rect2i(73,y+3,31,3),Color("6a8188"))
+			canvas.fill_rect(Rect2i(125,y+3,35+(i%3)*5,3),Color("889e9e"))
+			canvas.fill_rect(Rect2i(184,y+2,7,5),Color("b4a66e") if i==2 else Color("718e83"))
+		canvas.fill_rect(Rect2i(3,108,250,5),Color("375a69"))
+		canvas.fill_rect(Rect2i(8,109,36,2),Color("829b9e"))
+		canvas.generate_mipmaps()
+		workstation_display_material=StandardMaterial3D.new()
+		workstation_display_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		workstation_display_material.albedo_texture=ImageTexture.create_from_image(canvas)
+		workstation_display_material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		workstation_display_mesh=QuadMesh.new()
+		workstation_display_mesh.size=Vector2(.92,.405)
+	# These ratios fit the reviewed monitor.glb's recessed face, not its bezel.
+	# The positive Z offset is above the original screen but behind the bezel rim.
+	var display:=MeshInstance3D.new()
+	display.name="WorkstationDisplay"
+	display.mesh=workstation_display_mesh
+	display.material_override=workstation_display_material
+	display.scale=Vector3.ONE*width
+	display.position=Vector3(0,width*.3845,width*.0016)
+	display.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	monitor.add_child(display)
 func desk(pos: Vector3, owner: String, include_chair: bool = true) -> void:
 	var table := imported("res://assets/props/metal_office_desk/metal_office_desk_1k.gltf", pos, 1.8)
 	# Fit the real desk to the authored 80cm working height; no floating overlay.
@@ -214,16 +343,22 @@ func desk(pos: Vector3, owner: String, include_chair: bool = true) -> void:
 		file.rotation.y = i * 0.12
 	desktop_prop("office-phone",pos+Vector3(.64,.805,-.15),.26)
 	box(pos+Vector3(.53,.845,.38),Vector3(.45,.09,.035),dark)
-	sign_text(owner,pos+Vector3(.53,.845,.401),9)
+	var plaque:=sign_text(owner,pos+Vector3(.53,.845,.401),9)
+	# Higher raster resolution at the same physical type size keeps desk names
+	# crisp without making sign geometry, hit targets or text content bigger.
+	plaque.font_size=36
+	plaque.pixel_size=.0015
+	plaque.shaded=false
 	if include_chair:chair(pos+Vector3(0,0,1.0), true)
-func actor(id: String, pos: Vector3, yaw: float = 0.0) -> void:
+func actor(id: String, pos: Vector3, yaw: float = 0.0, seated: bool = false) -> void:
 	var model = load("res://scripts/cast.gd").new()
 	add_child(model)
 	model.position = pos
 	model.rotation.y = yaw
 	model.setup_identity(id)
+	if seated: model.seat_for_review()
 	model.add_to_group("miami_metro_cast")
-	interact(id, "Talk to "+model.profile(id).name, pos+Vector3(0,0.95,0), Vector3(0.75,1.9,0.65),true)
+	interact(id, "Talk to "+model.profile(id).name, pos+Vector3(0,.73,.09) if seated else pos+Vector3(0,.95,0), Vector3(.75,1.46,.74) if seated else Vector3(.75,1.9,.65),true)
 
 func cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -237,23 +372,41 @@ func cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> Mesh
 	node.position = pos
 	add_child(node)
 	return node
-func chair(pos: Vector3, blue: bool = false, yaw: float = PI) -> void:
+func chair(pos: Vector3, blue: bool = false, yaw: float = PI, occupant: String = "") -> void:
 	var seat := imported("res://assets/props/reviewed/office-chair.glb",pos,.65)
 	seat.rotation.y = yaw
-	prop_collision(seat)
-	if not blue:
-		for mesh in seat.find_children("*","MeshInstance3D",true,false):
-			for surface in range(mesh.mesh.get_surface_count()):
-				var original: Material = mesh.get_active_material(surface)
-				if original.resource_name == "Chair":
-					var upholstery := original.duplicate()
-					upholstery.albedo_color = Color("384543")
-					mesh.set_surface_override_material(surface,upholstery)
+	# A seated actor and their chair share one interaction solid. A second
+	# furniture box would swallow lower interaction rays aimed at the actor.
+	if occupant.is_empty(): prop_collision(seat)
+	else: seat.set_meta("occupant",occupant)
+	for mesh in seat.find_children("*","MeshInstance3D",true,false):
+		for surface in range(mesh.mesh.get_surface_count()):
+			var original: Material = mesh.get_active_material(surface)
+			if not original is StandardMaterial3D:continue
+			var label:=original.resource_name
+			if label not in ["Chair","Black","Grey"]:continue
+			var key:=label+str(blue if label=="Chair" else false)
+			if not seating_finishes.has(key):
+				var finish: StandardMaterial3D=original.duplicate()
+				# Painted polymer, fabric and steel should not share a shiny black
+				# metallic surface. Preserve the model's existing mesh and silhouette.
+				match label:
+					"Chair":
+						finish.albedo_color=Color("345a83") if blue else Color("384543")
+						finish.metallic=0.0;finish.roughness=.92
+					"Black":
+						finish.albedo_color=Color("364043")
+						finish.metallic=.05;finish.roughness=.78
+					"Grey":
+						finish.metallic=.35;finish.roughness=.54
+				seating_finishes[key]=finish
+			mesh.set_surface_override_material(surface,seating_finishes[key])
 
 func desktop_prop(id: String, pos: Vector3, width: float) -> Node3D:
 	var prop := imported("res://assets/props/reviewed/"+id+".glb",pos,width)
 	prop.name = id.replace("-","_")
 	prop.add_to_group("desktop_prop")
+	if id=="monitor":add_workstation_display(prop,width)
 	return prop
 
 func furnishing(id: String, pos: Vector3, width: float, yaw: float = 0.0) -> Node3D:
@@ -280,6 +433,35 @@ func task_light(pos: Vector3, warm: bool = false) -> void:
 	lamp.omni_range=2.6
 	lamp.shadow_enabled=false
 	add_child(lamp)
+
+# The original center belongs to the old block handle. Keep the new shallow
+# U-shaped pull around this point so it fits the same cabinet and passage.
+func lab_cabinet_pull(pos: Vector3, span: float, normal: Vector3, vertical: bool, mat: Material) -> void:
+	var axis:=Vector3.UP if vertical else Vector3.UP.cross(normal)
+	var width_axis:=axis.cross(normal).abs()
+	var positive_axis:=axis.abs()
+	var depth_axis:=normal.abs()
+	var grip:=box(pos+normal*.011,positive_axis*span+width_axis*.021+depth_axis*.018,mat)
+	grip.add_to_group("lab_pull_grip")
+	for side in [-1,1]:
+		var screw_mount:=box(pos-normal*.003+axis*(span*.5-.012)*side,positive_axis*.023+width_axis*.027+depth_axis*.037,mat)
+		screw_mount.add_to_group("lab_pull_mount")
+
+# A slim, flush under-cabinet strip, not an extra local light or a new power
+# system. The warm-white lens complements the existing room fill lights.
+func lab_task_strip(pos: Vector3, length: float) -> void:
+	if lab_strip_housing==null:
+		lab_strip_housing=material(Color("83918c"))
+		lab_strip_housing.roughness=.48
+		lab_strip_diffuser=material(Color("e5e7d9"))
+		lab_strip_diffuser.emission_enabled=true
+		lab_strip_diffuser.emission=Color("e8eddb")
+		lab_strip_diffuser.emission_energy_multiplier=.19
+	var housing:=box(pos,Vector3(.24,.052,length),lab_strip_housing)
+	housing.add_to_group("lab_task_strip_housing")
+	var lens:=box(pos+Vector3.DOWN*.029,Vector3(.185,.009,length-.12),lab_strip_diffuser)
+	lens.add_to_group("lab_task_strip_lens")
+	lens.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func notice_board(pos: Vector3, texture_name: String, identity: String, size: Vector2, yaw: float = 0) -> Node3D:
 	var holder := Node3D.new()
@@ -318,17 +500,21 @@ func mounted_sign(id: String, title: String, lines: String, pos: Vector3, size: 
 	holder.add_to_group("readable_sign");add_child(holder)
 	var frame:=MeshInstance3D.new();var mesh:=BoxMesh.new()
 	mesh.size=Vector3(size.x,size.y,.045);frame.mesh=mesh
-	var face:=material(Color("e9e5d5"));face.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	var face:=material(Color("304951") if lines.is_empty() else Color("d5d3c6"));face.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	frame.material_override=face;holder.add_child(frame)
 	for heading in [true,false]:
 		var text:=title if heading else lines
 		if text.is_empty():continue
 		var label:=Label3D.new();label.text=text
 		label.font_size=56 if heading else 40
-		label.pixel_size=.002;label.modulate=Color("172e37")
+		label.pixel_size=.002;label.modulate=Color("e4e6d9") if heading else Color("172e37")
 		label.outline_size=0;label.shaded=false
-		label.position=Vector3(0,size.y*.3 if heading and not lines.is_empty() else -.1 if not heading else 0,.026)
+		label.position=Vector3(0,size.y*.3 if heading and not lines.is_empty() else -.1 if not heading else 0,.03)
 		holder.add_child(label)
+	if not lines.is_empty():
+		var header:=material(Color("304951"));header.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		var header_pane:=door_detail(holder,Vector3(0,size.y*.3,.025),Vector3(size.x-.06,minf(.23,size.y*.30),.004),header,"SignHeader")
+		header_pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
 func fan(pos: Vector3) -> void:
 	cylinder(pos,.035,.4,cream)
@@ -366,35 +552,70 @@ func glass_partition(pos: Vector3, length: float, along_z: bool = false, blinds:
 		var offset := -length/2+length*i/count
 		box(pos+Vector3(0,1.65,offset) if along_z else pos+Vector3(offset,1.65,0),Vector3(.07,2.7,.07),dark)
 	if blinds:
-		for y in range(14):
-			box(pos+Vector3(0,1.05+y*.105,0),Vector3(.075,.025,length-.12) if along_z else Vector3(length-.12,.025,.075),cream)
+		# Hang the assembly inside the office rather than through the glazing.
+		var across:=Vector3.BACK if along_z else Vector3.RIGHT
+		var inside:=Vector3.LEFT if along_z else Vector3.FORWARD
+		var center:=pos+inside*.091
+		var metal:=material(Color("b1b7ab"))
+		metal.metallic=.31;metal.roughness=.47
+		var rail_finish:=material(Color("737e78"))
+		var span:=length-.12
+		for i in range(14):
+			var slat:=box(center+Vector3.UP*(1.05+i*.105),Vector3(.096,.014,span) if along_z else Vector3(span,.014,.096),metal)
+			if along_z:slat.rotation.z=.42
+			else:slat.rotation.x=-.42
+			slat.add_to_group("metro_blind_slat")
+		for y in [1.005,2.48]:
+			var rail:=box(center+Vector3.UP*y,Vector3(.106,.051,span) if along_z else Vector3(span,.051,.106),rail_finish)
+			rail.add_to_group("metro_blind_rail")
+		# Vertical fabric ladders and headrail hangers are stationary and batched.
+		for i in range(count):
+			var along:=across*(span*((i+.5)/count-.5))
+			var tape_size:=Vector3(.009,1.46,.018) if along_z else Vector3(.018,1.46,.009)
+			box(center+along+inside*.04+Vector3.UP*1.74,tape_size,rail_finish)
+			var start:=center+along+Vector3.UP*2.50
+			var end:=pos+along+inside*.034+Vector3.UP*2.94
+			var hanger:=box((start+end)*.5,Vector3(.026,start.distance_to(end),.026),rail_finish)
+			hanger.quaternion=Quaternion(Vector3.UP,start.direction_to(end))
 	return pane
 func lighting(warm: bool = false) -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("b8cbd2")
+	e.background_color = Color("c0d1d8") if warm else Color("aabdc1")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("eee6d2") if warm else Color("e5ece9")
-	e.ambient_light_energy = .3 if warm else .32
+	# Neutral sky bounce leaves room for the amber practicals and blue lab enamel.
+	e.ambient_light_color = Color("d8e1e5") if warm else Color("d3dfe0")
+	e.ambient_light_energy = .31 if warm else .32
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-34,175,0)
-	sun.light_color = Color("ffe1aa") if warm else Color("eeeadd")
-	sun.light_energy = .72 if warm else .65
+	sun.light_color = Color("ffdfa9") if warm else Color("e9ece5")
+	sun.light_energy = .63 if warm else .46
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
-	for x in [-8,5]:
-		for z in [-4,4]:
-			var light := OmniLight3D.new()
-			light.position = Vector3(x,2.65,z)
-			light.light_color = Color("fff0d5") if warm else Color("edf5ec")
-			light.light_energy = .4 if warm else .52
-			light.omni_range = 8
-			light.shadow_enabled = z == -4
-			add_child(light)
+	# Same four local lights and two local shadow maps as before. The apartment
+	# uses light spilling off the shutters, desk and kitchen, not the Metro rig.
+	if warm:
+		room_fill(Vector3(-4.0,2.15,-6.35),Color("e5eff4"),.42,7.0,true)
+		room_fill(Vector3(6.2,2.15,-6.35),Color("e5eff4"),.33,5.8,false)
+		room_fill(Vector3(-4.7,1.55,2.9),Color("ffdaad"),.33,5.2,true)
+		room_fill(Vector3(7.7,2.45,3.1),Color("fff0d8"),.43,6.0,false)
+	else:
+		# Match the x/z positions of four visible ceiling panels.
+		room_fill(Vector3(-9,2.92,-2),Color("e1f1f3"),.53,7.9,true)
+		room_fill(Vector3(-1,2.92,-9),Color("e9ede6"),.43,7.1,false)
+		room_fill(Vector3(7,2.92,-2),Color("eef2e7"),.51,8.3,true)
+		room_fill(Vector3(-1,2.92,5),Color("f2ecdc"),.48,8.0,false)
+
+func room_fill(pos: Vector3, color: Color, energy: float, reach: float, shadows: bool) -> void:
+	var light := OmniLight3D.new()
+	light.position=pos;light.light_color=color
+	light.light_energy=energy;light.omni_range=reach;light.shadow_enabled=shadows
+	add_child(light)
 func ceiling(extent: Vector2, center: Vector3 = Vector3.ZERO) -> void:
 	var beam := material(Color("829b9e"))
 	box(center+Vector3(0,3.3,0),Vector3(extent.x,.12,extent.y),Surfaces.surface("ceiling"),true)
@@ -405,8 +626,49 @@ func ceiling(extent: Vector2, center: Vector3 = Vector3.ZERO) -> void:
 	for x in [-8,0,8]:
 		var mesh := box(center+Vector3(x,3.05,0),Vector3(.28,.42,extent.y),beam,true)
 		mesh.name = "BullpenBeam_"+str(x+8)
+	var fixtures:=PackedVector3Array()
+	var casing:=material(Color("9ba7a2"))
 	for z in [-7,0,7]:
 		box(center+Vector3(0,3.05,z),Vector3(extent.x,.42,.25),beam,true)
 		for x in [-9,-1,7]:
-			box(center+Vector3(x,3.17,z-2),Vector3(1.9,.045,.8),material(Color("eff7ea"),true))
-			for a in range(12):box(center+Vector3(x-.88+a*.16,3.13,z-2),Vector3(.015,.035,.78),material(Color("abb6b1")))
+			# Leave a reveal beside the wide cross beams. Fit the same nine
+			# fixtures inside the narrower archive instead of straddling its walls.
+			var px:=float(x)-.12
+			if px-.95 < -extent.x*.5:px=float(x)+2.12
+			var pz:=clampf(z-2.0,-extent.y*.5+.42,extent.y*.5-.42)
+			var point:=center+Vector3(px,3.17,pz)
+			box(point,Vector3(1.9,.045,.8),casing)
+			fixtures.append(point+Vector3.DOWN*.024)
+	add_troffer_lenses(fixtures)
+
+func add_troffer_lenses(points: PackedVector3Array) -> void:
+	if points.is_empty():return
+	# The two lamp bands, reflector folds and recessed cross-baffles replace
+	# twelve boxes per fixture with a single down-facing print for every lens.
+	var image:=Image.create(192,80,false,Image.FORMAT_RGB8)
+	image.fill(Color("657574"))
+	for row in range(2):
+		var y:=3+row*37
+		image.fill_rect(Rect2i(3,y,186,36),Color("85938d"))
+		image.fill_rect(Rect2i(4,y+3,184,30),Color("a8b9ae"))
+		image.fill_rect(Rect2i(6,y+7,180,22),Color("d0ded0"))
+		image.fill_rect(Rect2i(7,y+12,178,11),Color("e4edda"))
+		image.fill_rect(Rect2i(9,y+15,174,5),Color("f4f4df"))
+		for x in range(18,185,16):
+			image.fill_rect(Rect2i(x,y,2,36),Color("93a29a"))
+			image.fill_rect(Rect2i(x+2,y,1,36),Color("d3dbca"))
+	image.generate_mipmaps()
+	var lens:=StandardMaterial3D.new()
+	lens.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens.albedo_texture=ImageTexture.create_from_image(image)
+	lens.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var face:=QuadMesh.new();face.size=Vector2(1.85,.75)
+	var instances:=MultiMesh.new()
+	instances.transform_format=MultiMesh.TRANSFORM_3D
+	instances.mesh=face;instances.instance_count=points.size()
+	var down:=Basis(Vector3.RIGHT,PI*.5)
+	for i in range(points.size()):instances.set_instance_transform(i,Transform3D(down,points[i]))
+	var panel:=MultiMeshInstance3D.new()
+	panel.name="TrofferLenses";panel.multimesh=instances;panel.material_override=lens
+	panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(panel)

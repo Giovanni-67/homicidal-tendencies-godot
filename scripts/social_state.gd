@@ -1,4 +1,5 @@
 extends RefCounted
+const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 const WEB_KEY := "homicidal-tendencies-godot.social.v1"
 var suspicion := 0.0
 var scrutiny := 0.0
@@ -56,9 +57,7 @@ func save_to(path: String="user://social.json") -> bool:
 		# This export's JavaScript bool is marshalled as an int. A string marker
 		# avoids reporting failure after a successful synchronous checkpoint.
 		checkpoint=JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(WEB_KEY)+","+JSON.stringify(serialized)+");return 'saved';}catch(e){return 'failed';}})()") == "saved"
-	var file := FileAccess.open(path,FileAccess.WRITE)
-	var ok := false
-	if file!=null:file.store_string(serialized);ok=file.get_error()==OK;file.close()
+	var ok := CheckpointIO.write_text(path,serialized)
 	ok=checkpoint if web else ok
 	if ok:dirty=false
 	return ok
@@ -69,11 +68,11 @@ func load_from(path: String="user://social.json") -> bool:
 		if not FileAccess.file_exists(path):return false
 		serialized=FileAccess.get_file_as_string(path)
 	var data=JSON.parse_string(serialized)
-	if not data is Dictionary or data.get("version")!=1:return false
+	if not data is Dictionary or not CheckpointIO.is_v1(data.get("version")):return false
 	for key in ["suspicion","scrutiny","actions_recorded","questions_answered","exercise_catches"]:
 		var number=data.get(key)
 		if not (number is int or number is float) or not is_finite(number) or number<0:return false
-		if key not in ["suspicion","scrutiny"] and (number!=int(number) or number>1000000):return false
+		if key not in ["suspicion","scrutiny"] and (number>1000000 or number!=int(number)):return false
 	if data.suspicion>100 or data.scrutiny>5:return false
 	for key in ["question_pending","allegation_noted","exercise_carried","exercise_seen","exercise_caught","exercise_completed","exercise_unobserved"]:
 		if not data.get(key) is bool:return false
@@ -82,11 +81,11 @@ func load_from(path: String="user://social.json") -> bool:
 	if not data.get("work_credits") is Array or data.work_credits.size()>9:return false
 	var credits: Array[String]=[]
 	for id in data.work_credits:
-		if id not in ["file","sample","lab","transfer","access","duty","debra","doakes","correction"] or id in credits:return false
+		if not id is String or id not in ["file","sample","lab","transfer","access","duty","debra","doakes","correction"] or id in credits:return false
 		credits.append(id)
 	var events=data.get("forensic_events",[])
 	if not events is Array or events not in [[],["returned"],["returned","corrected"]]:return false
 	forensic_events.assign(events)
 	for key in ["suspicion","scrutiny","actions_recorded","questions_answered","exercise_catches","question_pending","allegation_noted","exercise_carried","exercise_seen","exercise_caught","exercise_completed","exercise_unobserved"]:set(key,data[key])
-	work_credits=credits;dirty=false
+	work_credits=credits;last_action=-1;dirty=false
 	return true

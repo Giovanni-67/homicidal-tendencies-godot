@@ -1,10 +1,22 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
+module.exports=async({p,c,state,choose,pick,go,turn,npc,shot,out})=>{
+ const compact=process.argv.includes('--forensics-compact');
  const before=await state(),hosted=process.argv.includes('--forensics-hosted'),recovery=process.argv.includes('--forensics-recovery'),aftermathOnly=process.argv.includes('--forensics-aftermath-only');
  const use=async()=>{await p.keyboard.press('e');await p.waitForTimeout(300)};
  const waitTab=tab=>p.waitForFunction(tab=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).workstation?.tab===tab,tab);
  async function control(id){await p.waitForFunction(id=>{const w=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).workstation?.controls?.[id];return w&&w.enabled},id);return (await state()).workstation.controls[id].rect}
- async function click(id){const [x,y,w,h]=await control(id);await p.mouse.click(x+w/2,y+h/2);turn.pointerAt(x+w/2,y+h/2);await p.waitForTimeout(180)}
+ // Godot canvas_items uses its 1440x900 logical viewport even when the
+ // browser canvas is displayed at 1280x800. Translate only physical input;
+ // keep original diagnostic rectangles in engine space.
+ async function cssRect(rect){
+  if(!compact)return rect;
+  const canvas=await p.locator('canvas').boundingBox();
+  assert(canvas&&canvas.width>0&&canvas.height>0,'Game canvas unavailable');
+  assert(Math.abs(canvas.width/canvas.height-1440/900)<.01,'Compact test requires the engine viewport aspect ratio');
+  const [x,y,w,h]=rect;
+  return [canvas.x+x*canvas.width/1440,canvas.y+y*canvas.height/900,w*canvas.width/1440,h*canvas.height/900];
+ }
+ async function click(id){const [x,y,w,h]=await cssRect(await control(id));await p.mouse.click(x+w/2,y+h/2);turn.pointerAt(x+w/2,y+h/2);await p.waitForTimeout(180)}
  async function slide(id,fraction){const [x,y,w,h]=await control(id);await p.mouse.move(x+8,y+h/2);await p.mouse.down();await p.mouse.move(x+8+(w-16)*fraction,y+h/2,{steps:8});await p.mouse.up();turn.pointerAt(x+8+(w-16)*fraction,y+h/2);await p.waitForTimeout(200)}
  async function option(id,index){await click(id);for(let i=0;i<=index;i++)await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');await p.waitForTimeout(200)}
  async function computer(){await turn(0,-.1);await go(0,-5.3);await go(2,5.5);await go(0,-9.5);await go(2,4.1);const s=await state(),dx=-8-s.position[0],dz=2.78-s.position[2];await turn(Math.atan2(-dx,-dz),Math.atan2(1.15-s.camera_position[1],Math.hypot(dx,dz)));await use();await waitTab('records')}
@@ -18,6 +30,45 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
   await turn(0,-.1);await go(0,-5.3);await go(2,0);await go(0,-2.4);await turn(-Math.PI/2,-.1);await p.waitForTimeout(2000);await profile();await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);return;
  }
  assert.equal(before.stage,5);assert.equal(before.location,'metro');
+ if(process.argv.includes('--forensics-compact')){
+  assert.deepEqual(p.viewportSize(),{width:1280,height:800});
+  const pages=[],nav=['close','scope','object','photos','records','report','harry'];
+  async function inspectTab(tab){
+   await waitTab(tab);
+   // Deferred Godot container sizing settles on the next rendered frame.
+   await p.waitForTimeout(350);
+   const w=(await state()).workstation,v=p.viewportSize();
+   const rects={};
+   for(const id of nav){
+    assert(w.controls[id]?.enabled,tab+': '+id+' unavailable');
+    const [x,y,width,height]=await cssRect(w.controls[id].rect);
+    assert(width>=88&&height>=28&&x>=0&&y>=0&&x+width<=v.width+1&&y+height<=v.height+1,tab+': clipped toolbar '+id+' '+JSON.stringify(w.controls[id].rect));
+    rects[id]=[x,y,width,height];
+   }
+   if(w.header_rect){
+    const [x,y,width,height]=await cssRect(w.header_rect);
+    assert(width>=200&&height>=24&&x>=0&&y>=0&&x+width<=v.width+1&&y+height<=v.height+1,'Header clipped');
+    rects.header=[x,y,width,height];
+   }
+   for(const [i,id] of nav.entries())for(const next of nav.slice(i+1)){
+    const [x,y,a,b]=rects[id],[xx,yy,c,d]=rects[next];
+    assert(!(x<xx+c&&xx<x+a&&y<yy+d&&yy<y+b),tab+': toolbar overlap '+id+' / '+next);
+   }
+   pages.push({tab,rects});await shot('compact-'+tab);
+  }
+  await computer();await inspectTab('records');
+  await click('scope');await inspectTab('scope');
+  // The selected tab retains focus after a rebuild. Tab must reach the next tab.
+  await p.keyboard.press('Tab');await p.keyboard.press('Enter');await inspectTab('object');
+  await click('photos');await inspectTab('photos');
+  await click('report');await inspectTab('report');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(()=>!JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).workstation?.tab);
+  const after=await state();
+  assert.deepEqual(after.forensics,before.forensics);assert.deepEqual(legacy(after),legacy(before));
+  await fs.writeFile(path.join(out,'forensic-compact-results.json'),JSON.stringify({physicalInput:true,resumedCampaign:true,fullCampaign:false,viewport:p.viewportSize(),textScale:150,navigationKeyboardVerified:true,escapeClosed:true,caseUnchanged:true,pages},null,2));
+  console.log('COMPACT LAB NAVIGATION / 150% TEXT PASS');return;
+ }
  if(hosted){
   assert(before.forensics.corrected);await computer();await shot('computer-hosted');await click('report');await waitTab('report');assert.match((await state()).workstation.message,/CORRECTED ADDENDUM FILED/);await shot('report-hosted');await p.keyboard.press('Escape');await p.keyboard.press('j');assert.match((await state()).body,/corrected and filed/);await pick('Close notebook');await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);await reload();assert((await state()).forensics.corrected);await p.keyboard.press('Escape');await fs.writeFile(path.join(out,'forensic-results.json'),JSON.stringify({hosted:true,physicalInput:true,final:await state()},null,2));return;
  }
@@ -40,12 +91,11 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
  await p.keyboard.press('Escape');await p.keyboard.press('j');assert.match((await state()).body,/LABORATORY ADDENDUM/);assert.match((await state()).body,/corrected and filed/);await shot('notebook');await pick('Close notebook');
  }
  await turn(0,-.1);if((await state()).position[2]>2)await go(2,5.5);await go(0,-5.3);await go(2,0);
- for(let attempt=0;attempt<3;attempt++){
-  const a=(await state()).routines.actors.masuka.position;await go(0,a[0]+1.65);await go(2,Math.min(0,Math.max(-2,a[2]+1.25)));const s=await state(),b=s.routines.actors.masuka.position,dx=b[0]-s.position[0],dz=b[2]-s.position[2];await turn(Math.atan2(-dx,-dz),Math.atan2(1.15-s.camera_position[1],Math.hypot(dx,dz)));await use();if((await state()).dialog.includes('MASUKA'))break;if((await state()).dialog)await pick('End conversation');
- }
- await pick('Discuss the R3 laboratory addendum');assert.match((await state()).body,/correction is filed/);await shot('colleague-reaction');await pick('End conversation');
+ // Reuse current physical-aisle NPC approach; routines move during play.
+ await npc('masuka');
+ await pick('Discuss the R3 laboratory addendum');assert.match((await state()).body,/You checked the reference and owned the mistake\. The first draft stays on file\./);await shot('colleague-reaction');await pick('End conversation');
  await turn(0,-.1);await go(0,-5.3);await go(2,0);await go(0,-2.4);await turn(-Math.PI/2,-.1);await p.waitForTimeout(2000);
- await profile();
- const saved=await state();await c.storageState({path:path.join(out,'completed-checkpoint.json')});await reload();assert.deepEqual((await state()).forensics,saved.forensics);assert.deepEqual((await state()).relationships,saved.relationships);assert.deepEqual(legacy(await state()),legacy(before));await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);
- await fs.writeFile(path.join(out,'forensic-results.json'),JSON.stringify({physicalInput:true,recovery,final:await state()},null,2));console.log('FORENSIC EXAMINATION, WRONG REPORT, CORRECTION, REACTIONS AND RELOAD PASS');
+ if(!process.argv.includes('--resume-forensics'))await profile();
+ const saved=await state();if(aftermathOnly){assert.deepEqual(saved.forensics,before.forensics);assert.deepEqual(legacy(saved),legacy(before));}await c.storageState({path:path.join(out,'completed-checkpoint.json')});await reload();assert.deepEqual((await state()).forensics,saved.forensics);assert.deepEqual((await state()).relationships,saved.relationships);assert.deepEqual(legacy(await state()),legacy(before));await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);
+ await fs.writeFile(path.join(out,'forensic-results.json'),JSON.stringify({physicalInput:true,recovery,resumedCampaign:process.argv.includes('--resume-forensics'),fullCampaign:false,aftermathOnly,final:await state()},null,2));console.log(aftermathOnly?'EARNED CORRECTED LAB AFTERMATH / REACTION AND RELOAD PASS':'FORENSIC EXAMINATION, WRONG REPORT, CORRECTION, REACTIONS AND RELOAD PASS');
 };

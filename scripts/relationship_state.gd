@@ -1,4 +1,5 @@
 extends RefCounted
+const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 const KEY := "homicidal-tendencies-godot.relationships.v1"
 const IDS := ["batista","debra","doakes","masuka"]
 const TOPICS := ["custody","correction","signature_record","signature_private","analysis","scrutiny","forensic_returned","forensic_corrected"]
@@ -22,11 +23,11 @@ func respond(event: String, candid: bool) -> bool:
 func record() -> Dictionary:
 	return {"version":1,"rapport":rapport,"responses":responses,"offered":offered,"pending":pending}
 func restore(d: Variant) -> bool:
-	if not d is Dictionary or d.get("version")!=1 or not d.get("rapport") is Dictionary:return false
+	if not d is Dictionary or not CheckpointIO.is_v1(d.get("version")) or not d.get("rapport") is Dictionary:return false
 	if d.rapport.size()!=IDS.size():return false
 	for id in IDS:
 		var n=d.rapport.get(id)
-		if not (n is int or n is float) or not is_finite(n) or n!=int(n) or absf(n)>2:return false
+		if not (n is int or n is float) or not is_finite(n) or absf(n)>2 or n!=int(n):return false
 	for key in ["responses","offered"]:
 		if not d.get(key) is Array or d[key].size()>IDS.size()*TOPICS.size():return false
 		var seen=[]
@@ -45,9 +46,7 @@ func save_to(path: String="user://relationships.json") -> bool:
 	var s=JSON.stringify(record())
 	if OS.has_feature("web") and path=="user://relationships.json":
 		return JavaScriptBridge.eval("(()=>{try{localStorage.setItem("+JSON.stringify(KEY)+","+JSON.stringify(s)+");return 'saved';}catch(e){return 'failed';}})()") == "saved"
-	var file=FileAccess.open(path,FileAccess.WRITE)
-	if file==null:return false
-	file.store_string(s);return file.get_error()==OK
+	return CheckpointIO.write_text(path,s)
 func load_from(path: String="user://relationships.json") -> bool:
 	var s
 	if OS.has_feature("web") and path=="user://relationships.json":s=JavaScriptBridge.eval("(()=>{try{return localStorage.getItem("+JSON.stringify(KEY)+");}catch(e){return null;}})()")

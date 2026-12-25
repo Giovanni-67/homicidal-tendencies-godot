@@ -1,4 +1,6 @@
 extends Node3D
+const Lines = preload("res://scripts/voice_lines.gd")
+const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 var office: Node3D
 var location := "metro"
 var cast_review: Node3D
@@ -7,11 +9,17 @@ var settings = preload("res://scripts/game_settings.gd").new()
 var player: CharacterBody3D
 var canvas: CanvasLayer
 var modal: PanelContainer
+var modal_scrim: ColorRect
 var prompt: Label
 var status: Label
 var toast: Label
 var crosshair: Label
 var pending_binding := ""
+var bindings_page := 0
+var webkit_compatibility_mode := false
+var browser_engine_family := "native"
+var browser_startup_msaa := -1
+var browser_project_msaa := -1
 var playing := false
 var stalled := 0.0
 var search_distance := 0.0
@@ -21,10 +29,13 @@ var document_id := "file"
 var page := 0
 var browser_elapsed := 0.0
 var active_dialog := ""
+var modal_speech_skip_reserved := false
 var visible_choices: Array=[]
 var visible_body := ""
 var toast_seconds := 0.0
 var save_warning := ""
+var reset_save_failures: Array[String]=[]
+var checkpoint_read_failures: Array[String]=[]
 var social=preload("res://scripts/social_state.gd").new()
 var observer: Node
 var detection_panel: PanelContainer
@@ -47,8 +58,48 @@ var offer_elapsed := 0.0
 var forensics=preload("res://scripts/forensic_state.gd").new()
 var forensic_screen: Control
 var forensic_context:=false
+var forensic_hint_anchor:=Vector3.ZERO
 var forensic_warning:=""
+var audio: Node
+var voice_subtitle: Label
+# Safari/WebKit can reject automatic pointer lock after a panel callback;
+# its WebGL multisample resolve also reports same-image blits. Do not
+# change the existing native or Chromium render and input behavior.
+static func uses_webkit_compatibility(user_agent:String) -> bool:
+	var ua:=user_agent.to_lower()
+	if not "applewebkit/" in ua:return false
+	for chromium_token in ["chrome/","chromium/","crios/","edg/","opr/"]:
+		if chromium_token in ua:return false
+	return true
+
+# Identify only engine families, not a device fingerprint. CriOS isn't
+# proof of Chromium rendering, so it does not opt into the MSAA restore.
+static func browser_family(user_agent:String) -> String:
+	var ua:=user_agent.to_lower()
+	if uses_webkit_compatibility(ua):return "webkit"
+	if "crios/" in ua:return "unknown"
+	for token in ["chrome/","chromium/","edg/","opr/"]:
+		if token in ua:return "chromium"
+	if "gecko/" in ua and "firefox/" in ua:return "gecko"
+	return "unknown"
+
+func configure_browser_compatibility() -> void:
+	if not OS.has_feature("web"):return
+	# The project feature override starts Web at 0x before any scene or
+	# multisample buffer exists. Only restore 4x for known desktop engines.
+	browser_startup_msaa=int(get_viewport().msaa_3d)
+	browser_project_msaa=int(ProjectSettings.get_setting_with_override("rendering/anti_aliasing/quality/msaa_3d"))
+	var ua=JavaScriptBridge.eval("navigator.userAgent")
+	browser_engine_family=browser_family(ua) if ua is String else "unknown"
+	webkit_compatibility_mode=browser_engine_family=="webkit"
+	if browser_engine_family in ["chromium","gecko"]:
+		get_viewport().msaa_3d=Viewport.MSAA_4X
+	else:
+		get_viewport().msaa_3d=Viewport.MSAA_DISABLED
+
 func _ready() -> void:
+	configure_browser_compatibility()
+	audio = preload("res://scripts/audio_director.gd").new(); add_child(audio); audio.initialize(self,settings); audio.set_room(location)
 	office = preload("res://scripts/office.gd").new()
 	office.name="Office"
 	add_child(office)
@@ -59,24 +110,37 @@ func _ready() -> void:
 	player.pitch = -0.32
 	canvas = CanvasLayer.new()
 	add_child(canvas)
+	# Shared contrast treatment keeps HUD readable against bright windows and dark rooms.
 	status = label_at(Vector2(28,24),Vector2(650,72),18)
+	status.add_theme_stylebox_override("normal",hud_backing())
 	prompt = label_at(Vector2(430,700),Vector2(580,70),24)
+	prompt.add_theme_stylebox_override("normal",hud_backing())
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	prompt.hide()
 	crosshair = label_at(Vector2(710,440),Vector2(20,20),18)
 	crosshair.text = "+"
 	toast = label_at(Vector2(28,800),Vector2(1050,70),20)
-	state.load_from("user://case.json")
-	wetland.load_from()
-	social.load_from()
-	story.load_from()
-	relationships.load_from()
-	forensics.load_from()
-	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships)
-	reconcile_forensic_consequences()
-	story_flow=preload("res://scripts/story_flow.gd").new(self,story)
-	story_flow.stage_meeting()
+	toast.add_theme_stylebox_override("normal",hud_backing())
+	toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast.hide()
+	voice_subtitle = label_at(Vector2(135,811),Vector2(1170,78),24)
+	var backing := StyleBoxFlat.new()
+	backing.bg_color = Color(.025,.063,.07,.91)
+	backing.set_corner_radius_all(6)
+	backing.content_margin_left = 12
+	backing.content_margin_right = 12
+	voice_subtitle.add_theme_stylebox_override("normal",backing)
+	voice_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	voice_subtitle.z_index = 4
+	voice_subtitle.hide()
+	voice_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if load_checkpoint_records():
+		reconcile_forensic_consequences()
+		story_flow.stage_meeting()
 	setup_routines()
 	setup_detection()
+	apply_hud_text_size()
 	setup_observer()
 	apply_profiling_flags()
 	show_main_menu()
@@ -106,12 +170,90 @@ func label_at(pos: Vector2, size: Vector2, font_size: int) -> Label:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(node)
 	return node
+func hud_backing() -> StyleBoxFlat:
+	var backing := StyleBoxFlat.new()
+	backing.bg_color = Color(.025,.063,.07,.82)
+	backing.border_color = Color(.56,.53,.38,.65)
+	backing.set_border_width_all(1)
+	backing.set_corner_radius_all(6)
+	backing.content_margin_left = 12
+	backing.content_margin_right = 12
+	backing.content_margin_top = 8
+	backing.content_margin_bottom = 8
+	return backing
+func apply_hud_text_size() -> void:
+	# Keep the reticle stable; the readable HUD scales with the menus.
+	for entry in [[status,18],[prompt,24],[toast,20],[voice_subtitle,24],[detection_text,20],[detection_detail,16]]:
+		var label: Label = entry[0]
+		label.add_theme_font_size_override("font_size", roundi(int(entry[1]) * settings.text_scale))
+	layout_hud_label(status,870,260)
+	layout_hud_label(prompt,800,200)
+	position_toast()
+	voice_subtitle.size = Vector2(1170,112)
+	voice_subtitle.position.y = 780
+	position_hud_overlays()
+func layout_hud_label(label: Label, max_width: float, min_width: float) -> void:
+	# Fit the contrast panel to text, rather than masking unused areas of the scene.
+	# Only reflow on text or scale changes, not on every rendered frame.
+	var font := label.get_theme_font("font")
+	var font_size := label.get_theme_font_size("font_size")
+	var lines := label.text.split("\n")
+	var widest := 0.0
+	for line in lines:
+		widest = maxf(widest,font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
+	var style := label.get_theme_stylebox("normal")
+	var horizontal_padding := style.get_minimum_size().x
+	var width := clampf(ceilf(widest+horizontal_padding)+4,min_width,max_width)
+	# Disabling wrap when every authored line fits avoids a stale minimum height
+	# computed at the previous (often much narrower) label width.
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF if widest+horizontal_padding+2 <= width else TextServer.AUTOWRAP_WORD_SMART
+	label.size.x = width
+	label.size.y = 0
+	# A wrapped label can invalidate its minimum size deferred after a width
+	# change. Reapply the shrink after that notification, only for this text.
+	finish_hud_layout.call_deferred(label,label.text,font_size,width)
+func finish_hud_layout(label: Label, text: String, font_size: int, width: float) -> void:
+	if not is_instance_valid(label) or label.text!=text or label.get_theme_font_size("font_size")!=font_size: return
+	label.size = Vector2(width,0)
+	position_hud_overlays()
+func position_toast() -> void:
+	layout_hud_label(toast,1050,260)
+	position_hud_overlays()
+func position_hud_overlays() -> void:
+	# Bottom overlays share the same layout budget. Reserve actual rendered
+	# heights (including enlarged or wrapped text), not fixed assumed rows.
+	var gap := 12.0
+	var prompt_bottom := 766.0
+	if voice_subtitle.visible:
+		toast.position.y = status.position.y+status.size.y+gap
+		prompt_bottom = minf(prompt_bottom,voice_subtitle.position.y-gap)
+	else:
+		toast.position.y = 864-toast.size.y
+		if toast.visible: prompt_bottom = minf(prompt_bottom,toast.position.y-gap)
+	prompt.position = Vector2((1440-prompt.size.x)*.5,prompt_bottom-prompt.size.y)
+
+func modal_action_style(fill: Color, edge: Color, focus_ring := false) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(3 if focus_ring else 1)
+	box.set_corner_radius_all(5)
+	box.draw_center = not focus_ring
+	box.content_margin_left = 14
+	box.content_margin_right = 14
+	box.content_margin_top = 7
+	box.content_margin_bottom = 7
+	return box
+
 func setup_routines() -> void:
 	if location!="metro":return
 	routines=preload("res://scripts/metro_routines.gd").new();add_child(routines)
-	routines.ambient_line.connect(notify)
+	routines.ambient_line.connect(audio.exchange)
 	routines.initialize(office,player)
 func conversation_panel(id: String, title: String, body: String, choices: Array) -> void:
+	# A new physical task supersedes the optional lab hint.
+	if forensic_context:hint_tier=0
+	forensic_context=false
 	if is_instance_valid(routines):routines.face_speaker(id)
 	var extended=choices.duplicate()
 	if id in ["batista","debra","masuka","doakes"] and state.stage==5 and not forensics.findings.is_empty():extended.append(action("Discuss the R3 laboratory addendum",forensic_conversation.bind(id)))
@@ -119,7 +261,74 @@ func conversation_panel(id: String, title: String, body: String, choices: Array)
 	show_panel(title,body+reactions.summary(id),extended)
 func action(label: String, fn: Callable) -> Dictionary:
 	return {"label":label,"call":fn}
-func show_panel(title: String, body: String, choices: Array, document: bool = false) -> void:
+func notebook_row(text: String, source: String = "") -> Dictionary:
+	return {"source":source,"text":text}
+func notebook_section(title: String, rows: Array) -> Dictionary:
+	return {"title":title,"rows":rows}
+func notebook_label(text: String, font_size: int, ink: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_size_override("font_size",roundi(font_size*settings.text_scale))
+	label.add_theme_color_override("font_color",ink)
+	label.add_theme_constant_override("line_spacing",3)
+	return label
+func notebook_content(sections: Array) -> VBoxContainer:
+	# Sections and their labels stay in one reader so keyboard action order,
+	# focus treatment and document scrolling are identical to ordinary panels.
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",12)
+	content.add_child(notebook_label("HOME: notes / END: review actions",14,Color("5e665b")))
+	for section in sections:
+		var card := PanelContainer.new()
+		var paper := StyleBoxFlat.new()
+		paper.bg_color = Color("f3eddc")
+		paper.border_color = Color("b5a67e")
+		paper.border_width_left = 3
+		paper.border_width_bottom = 1
+		paper.set_corner_radius_all(4)
+		paper.content_margin_left = 14
+		paper.content_margin_right = 14
+		paper.content_margin_top = 10
+		paper.content_margin_bottom = 10
+		card.add_theme_stylebox_override("panel",paper)
+		content.add_child(card)
+		var entries := VBoxContainer.new()
+		entries.add_theme_constant_override("separation",7)
+		card.add_child(entries)
+		var header := notebook_label(section.title,16,Color("4d5c53"))
+		var underline := StyleBoxFlat.new()
+		underline.bg_color = Color.TRANSPARENT
+		underline.border_color = Color("c7bfaa")
+		underline.border_width_bottom = 1
+		underline.content_margin_bottom = 6
+		header.add_theme_stylebox_override("normal",underline)
+		entries.add_child(header)
+		for row in section.rows:
+			var entry := VBoxContainer.new()
+			entry.add_theme_constant_override("separation",3)
+			entries.add_child(entry)
+			if not row.source.is_empty():
+				entry.add_child(notebook_label(row.source,14,Color("655d43")))
+			entry.add_child(notebook_label(row.text,19,Color("263330")))
+	return content
+func show_notebook_panel(title: String, sections: Array, choices: Array) -> void:
+	# Keep the browser's read-only accessible transcript synchronized with the
+	# same recorded data rather than inventing hidden evidence or duplicate prose.
+	var blocks: Array[String] = []
+	for section in sections:
+		var lines: Array[String] = [section.title]
+		for row in section.rows:
+			if not row.source.is_empty(): lines.append(row.source)
+			lines.append(row.text)
+		blocks.append("\n".join(lines))
+	show_panel(title,"\n\n".join(blocks),choices,true,sections)
+func show_panel(title: String, body: String, choices: Array, document: bool = false, notebook_sections: Array = []) -> void:
+	modal_speech_skip_reserved = false
+	audio.cancel_voice()
+	if title!="HOMICIDAL TENDENCIES": audio.cue("folder" if document else "menu")
 	if is_instance_valid(harry) and not title.begins_with("HARRY"):harry.dismiss()
 	visible_choices=choices.map(func(c): return c.label)
 	visible_body=body
@@ -128,14 +337,31 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	if is_instance_valid(modal):
 		canvas.remove_child(modal)
 		modal.queue_free()
+	if not is_instance_valid(modal_scrim):
+		modal_scrim = ColorRect.new()
+		modal_scrim.color = Color(.015,.025,.03,.55)
+		modal_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+		modal_scrim.z_index = 1
+		canvas.add_child(modal_scrim)
+		modal_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var title_menu := title=="HOMICIDAL TENDENCIES"
+	# Offset the title card so the department remains a real backdrop, not a blocked screenshot.
+	modal_scrim.color = Color(.015,.025,.03,.60 if title_menu else .55)
 	modal = PanelContainer.new()
-	modal.position = Vector2(340,100)
-	modal.custom_minimum_size = Vector2(760,0)
-	modal.size = Vector2(760,700)
+	modal.z_index = 2
+	modal.position = Vector2(72,100) if title_menu else Vector2(340,100)
+	var panel_width := 640.0 if title_menu else 760.0
+	modal.custom_minimum_size = Vector2(panel_width,0)
+	modal.size = Vector2(panel_width,700)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("e6dfc9") if document else Color("172d30")
+	style.bg_color = Color("e6dfc9") if document else Color("132729") if title_menu else Color("172d30")
 	style.border_color = Color("a78d58")
-	style.set_border_width_all(2)
+	style.set_border_width_all(1 if title_menu else 2)
+	if title_menu: style.border_width_left = 4
+	style.set_corner_radius_all(8)
+	style.shadow_color = Color(0,0,0,.45)
+	style.shadow_size = 12
+	style.shadow_offset = Vector2(0,4)
 	style.content_margin_left = 28
 	style.content_margin_right = 28
 	style.content_margin_top = 24
@@ -143,62 +369,135 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	modal.add_theme_stylebox_override("panel",style)
 	canvas.add_child(modal)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation",14)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation",10 if title_menu else 14)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
+	scroll.accessibility_name = title
+	scroll.accessibility_description = "Use Tab to move between actions. Page Up, Page Down, Home and End scroll the reader."
 	modal.add_child(scroll)
 	scroll.add_child(column)
 	var heading := Label.new()
 	heading.text = title
-	heading.add_theme_font_size_override("font_size",int(30*settings.text_scale))
-	heading.add_theme_color_override("font_color",Color("263330") if document else Color("e7e0ca"))
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.add_theme_font_size_override("font_size",int((38 if title_menu else 30)*settings.text_scale))
+	heading.add_theme_color_override("font_color",Color("263330") if document else Color("ead4a0") if title_menu else Color("e7e0ca"))
+	if title_menu or document:
+		var rule := StyleBoxFlat.new()
+		rule.bg_color = Color.TRANSPARENT
+		rule.border_color = Color("a78d58")
+		rule.border_width_bottom = 1
+		rule.content_margin_bottom = 9
+		heading.add_theme_stylebox_override("normal",rule)
 	column.add_child(heading)
-	var text := Label.new()
-	text.text = body
-	text.custom_minimum_size.x = 700
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_theme_font_size_override("font_size",int(20*settings.text_scale))
-	text.add_theme_color_override("font_color",Color("263330") if document else Color("e7e0ca"))
-	column.add_child(text)
+	if notebook_sections.is_empty():
+		var text := Label.new()
+		text.text = body
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_theme_font_size_override("font_size",int((18 if title_menu else 20)*settings.text_scale))
+		text.add_theme_color_override("font_color",Color("263330") if document else Color("ccd4cd") if title_menu else Color("e7e0ca"))
+		text.add_theme_constant_override("line_spacing",4 if title_menu or document else 3)
+		column.add_child(text)
+	else:
+		column.add_child(notebook_content(notebook_sections))
+	var normal := modal_action_style(Color("203a3c"),Color("637674"))
+	var hover := modal_action_style(Color("2f4d4c"),Color("c6ac75"))
+	var pressed := modal_action_style(Color("122d2e"),Color("e0c687"))
+	var focus := modal_action_style(Color.TRANSPARENT,Color("ffe3a0"),true)
 	for choice in choices:
 		var button := Button.new()
+		var primary := title_menu and column.get_child_count()==2
+		button.add_theme_stylebox_override("normal",modal_action_style(Color("c6ab75"),Color("e3cb96")) if primary else normal)
+		button.add_theme_stylebox_override("hover",modal_action_style(Color("e0c58d"),Color("ffe3a0")) if primary else hover)
+		button.add_theme_stylebox_override("pressed",modal_action_style(Color("b49a68"),Color("ffe3a0")) if primary else pressed)
+		button.add_theme_stylebox_override("focus",focus)
+		button.add_theme_color_override("font_color",Color("172729") if primary else Color("f5f0df"))
+		if primary:
+			for variant in ["font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:
+				button.add_theme_color_override(variant,Color("172729"))
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.text = choice.label
-		button.custom_minimum_size.y = 45
-		button.add_theme_font_size_override("font_size",int(20*settings.text_scale))
-		button.pressed.connect(choice.call)
+		button.custom_minimum_size.y = 52 if primary else 40 if title_menu else 45
+		button.add_theme_font_size_override("font_size",int((18 if title_menu and not primary else 20)*settings.text_scale))
+		button.pressed.connect(func(): choice.call.call(); audio.cue("menu"))
 		column.add_child(button)
 	if column.get_child_count()>2: column.get_child(2).grab_focus()
 	sync_browser(title)
-	fit_panel.call_deferred(modal,column)
-func fit_panel(target: PanelContainer, column: VBoxContainer) -> void:
+	fit_panel.call_deferred(modal,column,document or title not in ["SETTINGS","AUDIO SETTINGS","KEYBINDINGS"])
+	if not document:
+		audio.speak_panel(body)
+		# Reserve the documented skip key for this recorded conversation,
+		# even after a clip completes or the player has already skipped it.
+		modal_speech_skip_reserved = audio.voice.playing or not audio.voice_queue.is_empty()
+func fit_panel(target: PanelContainer, column: VBoxContainer, begin_at_heading := false) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(target) or target != modal: return
 	target.size.y = clampf(column.get_combined_minimum_size().y+52,180,700)
 	target.position.y = (900-target.size.y)*0.5
+	if begin_at_heading:
+		# Start at the text, not the actions below it. Tab still reveals focus.
+		var scroll: ScrollContainer = target.get_child(0)
+		scroll.scroll_vertical = 0
+func scroll_modal_reader(event: InputEventKey) -> bool:
+	if not is_instance_valid(modal) or event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return false
+	# Preserve built-in slider navigation in the audio settings.
+	if get_viewport().gui_get_focus_owner() is Range: return false
+	var scroll: ScrollContainer = modal.get_child(0)
+	var bar := scroll.get_v_scroll_bar()
+	var bottom := maxf(0.0,bar.max_value-bar.page)
+	if bottom <= 0.0: return false
+	var target := float(scroll.scroll_vertical)
+	match event.physical_keycode:
+		KEY_PAGEUP: target -= bar.page*.85
+		KEY_PAGEDOWN: target += bar.page*.85
+		KEY_HOME: target = 0.0
+		KEY_END: target = bottom
+		_: return false
+	scroll.scroll_vertical = roundi(clampf(target,0.0,bottom))
+	return true
 func close_panel(resume_game: bool = true) -> void:
+	modal_speech_skip_reserved = false
+	audio.cancel_voice()
+	audio.cue("close")
 	if is_instance_valid(harry):harry.dismiss()
 	if is_instance_valid(routines):routines.speaker=""
 	if is_instance_valid(modal):
 		canvas.remove_child(modal)
 		modal.queue_free()
 	modal = null
+	if is_instance_valid(modal_scrim):
+		canvas.remove_child(modal_scrim)
+		modal_scrim.queue_free()
+	modal_scrim = null
 	pending_binding = ""
 	visible_choices=[]
 	visible_body=""
 	sync_browser("")
 	if playing and resume_game:
 		player.active = true
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		# WebKit must be allowed to resume without automatic pointer capture.
+		# A real click in the gameplay canvas remains the explicit retry.
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if webkit_compatibility_mode else Input.MOUSE_MODE_CAPTURED
 func show_main_menu() -> void:
-	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nFoundation preview: environment reconstruction and cast likeness remain in development.",[
-		action("Continue case" if state.stage > 0 else "Begin case",start_case),action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart),action("Archive stealth exercise",exercise_brief)])
+	playing = false
+	var choices=[action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart)]
+	if checkpoint_read_failures.is_empty():
+		choices.push_front(action("Continue case" if state.stage > 0 else "Begin case",start_case))
+		choices.append(action("Archive stealth exercise",exercise_brief))
+		if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
+	else:
+		choices.push_front(action("Retry loading investigation",retry_loading_checkpoint))
+	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings."+checkpoint_read_notice()+reset_storage_notice(),choices)
 func show_cast_lineup() -> void:
 	close_panel(false)
 	player.active = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	canvas.visible = false
 	cast_review = load("res://scripts/cast_lineup.gd").new()
+	cast_review.text_scale=settings.text_scale
 	cast_review.position = Vector3(0,0,40)
 	cast_review.view_changed.connect(sync_browser)
 	cast_review.closed.connect(close_cast_lineup)
@@ -211,25 +510,62 @@ func close_cast_lineup() -> void:
 	canvas.visible = true
 	show_main_menu()
 func start_case() -> void:
+	if not checkpoint_read_failures.is_empty():show_main_menu();return
 	playing = true
 	if wetland.location=="swamp" and wetland.lead_ready(state) and location!="swamp":change_location("swamp")
 	if location=="archive":change_location("metro")
 	if wetland.location=="apartment" and location!="apartment":change_location("apartment")
 	close_panel()
-	notify("Click the game if mouse capture is blocked. Esc releases the mouse. J opens your notebook.")
+	if state.stage == 0 and location == "metro":
+		notify("Start with the file on the desk in front of you. [%s] Inspect / [%s] Notebook." % [settings.key_label("interact"),settings.key_label("notebook")])
+	else:
+		notify("Click the game for mouse look, or use %s. [%s] Notebook / Esc Pause." % [keyboard_look_keys(),settings.key_label("notebook")])
 func show_about() -> void:
-	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten authored stylized cast interpretations share a CC0 human asset family. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\nWASD move / mouse look / E interact / C crouch / Z,X peek / V camera / J notebook / H hints / Esc pause",[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
+	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten stylized characters share a CC0 human asset family. Dialogue uses original scripts and stock Kokoro voices. Space skips speech. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\n%s" % controls_summary(),[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
+func controls_summary() -> String:
+	return "%s/%s/%s/%s move / mouse or %s look / %s inspect / %s crouch / %s,%s peek / %s camera / %s notebook / %s hints / Esc pause\nIn readers: Page Up / Page Down / Home / End scroll." % [settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right"),keyboard_look_keys(),settings.key_label("interact"),settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right"),settings.key_label("camera"),settings.key_label("notebook"),settings.key_label("hint")]
+func keyboard_look_keys() -> String:
+	return "/".join([settings.key_label("look_left"),settings.key_label("look_right"),settings.key_label("look_up"),settings.key_label("look_down")])
 func show_asset_credits() -> void:
-	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans. Complete source links, licenses and hashes are recorded in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
+	show_panel("ASSET CREDITS", "Office Phone by dook - CC BY 3.0\nhttps://poly.pizza/m/YxfMuchpUF\n\nKeyboard by Alex Safayan - CC BY 3.0\nhttps://poly.pizza/m/fOy2zvPJAj-\nLicense: https://creativecommons.org/licenses/by/3.0/\nPlacement, scale and orientation changed; source model files unchanged.\n\nCC0 props: Monitor and Computer Mouse by CreativeTrio; Office Chair by Quaternius. Poly Haven: Industrial Microscope by Lukas Walzer; Vintage Microscope by Luis Jose Fernandez Rodriguez; Metal Stool 01 by Ulan Cabanilla.\n\nCast: MakeHuman/MPFB core human assets (CC0), selected converted data via HumanForge. Original character shapes, styling and animation; no actor scans.\n\nSound effects by Kenney (CC0). Original music and room sounds. Stock Kokoro voices with original dialogue. Source and license records in the repository.",[action("Back",show_about),action("Open full source and license record",OS.shell_open.bind("https://github.com/Giovanni-67/homicidal-tendencies-godot/blob/main/assets/CREDITS.md"))])
 func show_settings() -> void:
-	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nAmbient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
+	# Changing a setting rebuilds this screen; don't move the keyboard away.
+	var previous_focus := ""
+	if active_dialog == "SETTINGS":
+		var current := get_viewport().gui_get_focus_owner()
+		if current is Button: previous_focus = current.text
+	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nAmbient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Audio: master / dialogue / music / environment / effects",show_audio_settings),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
+	if not previous_focus.is_empty():
+		for control in modal.find_children("*","Button",true,false):
+			if control.text == previous_focus:
+				control.grab_focus()
+				break
+func show_audio_settings() -> void:
+	show_panel("AUDIO SETTINGS", "Set Dialogue to zero for subtitles only. Press Space to skip speech during a conversation. Levels are saved on this device.", [action("Back",show_settings)])
+	var column: VBoxContainer = modal.get_child(0).get_child(0)
+	for entry in [["Master","master_volume"],["Dialogue","dialogue_volume"],["Music","music_volume"],["Environment","ambient_volume"],["Sound effects","sfx_volume"]]:
+		var caption := Label.new(); caption.text = "%s: %d%%" % [entry[0],settings.get(entry[1])*100]; column.add_child(caption)
+		caption.add_theme_font_size_override("font_size",roundi(20*settings.text_scale))
+		var slider := HSlider.new(); slider.min_value=0; slider.max_value=100; slider.step=5; slider.value=settings.get(entry[1])*100; slider.custom_minimum_size=Vector2(500,36)
+		slider.accessibility_name=entry[0]+" volume"
+		slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		column.add_child(slider)
+		slider.value_changed.connect(func(value): settings.set(entry[1],value/100.0); caption.text="%s: %d%%" % [entry[0],value]; save_settings())
+	fit_panel.call_deferred(modal,column)
 func cycle_volume() -> void:
 	settings.ambient_volume=0 if settings.ambient_volume>=1 else minf(1,ceilf(settings.ambient_volume*4+.01)/4)
 	save_settings();show_settings()
 func save_settings() -> void:
+	audio.apply_settings()
 	if not settings.save(): settings.load_warning = "Settings applied this session; local storage write failed."
+# Integer ticks prevent 1.4000000000000004 from skipping 150 percent.
+static func next_text_scale(current: float) -> float:
+	var tick:=clampi(roundi(current*10),10,15)
+	return 1.0 if tick==15 else float(tick+1)/10.0
+
 func cycle_text() -> void:
-	settings.text_scale = 1.0 if settings.text_scale > 1.4 else settings.text_scale+0.1
+	settings.text_scale = next_text_scale(settings.text_scale)
+	apply_hud_text_size()
 	save_settings()
 	show_settings()
 func cycle_sensitivity() -> void:
@@ -240,15 +576,15 @@ func toggle_hints() -> void:
 	settings.hints_enabled = not settings.hints_enabled
 	save_settings()
 	show_settings()
-func show_bindings(message: String = "Select a control, then press a key. Esc cancels. Conflicting keys are rejected.", second_page: bool = false) -> void:
+func show_bindings(message: String = "Select a control, then press a key. Esc cancels. Conflicting keys are rejected.", page_index: int = 0) -> void:
 	var choices: Array = []
-	var names := {"forward":"Move forward","back":"Move backward","left":"Move left","right":"Move right","interact":"Inspect / interact","crouch":"Crouch","peek_left":"Peek left","peek_right":"Peek right","camera":"First / third person","notebook":"Notebook","hint":"Ask Dad"}
-	var keys: Array = settings.bindings.keys()
-	var start := 6 if second_page else 0
-	for i in range(start,mini(start+6,keys.size())):
-		var binding: String = keys[i]
+	bindings_page = clampi(page_index,0,2)
+	var names := {"forward":"Move forward","back":"Move backward","left":"Move left","right":"Move right","interact":"Inspect / interact","crouch":"Crouch","peek_left":"Peek left","peek_right":"Peek right","camera":"First / third person","notebook":"Notebook","hint":"Ask Dad","look_left":"Turn left","look_right":"Turn right","look_up":"Look up","look_down":"Look down"}
+	var pages := [["forward","back","left","right","interact","crouch"],["peek_left","peek_right","camera","notebook","hint"],["look_left","look_right","look_up","look_down"]]
+	for binding in pages[bindings_page]:
 		choices.append(action(names[binding]+": "+settings.key_label(binding),capture_binding.bind(binding)))
-	choices.append(action("Previous controls" if second_page else "More controls",show_bindings.bind(message,not second_page)))
+	if bindings_page < pages.size()-1:choices.append(action("More controls",show_bindings.bind(message,bindings_page+1)))
+	if bindings_page > 0:choices.append(action("Previous controls",show_bindings.bind(message,bindings_page-1)))
 	choices.append(action("Reset controls",reset_bindings))
 	choices.append(action("Back",show_settings))
 	show_panel("KEYBINDINGS",message,choices)
@@ -257,24 +593,39 @@ func capture_binding(binding: String) -> void:
 	pending_binding = binding
 	show_panel("PRESS A KEY", "Changing: "+binding+"\nEsc cancels. Duplicate bindings and system shortcuts are unavailable.",[])
 func reset_bindings() -> void:
-	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.")
+	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.",bindings_page)
 func show_pause() -> void:
 	var choices=[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)]
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
-	show_panel("PAUSED", "Your investigation and exercise records remain on this device.\n"+social_warning,choices)
+	if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
+	show_panel("PAUSED", ("Your investigation and exercise records remain on this device." if reset_save_failures.is_empty() and social_warning.is_empty() else "Local checkpoint warning:")+reset_storage_notice()+"\n"+social_warning,choices)
 func show_notebook() -> void:
+	if forensic_context:hint_tier=0
+	forensic_context=false
+	audio.cue("folder")
 	if location=="swamp":show_wetland_notebook();return
-	var text := "CONFIRMED RECORDS / ATTRIBUTED STATEMENTS\n"
-	text += "No evidence recorded." if state.notes.is_empty() else "\n\n".join(state.notes)
-	text += "\n\nCONTRADICTIONS / INTERPRETATIONS\n"
-	if "identifiers" in state.comparisons: text += "Same seal and time, different sample numbers and destinations. A typing error is possible; intentional relabelling is another hypothesis.\n"
-	if "custody" in state.comparisons: text += "Analysis identifies the contents; transport records a sealed arrival. Neither alone proves intent.\n"
-	if "access" in state.comparisons: text += "The access event also fits an assigned repair escort. No witness links Voss to Q442.\n"
-	if state.comparisons.is_empty(): text += "No comparisons recorded. Review records before proposing a conclusion.\n"
-	text += "\nAn allegation is sent to Batista; an unsupported claim can damage trust.\n"
-	text += "\nBatista trust: "+("intact" if state.trust==2 else "repairing" if state.trust==1 else "damaged - correction required")
-	if state.accused: text += "\nYour diversion allegation: "+("corrected on record" if state.corrected else "unsubstantiated; review access evidence and correct it with Batista")
-	if state.stage==5: text += "\nCASE CLOSED / "+("Correction filed before resolution." if state.corrected else "Evidence reviewed before escalation.")
+	var sections: Array = []
+	var overview: Array = [notebook_row("%d recorded / %d comparisons" % [state.evidence.size(),state.comparisons.size()],"CASE CLOSED" if state.stage==5 else "INVESTIGATION RECORD")]
+	overview.append(notebook_row("Batista trust: "+("intact" if state.trust==2 else "repairing" if state.trust==1 else "damaged - correction required")))
+	if state.accused: overview.append(notebook_row("Your diversion allegation: "+("corrected on record" if state.corrected else "unsubstantiated; review access evidence and correct it with Batista")))
+	if state.stage==5: overview.append(notebook_row("CASE CLOSED / "+("Correction filed before resolution." if state.corrected else "Evidence reviewed before escalation.")))
+	sections.append(notebook_section("CASE STATUS",overview))
+	var records: Array = []
+	for id in state.evidence:
+		if state.definition.documents.has(id):
+			var document: Dictionary = state.definition.documents[id]
+			records.append(notebook_row(document.fact,document.title+" / "+document.date))
+		elif state.definition.statements.has(id):
+			records.append(notebook_row(state.definition.statements[id].fact,id.to_upper()+" / ATTRIBUTED STATEMENT"))
+	if records.is_empty(): records.append(notebook_row("No evidence recorded."))
+	sections.append(notebook_section("CONFIRMED RECORDS / ATTRIBUTED STATEMENTS",records))
+	var interpretations: Array = []
+	if "identifiers" in state.comparisons: interpretations.append(notebook_row("Same seal and time, different sample numbers and destinations. A typing error is possible; intentional relabelling is another hypothesis.","DISPATCH AND INTAKE"))
+	if "custody" in state.comparisons: interpretations.append(notebook_row("Analysis identifies the contents; transport records a sealed arrival. Neither alone proves intent.","ANALYSIS AND TRANSPORT"))
+	if "access" in state.comparisons: interpretations.append(notebook_row("The access event also fits an assigned repair escort. No witness links Voss to Q442.","ACCESS, DUTY AND WITNESS"))
+	if interpretations.is_empty(): interpretations.append(notebook_row("No comparisons recorded. Review records before proposing a conclusion."))
+	interpretations.append(notebook_row("An allegation is sent to Batista; an unsupported claim can damage trust."))
+	sections.append(notebook_section("CONTRADICTIONS / INTERPRETATIONS",interpretations))
 	var choices: Array=[]
 	for pair in [["identifiers","Compare dispatch and intake"],["custody","Compare analysis and transport"],["access","Compare access, duty and witness"]]:
 		choices.append(action(pair[1],record_comparison.bind(pair[0])))
@@ -284,12 +635,16 @@ func show_notebook() -> void:
 	if not wetland.evidence.is_empty():choices.append(action("Mile Nine field follow-up",show_wetland_notebook))
 	if story_flow.available():choices.append(action("The Second Signature",story_flow.notebook))
 	if not forensics.findings.is_empty():
-		text+="\n\nLABORATORY ADDENDUM / R3\n"+"\n".join(forensics.findings.map(func(id):return forensics.FACTS[id]))
-		text+="\nInterpretations: "+("\n".join(forensics.comparisons.map(func(id):return forensics.CONNECTIONS[id])) if not forensics.comparisons.is_empty() else "not yet connected")
-		text+="\nReport: "+("SESSION ONLY / storage write failed" if not forensic_warning.is_empty() else "corrected and filed" if forensics.corrected else "filed with limits" if forensics.submitted else "returned for review" if forensics.rejected else "not submitted")
+		var lab: Array = []
+		for id in forensics.findings: lab.append(notebook_row(forensics.FACTS[id],"RECORDED OBSERVATION"))
+		lab.append(notebook_row("Interpretations: "+("\n".join(forensics.comparisons.map(func(id):return forensics.CONNECTIONS[id])) if not forensics.comparisons.is_empty() else "not yet connected")))
+		lab.append(notebook_row("Report: "+("SESSION ONLY / storage write failed" if not forensic_warning.is_empty() else "corrected and filed" if forensics.corrected else "filed with limits" if forensics.submitted else "returned for review" if forensics.rejected else "not submitted")))
+		sections.append(notebook_section("LABORATORY ADDENDUM / R3",lab))
 		choices.append(action("R3 laboratory comparisons",open_forensics.bind("report")))
+	if not reset_save_failures.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(reset_storage_notice().strip_edges())]))
+	elif not save_warning.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(save_warning)]))
 	choices.append(action("Close notebook",close_panel))
-	show_panel("CASE NOTEBOOK",text+"\n\n"+save_warning,choices,true)
+	show_notebook_panel("CASE NOTEBOOK",sections,choices)
 func record_comparison(id: String) -> void:
 	if state.compare(id):
 		persist_case()
@@ -302,7 +657,7 @@ func conclude(choice: String) -> void:
 	persist_case()
 	if choice=="deduce_voss":social.tick(0,false,true);persist_social()
 	if choice=="deduce_voss":
-		show_panel("ALLEGATION RECORDED","Batista: You put a colleague's name on an allegation without linking him to the package. I need the access log checked against the duty sheet and Doakes's account. Then correct this on record. I cannot accept a final report until you do.",[action("Review notebook",show_notebook)])
+		show_panel("ALLEGATION RECORDED",Lines.text("batista_allegation"),[action("Review notebook",show_notebook)])
 	else: show_panel("SUPPORTED FINDING","The linked records support a clerical error and authorized rerouting. Take your finding to Batista. Any outstanding allegation still requires a correction.",[action("Review notebook",show_notebook)])
 func open_document(id: String) -> void:
 	document_id=id
@@ -314,9 +669,12 @@ func show_document() -> void:
 	if page>0: choices.append(action("Previous page",document_page.bind(-1)))
 	if page<doc.pages.size()-1: choices.append(action("Next page",document_page.bind(1)))
 	choices.append(action("Record document and close",finish_document))
-	show_panel(doc.title+" / PAGE %d OF %d" % [page+1,doc.pages.size()],doc.date+"\n"+doc.department+"\n\n"+doc.pages[page],choices,true)
+	var body: String = doc.date+"\n"+doc.department+"\n\n"+doc.pages[page]
+	if story.definition.documents.has(document_id): body = story_flow.with_save_warning(body)
+	show_panel(doc.title+" / PAGE %d OF %d" % [page+1,doc.pages.size()],body,choices,true)
 func document_page(direction: int) -> void:
 	var doc: Dictionary=document_definition()
+	audio.cue("page")
 	page=clampi(page+direction,0,doc.pages.size()-1)
 	show_document()
 func finish_document() -> void:
@@ -326,13 +684,21 @@ func finish_document() -> void:
 		page+=1
 		show_document()
 		return
+	var discovered := false
 	if story.definition.documents.has(document_id):
-		if story_flow.available() and story.collect(document_id):story_flow.save()
+		discovered = story_flow.available() and story.collect(document_id)
+		if discovered: story_flow.save()
 	elif wetland.definition.documents.has(document_id):
-		if wetland.collect(document_id):persist_wetland()
+		discovered = wetland.collect(document_id)
+		if discovered: persist_wetland()
 	else:
-		if state.collect(document_id): evidence_changed()
+		discovered = state.collect(document_id)
+		if discovered: evidence_changed()
 	close_panel()
+	# Existing evidence lists double as the one-shot narration history.
+	var thought := "dexter_find_"+document_id
+	if discovered and Lines.entries.has(thought):
+		audio.speak("dexter",Lines.text(thought))
 func document_definition() -> Dictionary:
 	if story.definition.documents.has(document_id):return story.definition.documents[document_id]
 	return wetland.definition.documents[document_id] if wetland.definition.documents.has(document_id) else state.definition.documents[document_id]
@@ -346,36 +712,36 @@ func witness(id: String) -> void:
 	show_panel("STATEMENT RECORDED",state.definition.statements[id].text,[action("End conversation",close_panel)])
 func talk(id: String) -> void:
 	var names={"batista":"ANGEL BATISTA","debra":"DEBRA MORGAN","masuka":"VINCE MASUKA","doakes":"JAMES DOAKES"}
-	var text="Ask about the evening transfer. Records and witnesses can be checked in any order."
+	var text: String = Lines.text("debra_hello") if id=="debra" else Lines.text("doakes_hello")
 	var choices: Array=[]
 	if id=="batista":
-		text="B-17 is absent from its expected shelf. Establish where the sealed package went before we escalate."
+		text=Lines.text("batista_hello")
 		if state.accused and not state.corrected:
-			text="I need your allegation reviewed before I accept a final report. Check the access record, duty sheet and Doakes's observation."
+			text=Lines.text("batista_pending")
 			if state.can_correct(): choices.append(action("Correct the unsupported allegation",correct_allegation))
 		if state.stage==4 and (not state.accused or state.corrected): choices.append(action("Submit the supported finding",submit_report))
-		if state.stage==5: text="The sealed sample is located in Cold Storage 2. The custody correction is filed. THE MISSING SAMPLE - COMPLETE."
+		if state.stage==5: text=Lines.text("batista_filed")+"\nTHE MISSING SAMPLE - COMPLETE."
 		if wetland.finding and not wetland.completed and location=="metro":choices.append(action("Submit Mile Nine follow-up finding",submit_wetland))
 		if wetland.completed:text+="\nMile Nine follow-up filed. The original custody correction stands; the empty survey cooler was a separate lead."
 	elif id in ["debra","doakes"]:
 		choices.append(action("Ask what you personally observed",witness.bind(id)))
 		if id=="doakes" and (social.question_pending or social.suspicion>=20):
 			choices.append(action("Discuss Doakes's concerns",discuss_doakes))
-			text="Morgan, the crouching and checking corners are drawing attention. Explain what you're working on."
-		if id=="doakes" and state.has("access"): text="That corridor entry has your attention? Ask what I actually saw before treating a badge swipe as theft."
-		if id=="debra" and state.has("transfer"): text="You found the cold-storage route. I saw the cart, but I could not read its label."
+			text=Lines.text("doakes_corner")
+		if id=="doakes" and state.has("access"): text=Lines.text("doakes_log")
+		if id=="debra" and state.has("transfer"): text=Lines.text("debra_cart")
 	elif id=="masuka":
-		text="I typed the intake entry. The original dispatch is on Dexter's desk, my receipt is here, and independent analysis is on the west lab bench. Check my work."
-		if state.has("sample") and state.has("file"): text="The seal numbers agree even though the sample identifiers do not. I was working from a handwritten copy; that is not proof of what happened to the contents."
-		if state.has("lab"): text+=" The analysis was performed independently. Its report speaks to the contents, not my intention."
+		text=Lines.text("masuka_hello")
+		if state.has("sample") and state.has("file"): text=Lines.text("masuka_seal")
+		if state.has("lab"): text+="\n"+Lines.text("masuka_lab")
 	if state.has("access"): choices.append(action("Question the corridor access",access_question.bind(id)))
 	if state.has("lab") and state.has("transfer"): choices.append(action("Question the intact seal and route",custody_question.bind(id)))
 	choices.append(action("End conversation",close_panel))
 	conversation_panel(id,names[id],text,choices)
 func access_question(id: String) -> void:
-	show_panel("CORRIDOR ACCESS", "Doakes observed the escort; the facilities duty sheet can independently explain why the corridor was opened. A credential event is not a package movement." if id!="doakes" else state.definition.statements.doakes.text,[action("Back to conversation",talk.bind(id))])
+	show_panel("CORRIDOR ACCESS", Lines.text(id+"_access") if id!="doakes" else state.definition.statements.doakes.text,[action("Back to conversation",talk.bind(id))])
 func custody_question(id: String) -> void:
-	show_panel("CUSTODY QUESTION", "An intact seal and matching analysis weigh against substitution. The transport docket gives a route. Link those facts yourself; do not let one person's opinion replace the documents.",[action("Back to conversation",talk.bind(id))])
+	show_panel("CUSTODY QUESTION", Lines.text(id+"_route"),[action("Back to conversation",talk.bind(id))])
 func correct_allegation() -> void:
 	if state.advance("correct_accusation"): persist_case()
 	if state.corrected:social.credit_work("correction");persist_social()
@@ -384,27 +750,96 @@ func submit_report() -> void:
 	if state.advance("report"): persist_case()
 	talk("batista")
 func confirm_restart() -> void:
-	show_panel("REOPEN THE CASE?","Start a fresh investigation? This replaces this browser's case progress; controls remain saved.",[action("Keep current case",show_main_menu),action("Start fresh case",restart_case)])
-func restart_case() -> void:
+	var message="Start a fresh investigation? This replaces this browser's case progress; controls remain saved."
+	if not checkpoint_read_failures.is_empty():message="Existing checkpoint data could not be loaded. Starting fresh will replace the existing investigation records on this device, even if some cannot currently be read. Controls remain saved. Choose Keep current case to leave all records untouched."
+	show_panel("REOPEN THE CASE?",message,[action("Keep current case",show_main_menu),action("Start fresh case",restart_case)])
+
+# Load into fresh in-memory records on each attempt so a transient retry
+# cannot combine two different reads. No ordinary gameplay is allowed until
+# every existing record is readable or the player confirms starting fresh.
+func load_checkpoint_records(prefix: String="user://") -> bool:
+	reset_case_records()
+	checkpoint_read_failures.clear()
+	for entry in [["case",state,state.WEB_CASE_KEY,true],["wetland",wetland,wetland.KEY,false],["social",social,social.WEB_KEY,true],["story",story,story.KEY,false],["relationships",relationships,relationships.KEY,false],["forensics",forensics,forensics.KEY,false]]:
+		var path: String=prefix+entry[0]+".json"
+		var presence:=CheckpointIO.record_presence(path,entry[2] if prefix=="user://" else "",entry[3])
+		if presence=="missing":continue
+		if presence=="unavailable":checkpoint_read_failures.append(entry[0]+" (unavailable)")
+		elif presence=="unreadable" or not entry[1].load_from(path):checkpoint_read_failures.append(entry[0]+" (unreadable)")
+	return checkpoint_read_failures.is_empty()
+func checkpoint_read_notice() -> String:
+	if checkpoint_read_failures.is_empty():return ""
+	return "\n\nSTORAGE READ WARNING: Existing checkpoint could not be loaded: "+", ".join(checkpoint_read_failures)+". No investigation records have been replaced. Retry loading, or explicitly confirm starting fresh to replace them."
+func retry_loading_checkpoint() -> void:
+	if load_checkpoint_records():
+		reconcile_forensic_consequences()
+		story_flow.stage_meeting()
+	show_main_menu()
+# Only the explicit fresh-case confirmation calls this. Recreate every case
+# progress record together before saving any of them; preferences are separate.
+func reset_case_records() -> void:
 	state=preload("res://scripts/case_state.gd").new()
-	wetland=preload("res://scripts/wetland_state.gd").new();persist_wetland()
+	wetland=preload("res://scripts/wetland_state.gd").new()
 	story=preload("res://scripts/story_state.gd").new()
-	story_flow=preload("res://scripts/story_flow.gd").new(self,story);story_flow.save()
+	story_flow=preload("res://scripts/story_flow.gd").new(self,story)
 	relationships=preload("res://scripts/relationship_state.gd").new()
-	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships);reactions.persist()
-	forensics=preload("res://scripts/forensic_state.gd").new();forensic_context=false;persist_forensics()
-	social.forensic_events.clear();persist_social()
+	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships)
+	forensics=preload("res://scripts/forensic_state.gd").new()
+	social=preload("res://scripts/social_state.gd").new()
+	forensic_context=false;forensic_hint_anchor=Vector3.ZERO
+	question_announced=false;social_save_elapsed=0;offer_elapsed=0
+	stalled=0;search_distance=0;hint_tier=0;failed_interactions=0
+	if is_instance_valid(observer):
+		observer.case_state=state;observer.record=social
+		# Keep the observer aligned with the existing player's action serial.
+		if is_instance_valid(player):observer.previous_serial=player.suspicious_actions
+func confirmed_fresh_records() -> void:
+	checkpoint_read_failures.clear()
+	reset_case_records()
+func restart_case() -> void:
+	confirmed_fresh_records()
 	story_flow.stage_meeting()
 	if location!="metro":await change_location("metro")
 	player.position=Vector3(-8.5,.1,5.5);player.velocity=Vector3.ZERO;player.yaw=0;player.pitch=-.32
 	player.set_crouched(false)
-	if is_instance_valid(observer):observer.case_state=state
-	persist_case()
-	stalled=0;search_distance=0;hint_tier=0
+	write_case_snapshot()
 	show_main_menu()
+
+# Write all independent existing records, preserving each prior durable file
+# on failure. Do not let a later success mask an incomplete multi-record reset.
+# The explicit retry writes current in-memory progress; it never resets it.
+func write_case_snapshot(prefix: String="user://") -> bool:
+	if not checkpoint_read_failures.is_empty():return false
+	var failures: Array[String]=[]
+	# As in ordinary lab saves, apply the existing consequences only once
+	# the lab report is durable. The dependent records are then saved below,
+	# so recovery has the same result before and after a reload.
+	if forensics.save_to(prefix+"forensics.json"):reconcile_forensic_consequences(false)
+	else:failures.append("forensics")
+	for entry in [["case",state],["wetland",wetland],["social",social],["story",story],["relationships",relationships]]:
+		if not entry[1].save_to(prefix+entry[0]+".json"):failures.append(entry[0])
+	reset_save_failures=failures
+	save_warning="Progress is session-only; storage write failed." if "case" in failures else ""
+	social_warning="Suspicion/exercise changes are session-only; storage write failed." if "social" in failures else ""
+	forensic_warning="Laboratory findings are session-only; storage write failed." if "forensics" in failures else ""
+	story_flow.save_warning="Story decisions are session-only; storage write failed." if "story" in failures else ""
+	return failures.is_empty()
+func reset_storage_notice() -> String:
+	if reset_save_failures.is_empty():return ""
+	return "\n\nSTORAGE WARNING: Could not save: "+", ".join(reset_save_failures)+". This investigation may be only partly saved; older progress may return after reload. Retry saving from Pause or the main menu before closing."
+func record_storage_result(record_name: String, ok: bool) -> void:
+	# A later individual write does not prove that the entire checkpoint is coherent.
+	if not ok and record_name not in reset_save_failures:reset_save_failures.append(record_name)
+func retry_case_snapshot() -> void:
+	write_case_snapshot()
+	if playing:show_pause()
+	else:show_main_menu()
 func interact(id: String) -> void:
 	if id in ["lab_microscope","trace_packet","lab_computer"]:
 		open_forensics({"lab_microscope":"scope","trace_packet":"object","lab_computer":"records"}[id]);return
+	# A new physical task supersedes the optional lab hint.
+	if forensic_context:hint_tier=0
+	forensic_context=false
 	if is_instance_valid(routines):routines.face_speaker(id)
 	if id in ["batista","debra","masuka","doakes","quinn","rita"] and story_flow.conversation(id):return
 	if "callback" in story.evidence:
@@ -414,17 +849,18 @@ func interact(id: String) -> void:
 	if wetland.definition.documents.has(id):open_document(id);return
 	match id:
 		"wetland_travel":travel_brief()
-		"wetland_escort":show_panel("QUINN / SURVEY ACCESS","The western trail is open. The eastern bank is unstable. You can inspect the log under supervision; stay on the established ground and leave survey property in place.",[action("Request supervised access",request_wetland_escort),action("Return to the trail",close_panel)])
+		"wetland_escort":show_panel("QUINN / SURVEY ACCESS",Lines.text("quinn_trail"),[action("Request supervised access",request_wetland_escort),action("Return to the trail",close_panel)])
 		"wetland_return":show_panel("LEAVE MILE NINE","Return to Miami Metro? Your field observations and custody finding stay recorded. The bank remains available for another visit.",[action("Return to Miami Metro",change_location.bind("metro")),action("Stay at the scene",close_panel)])
 		"exercise_file":exercise_file()
 		"exercise_exit":exercise_exit()
 		"debra", "doakes", "batista", "masuka": talk(id)
-		"matthews": show_panel("THOMAS MATTHEWS","This department works on facts, Morgan. Lundy is overseeing the review. Keep the custody records clear and take your verified finding back to Batista.",[action("End conversation",close_panel)])
-		"quinn": show_panel("JOEY QUINN","A missing sample, huh? Start with the transfer, then see what Masuka actually signed for. Paperwork has a way of making people nervous.",[action("End conversation",close_panel)])
-		"lundy": show_panel("FRANK LUNDY","I'm overseeing this review. Separate what you can prove from what you suspect, Morgan. A discrepancy is a starting point, not a verdict.",[action("End conversation",close_panel)])
-		"rita": show_panel("RITA","Long day? You can put the case down for a minute, Dexter. If something is still bothering you, your notebook is right there.",[action("End conversation",close_panel)])
+		"matthews": show_panel("THOMAS MATTHEWS",Lines.text("matthews_review"),[action("End conversation",close_panel)])
+		"quinn": show_panel("JOEY QUINN",Lines.text("quinn_hello"),[action("End conversation",close_panel)])
+		"lundy": show_panel("FRANK LUNDY",Lines.text("lundy_review"),[action("End conversation",close_panel)])
+		"rita": show_panel("RITA",Lines.text("rita_home")+"\n\n"+Lines.text("dexter_rita"),[action("End conversation",close_panel)])
 		"interview_door":
-			if not office.toggle_interview(): notify("Step clear of the door swing before opening or closing it.")
+			if office.toggle_interview(): audio.cue("doorClose_1" if is_zero_approx(office.get_node("InterviewDoor").rotation.y) else "door")
+			else: notify("Step clear of the door swing before opening or closing it.")
 		"go_home": show_panel("LEAVE MIAMI METRO", "Return to Dexter's apartment? Case progress and controls stay on this device.",[action("Go home",change_location.bind("apartment")),action("Stay at Metro",close_panel)])
 		"return_metro": change_location("metro")
 		"home_notes": show_notebook()
@@ -441,24 +877,42 @@ func progress(event: String) -> bool:
 	persist_case()
 	return true
 func persist_case() -> void:
-	save_warning = "" if state.save_to("user://case.json") else "Progress is session-only; storage write failed."
+	if not checkpoint_read_failures.is_empty():return
+	var ok: bool=state.save_to("user://case.json")
+	record_storage_result("case",ok)
+	save_warning = "" if ok else "Progress is session-only; storage write failed."
+# Optional R3 guidance belongs to the current work session, not the rest
+# of a player's investigation after they close the workstation.
+func forensic_hint_active() -> bool:
+	return location=="metro" and state.stage==5 and forensic_context and not forensics.submitted and is_instance_valid(player) and forensic_hint_anchor.distance_squared_to(player.position)<=9.0
+
+func current_hint_topic() -> String:
+	if forensic_hint_active():return "forensics"
+	if location=="swamp":return "swamp"
+	if location=="archive":return "archive"
+	if story.available(state,wetland):return "story"
+	return "case"
+
 func show_hint() -> void:
 	if not settings.hints_enabled: notify("Harry hints are disabled in Settings.");return
 	if is_instance_valid(harry):remove_child(harry);harry.queue_free()
 	harry=preload("res://scripts/harry_memory.gd").new();add_child(harry)
 	if not harry.appear(player):remove_child(harry);harry.queue_free();harry=null;notify("Step into a clear space for Harry to appear. His guidance is still available.")
-	if location=="metro" and state.stage==5 and forensic_context and not forensics.submitted:
+	var topic:=current_hint_topic()
+	if topic=="forensics":
 		show_panel("HARRY / LABORATORY LIMITS",forensics.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if story_flow.available() and location not in ["swamp","archive"]:
-		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if location=="swamp":
-		var hints=["Harry: Record what the cooler actually says. An empty container isn't a route for a sealed package.","Harry: The survey log is on the eastern platform. Observe Quinn and use the shrubs, or accept an escort if challenged.","Harry: Compare the protected tag with the independently dated retrieval entry. If you rushed an allegation, check the screening packet too."]
+	if topic=="story":
+		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier)+"\n\nNext: "+story_objective(),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
+	if topic=="swamp":
+		var hints=[Lines.text("harry_marsh_1"),Lines.text("harry_marsh_2"),Lines.text("harry_marsh_3")]
 		show_panel("HARRY / MARSH REVIEW",hints[hint_tier],[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if location=="archive":show_panel("HARRY / COVER","Use real cover and the observer's facing. If he loses sight, he searches the last seen area.",[action("Thanks, Dad",close_panel)]);return
+	if topic=="archive":show_panel("HARRY / COVER",Lines.text("harry_cover"),[action("Thanks, Dad",close_panel)]);return
 	show_panel("HARRY MORGAN / MEMORY",state.hint(hint_tier),[action("Thanks, Dad",close_panel)])
 	hint_tier = mini(hint_tier+1,2)
 func notify(message: String) -> void:
 	toast.text = message
+	position_toast()
+	toast.visible = not message.is_empty() and not is_instance_valid(modal)
 	toast_seconds = 6.0
 func _input(event: InputEvent) -> void:
 	if transitioning:return
@@ -471,46 +925,152 @@ func _input(event: InputEvent) -> void:
 			close_cast_lineup()
 			get_viewport().set_input_as_handled()
 		return
+	# A recorded modal owns both halves of the skip key, including held
+	# key repeats, so the GUI cannot interpret an extra Space as acceptance.
+	if event is InputEventKey and event.physical_keycode==KEY_SPACE and is_instance_valid(modal) and modal_speech_skip_reserved:
+		if event.pressed and not event.echo and audio.voice.playing:audio.cancel_voice()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_SPACE and audio.voice.playing and (is_instance_valid(modal) or KEY_SPACE not in settings.bindings.values()):
+			audio.cancel_voice()
+			get_viewport().set_input_as_handled()
+			return
 		if not pending_binding.is_empty():
 			var key: int = event.physical_keycode
 			var target := pending_binding
 			pending_binding = ""
-			if key == KEY_ESCAPE: show_bindings("Change cancelled.")
-			elif event.ctrl_pressed or event.alt_pressed or event.meta_pressed: show_bindings("System shortcuts cannot be assigned.")
-			else: show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is used, reserved, or could not be saved.")
+			if key == KEY_ESCAPE: show_bindings("Change cancelled.",bindings_page)
+			elif event.ctrl_pressed or event.alt_pressed or event.meta_pressed: show_bindings("System shortcuts cannot be assigned.",bindings_page)
+			else: show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is used, reserved, or could not be saved.",bindings_page)
+			get_viewport().set_input_as_handled()
+			return
+		if scroll_modal_reader(event):
 			get_viewport().set_input_as_handled()
 			return
 		if event.physical_keycode == KEY_ESCAPE:
-			if playing: show_pause()
+			match active_dialog:
+				"PAUSED": close_panel()
+				"AUDIO SETTINGS", "KEYBINDINGS": show_settings()
+				"SETTINGS":
+					if playing: show_pause()
+					else: show_main_menu()
+				"ASSET CREDITS": show_about()
+				"ABOUT THE PREVIEW", "REOPEN THE CASE?", "ARCHIVE STEALTH EXERCISE": show_main_menu()
+				_:
+					if playing: show_pause()
 			get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
 	if transitioning or not playing or is_instance_valid(modal) or is_instance_valid(cast_review) or is_instance_valid(forensic_screen): return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and player.active:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event.is_action_pressed("interact"):
 		var hit: Dictionary = player.focus_hit()
 		if not hit.is_empty(): interact(hit.id)
 		else: failed_interactions += 1
 	if event.is_action_pressed("notebook"): show_notebook()
 	if event.is_action_pressed("hint"): show_hint()
+# The notebook compares accounts; the physical apartment notes handle
+# assessment and preparation. The callback introduces each valid source.
+func story_objective() -> String:
+	var home:=location=="apartment"
+	if story.ended:return "Case complete. Free to revisit your records."
+	if not story.outcome.is_empty():
+		if "batista" not in story.reactions:return "Return to Miami Metro to speak to Batista." if home else "Speak to Batista about the interview."
+		if "rita" not in story.reactions:return "Check in with Rita." if home else "Return home and check in with Rita."
+		return "Open your personal notes to close the evening." if home else "Return home to review your personal notes."
+	if not story.approach.is_empty():
+		return "Return to Miami Metro for the arranged interview." if home else "Meet Quinn in the southeast interview room."
+	if story.compared:
+		if story.reviewed:return "Prepare for the interview in your personal notes." if home else "Return home to prepare for the interview in your personal notes."
+		return "Review your interpretation in your personal notes." if home else "Return home to review your interpretation in your personal notes."
+	if story.evidence.is_empty():return "Return to Miami Metro to check in with Batista." if home else "Check in with Batista about the follow-up."
+	if story.evidence.size()==story.definition.documents.size():return "Compare the collected accounts in the story notebook."
+	# Name the interaction targets, but not the contents or conclusions.
+	if home:
+		if "voicemail" not in story.evidence:return "Listen to the answering machine."
+		return "Return to Miami Metro for the remaining accounts."
+	if "trace_review" not in story.evidence:return "Review the retained record at the laboratory bench."
+	if "quinn_account" not in story.evidence:return "Speak with Quinn about the callback."
+	return "Return home to listen to the answering machine."
+
+func mission_status() -> String:
+	# Read the existing checkpoints; this display never changes the active
+	# objective, reveals uncollected records or selects an interpretation.
+	var controls := "[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
+	var title := "MIAMI METRO / THE MISSING SAMPLE"
+	var objective := ""
+	if location=="archive":
+		return "ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
+	if location=="swamp":
+		title="MILE NINE / FIELD FOLLOW-UP"
+		controls="[%s] Notebook%s / Esc Pause" % [settings.key_label("notebook")," / [%s] Harry" % settings.key_label("hint") if settings.hints_enabled else ""]
+		if wetland.completed:objective="Follow-up filed. Return when ready."
+		elif wetland.finding:objective="Return to Miami Metro to file the follow-up."
+		elif wetland.compared:
+			objective="Review the screening note before revising your finding." if wetland.premature and "screening" not in wetland.evidence else "Review your findings in the notebook."
+		elif "cooler_tag" in wetland.evidence and "survey_log" in wetland.evidence:objective="Compare the collected records in the field notebook."
+		else:objective="Review field records. West trail open; ask Quinn about bank access."
+	elif location=="apartment":
+		title="DEXTER'S APARTMENT"
+		if story.available(state,wetland):objective=story_objective()
+		else:objective="Review personal notes or return to Miami Metro."
+	elif story.available(state,wetland):
+		title="MIAMI METRO / THE SECOND SIGNATURE"
+		objective=story_objective()
+	elif state.stage==5:
+		title="MIAMI METRO / THE MISSING SAMPLE FILED"
+		if wetland.finding and not wetland.completed:objective="File the field follow-up with Batista."
+		elif wetland.lead_ready(state):objective="Review the Mile Nine travel briefing."
+		else:objective="Read the field-origin record on the laboratory bench."
+	elif state.accused and not state.corrected:
+		objective="Revisit the record before closing the case."
+	elif state.stage==4:objective="Submit your supported finding."
+	elif state.stage==3:objective="Review your comparisons in the notebook."
+	elif state.stage==0:objective="Begin with the case file."
+	else:objective="Gather records and compare them in the notebook."
+	if webkit_compatibility_mode:controls+="\nLook: "+keyboard_look_keys()+" / click game for mouse"
+	return title+"\n"+objective+"\n"+controls
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
 	if playing and not is_instance_valid(modal) and not is_instance_valid(cast_review) and not is_instance_valid(forensic_screen):
+		if forensic_context and not forensic_hint_active():
+			forensic_context=false
+			hint_tier=0
 		stalled += delta
 		search_distance += player.velocity.length()*delta
 	var hit: Dictionary = player.focus_hit() if player.active else {}
-	prompt.text = "[%s] %s" % [settings.key_label("interact"),hit.label] if not hit.is_empty() else ""
+	var next_prompt := "[%s] %s" % [settings.key_label("interact"),hit.label] if not hit.is_empty() else ""
+	if prompt.text != next_prompt:
+		prompt.text = next_prompt
+		layout_hud_label(prompt,800,200)
+		position_hud_overlays()
+	prompt.visible = not hit.is_empty()
 	crosshair.visible = player.active
-	status.text = ("DEXTER'S APARTMENT" if location == "apartment" else "MIAMI METRO") + " / THE MISSING SAMPLE\n[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
-	if location=="archive":status.text="ARCHIVE EXERCISE / "+("RETURN RECORD TO INTAKE" if social.exercise_carried else "SECURE THE DECOY RECORD")+"\nSouth intake is public. Beyond the line, use cover. Esc pauses."
-	if location=="swamp":status.text="MILE NINE / FIELD FOLLOW-UP\n[%s] Notebook / [%s] Harry / Esc Pause\nWest trail open. East survey bank closed." % [settings.key_label("notebook"),settings.key_label("hint")]
-	if location=="swamp" and office.initialized:office.update_audio(delta,player.active,settings.ambient_volume)
+	status.visible = player.active
+	var next_status := mission_status()
+	if status.text != next_status:
+		status.text = next_status
+		layout_hud_label(status,870,260)
+		if not voice_subtitle.text.is_empty(): position_toast()
+	if location=="swamp" and office.initialized:office.update_audio(delta,player.active,1.0)
+	audio.tick(delta,player.active,player.velocity.length()>.3,player.crouched,(location in ["archive","swamp"] and office.initialized and office.guard.awareness>10) or active_dialog.begins_with("INTERVIEW /"))
+	if voice_subtitle.text != audio.voice_caption:
+		voice_subtitle.text = audio.voice_caption
+		position_toast()
+	voice_subtitle.visible=not audio.voice_caption.is_empty()
 	browser_elapsed += delta
 	if browser_elapsed >= 0.1:
 		browser_elapsed = 0.0
 		sync_browser(active_dialog)
-	toast_seconds -= delta
+	# A readable document should not compete with the previous gameplay tip.
+	# Pause its remaining display time while reading, so warnings are not lost.
+	var reader_open := is_instance_valid(modal) or is_instance_valid(forensic_screen)
+	if not reader_open: toast_seconds -= delta
 	if toast_seconds <= 0: toast.text = ""
+	toast.visible = not reader_open and not toast.text.is_empty()
+	position_hud_overlays()
 
 func sync_browser(dialog: String) -> void:
 	active_dialog = dialog
@@ -533,7 +1093,9 @@ func sync_browser(dialog: String) -> void:
 	identified["live_nodes"]=get_tree().get_node_count()
 	identified["last_blocker"]=player.get_meta("last_blocker","")
 	identified["player_active"]=player.active
+	identified["browser_compatibility"]={"engine_family":browser_engine_family,"webkit_mode":webkit_compatibility_mode,"startup_msaa":browser_startup_msaa,"project_msaa":browser_project_msaa,"viewport_msaa":int(get_viewport().msaa_3d)}
 	identified["forensics"]=forensics.record()
+	identified["audio"]=audio.diagnostics()
 	identified["workstation"]=forensic_screen.snapshot() if is_instance_valid(forensic_screen) else {}
 	identified["performance"]={"draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),"primitives":Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),"objects":Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000,"static_bytes":Performance.get_monitor(Performance.MEMORY_STATIC),"video_bytes":Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)}
 	identified["doakes_visible"]=observer.sensor.can_see if is_instance_valid(observer) else false
@@ -554,14 +1116,18 @@ func change_location(destination: String) -> void:
 	if destination=="swamp" and not wetland.lead_ready(state):return
 	if transitioning:return
 	transitioning=true;player.active=false
+	forensic_context=false
+	hint_tier=0
 	if is_instance_valid(harry):remove_child(harry);harry.queue_free();harry=null
 	if is_instance_valid(routines):remove_child(routines);routines.queue_free();routines=null
+	audio.cue("door")
 	close_panel(false)
 	notify("Travelling to Mile Nine..." if destination=="swamp" else "Returning to "+destination.capitalize()+"...")
 	if is_instance_valid(observer):remove_child(observer);observer.queue_free();observer=null
 	remove_child(office)
 	office.queue_free()
 	location = destination
+	audio.set_room(location)
 	var scene_path="res://scripts/wetland.gd" if destination=="swamp" else "res://scripts/archive_exercise.gd" if destination=="archive" else "res://scripts/apartment.gd" if destination=="apartment" else "res://scripts/office.gd"
 	office = load(scene_path).new()
 	office.name="ArchiveExercise" if destination=="archive" else "Office" if destination=="metro" else "Apartment"
@@ -604,6 +1170,7 @@ func setup_detection() -> void:
 	detection_detail=Label.new();detection_detail.add_theme_font_size_override("font_size",16);detection_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;column.add_child(detection_detail)
 	detection_panel.visible=false
 func _physics_process(delta: float) -> void:
+	if not checkpoint_read_failures.is_empty():return
 	# A persisted narrative decision establishes scrutiny without replaying one-off penalties.
 	if story.rash:social.scrutiny=maxf(social.scrutiny,.5)
 	if story.outcome=="leverage":
@@ -650,11 +1217,18 @@ func update_detection(active: bool) -> void:
 		detection_text.text="DOAKES / %s / %d%%" % ["QUESTIONING" if social.question_pending else "SUSPICIOUS",roundi(social.suspicion)]
 		detection_detail.text="Scrutiny %.1f / 5. Explain your work or return to legitimate tasks." % social.scrutiny
 func persist_social() -> void:
-	social_warning="" if social.save_to() else "Suspicion/exercise changes are session-only; storage write failed."
+	if not checkpoint_read_failures.is_empty():return
+	var ok: bool=social.save_to()
+	record_storage_result("social",ok)
+	social_warning="" if ok else "Suspicion/exercise changes are session-only; storage write failed."
 	if not social_warning.is_empty():notify(social_warning)
 func open_forensics(page: String="records") -> void:
+	audio.cancel_voice(); audio.cue("computer" if page=="records" else "scope")
 	close_panel(false);close_forensics(false)
-	forensic_context=true;player.active=false;Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	forensic_context=location=="metro" and state.stage==5 and not forensics.submitted
+	forensic_hint_anchor=player.position
+	hint_tier=0
+	player.active=false;Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	forensic_screen=preload("res://scripts/forensic_workspace.gd").new()
 	canvas.add_child(forensic_screen);forensic_screen.initialize(self,forensics,page)
 	sync_browser("FORENSICS / "+page.to_upper())
@@ -663,36 +1237,40 @@ func close_forensics(resume_game: bool=true) -> void:
 	forensic_screen=null
 	if resume_game:close_panel()
 func persist_forensics() -> void:
-	forensic_warning="" if forensics.save_to() else "Laboratory findings are session-only; storage write failed."
+	if not checkpoint_read_failures.is_empty():return
+	var ok: bool=forensics.save_to()
+	record_storage_result("forensics",ok)
+	forensic_warning="" if ok else "Laboratory findings are session-only; storage write failed."
 	if not forensic_warning.is_empty():notify(forensic_warning);return
 	reconcile_forensic_consequences()
-func reconcile_forensic_consequences() -> void:
+func reconcile_forensic_consequences(persist_records: bool=true) -> void:
 	var changed:=false
 	for event in ["returned","corrected"]:
 		if (event=="returned" and not forensics.rejected) or (event=="corrected" and not forensics.corrected):continue
 		for id in ["batista","masuka"]:
 			changed=relationships.respond(id+":forensic_"+event,event=="corrected") or changed
-		if social.forensic_result(event):persist_social()
-	if changed:reactions.persist()
+		if social.forensic_result(event) and persist_records:persist_social()
+	if changed and persist_records:reactions.persist()
 func forensic_conversation(id: String) -> void:
 	var text: String
-	if forensics.corrected:text="The correction is filed beside the returned draft. Checking the reference and admitting the limit repairs trust; it doesn't erase the first report."
-	elif forensics.rejected:text="Color alone did not establish blood or deliberate substitution. Re-examine the packing reference and connect the packet labels to the photographs. Submit a correction, not a stronger accusation."
-	elif forensics.submitted:text="The R3 addendum supports sediment and packing trace consistent with the logged survey use. It cannot identify a handler or establish motive. The original custody and witness findings stand."
-	else:text={"masuka":"The retained R3 residue is on the optical bench. I kept T-19 packing stock as an independent comparison. A reference is useful only if you actually examine it.","batista":"Put observations before interpretations. I will accept an addendum with limits; don't reopen a settled allegation on color alone.","debra":"The field photographs and labels came from different records. Match the markings before assuming they're the same case item.","doakes":"I can check a documented examination, Morgan. If you send another unsupported conclusion around this department, I notice."}[id]
-	if id=="doakes" and forensics.rejected:text+=" Your unsupported lab draft increased my scrutiny." if not forensics.corrected else " Correcting the lab draft reduced immediate suspicion."
+	if forensics.corrected:text=Lines.text(id+"_lab_corrected")
+	elif forensics.rejected:text=Lines.text(id+"_lab_rejected")
+	elif forensics.submitted:text=Lines.text(id+"_lab_submitted")
+	else:text={"masuka":Lines.text("masuka_pending_lab"),"batista":Lines.text("batista_pending_lab"),"debra":Lines.text("debra_pending_lab"),"doakes":Lines.text("doakes_pending_lab")}[id]
+
 	show_panel(id.to_upper()+" / R3 ADDENDUM",text,[action("Review laboratory comparisons",open_forensics.bind("report")),action("End conversation",close_panel)])
 func discuss_doakes() -> void:
 	social.question_pending=true
 	var choices=[action("Brush off Doakes's question",answer_doakes.bind(false))]
 	if not state.evidence.is_empty():choices.push_front(action("Explain the recorded case work",answer_doakes.bind(true)))
 	choices.append(action("Return to conversation",talk.bind("doakes")))
-	show_panel("DOAKES / PROFESSIONAL SCRUTINY","You're drawing attention, Morgan. Give me facts, not a story.\n\nA documented explanation can calm the conversation. It does not erase an outstanding allegation or Batista's report requirements.",choices)
+	show_panel("DOAKES / PROFESSIONAL SCRUTINY",Lines.text("doakes_scrutiny")+"\n\nA documented explanation can calm the conversation. It does not erase an outstanding allegation or Batista's report requirements.",choices)
 func answer_doakes(explain_work: bool) -> void:
 	if explain_work and state.evidence.is_empty():return
 	social.answer(explain_work);persist_social()
-	show_panel("DOAKES / RESPONSE","Then keep your work in order. I'll be watching." if explain_work else "That's not an explanation. Next time, come prepared.",[action("End conversation",close_panel)])
+	show_panel("DOAKES / RESPONSE",Lines.text("doakes_satisfied") if explain_work else Lines.text("doakes_unsatisfied"),[action("End conversation",close_panel)])
 func exercise_brief() -> void:
+	if not checkpoint_read_failures.is_empty():show_main_menu();return
 	var text="OPTIONAL ARCHIVE OBSERVATION EXERCISE\n\nSecure the sealed decoy record at the north desk, then return it to intake in the south. Quinn is acting as the observer. South of the marked line is the public intake area. Beyond it, stay out of his sight: west cabinets give tall cover; east counters require timing and crouching. Watch his facing, break line of sight and use the existing peek/camera controls.\n\nAt 100% he alerts and follows his last sighting. If he reaches you, the exercise halts and you can retry. This does not change Missing Sample evidence or Batista trust. Patrols restart on entry; your record and any secured file remain saved."
 	if social.exercise_carried:text+="\n\nSaved objective: the decoy record is already secured. Return it to intake."
 	if social.exercise_completed:text+="\n\nPrevious completion recorded / "+("unobserved" if social.exercise_unobserved else "observed")
@@ -706,7 +1284,7 @@ func enter_exercise(retry: bool=false) -> void:
 func exercise_caught() -> void:
 	if social.exercise_caught:return
 	social.exercise_caught=true;social.exercise_carried=false;social.exercise_seen=true;social.exercise_catches+=1;social.dirty=true;persist_social()
-	show_panel("EXERCISE HALTED","Quinn: I saw you in the restricted archive and reached you. The decoy record is returned under supervision. This is an observation exercise, not an arrest. Review your cover and try a different approach.\n\nYour Missing Sample investigation is unchanged.",[action("Retry exercise",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])
+	show_panel("EXERCISE HALTED",Lines.text("quinn_training")+"\n\nYour Missing Sample investigation is unchanged.",[action("Retry exercise",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])
 func exercise_file() -> void:
 	if social.exercise_carried:
 		show_panel("RECORD SECURED","Return the sealed decoy record to intake at the south desk.",[action("Continue",close_panel)])
@@ -720,24 +1298,36 @@ func exercise_exit() -> void:
 	show_panel("EXERCISE COMPLETE","Intake logged the sealed decoy record.\n\n"+("Unobserved approach: no visual suspicion was recorded." if not social.exercise_seen else "Completed after observation. Try the other cover route for an unobserved result.")+"\n\nYour investigation and controls are unchanged.",[action("Try another approach",enter_exercise.bind(true)),action("Return to Miami Metro",change_location.bind("metro"))])
 
 func persist_wetland() -> void:
-	if not wetland.save_to():notify("Field notes are session-only; storage write failed.")
+	if not checkpoint_read_failures.is_empty():return
+	var ok: bool=wetland.save_to()
+	record_storage_result("wetland",ok)
+	if not ok:notify("Field notes are session-only; storage write failed.")
 func travel_brief() -> void:
 	if not wetland.lead_ready(state):
 		show_panel("FIELD TRAVEL / LEAD REQUIRED","Read the field-origin supplement on the west laboratory bench, together with the custody request and independent analysis. Establish why Mile Nine relates to B-17 before taking the trip.",[action("Stay at Metro",close_panel)]);return
 	show_panel("MILE NINE / FOLLOW-UP","The field supplement links B-17's collection site to an unverified empty cooler marked R3. Check the container against the survey record; this does not overturn the custody correction at Metro.\n\nA short trip takes you to the open western trail. Quinn holds the unstable eastern bank. Use cover if you enter it unobserved; if challenged, request an escort. You can return from the service boardwalk at any time.\n\nProgress saves at travel and discoveries. Reloading resumes at the safe access point, with records intact.",[action("Travel to Mile Nine",change_location.bind("swamp")),action("Stay at Metro",close_panel)])
 func show_wetland_notebook() -> void:
-	var text="CONFIRMED RECORDS / FIELD FOLLOW-UP\n"
-	for id in wetland.evidence:text+="\n"+wetland.definition.documents[id].fact+"\n"
-	text+="\nINTERPRETATIONS / NOT AUTOMATIC FACTS\n"
-	if wetland.compared:text+="The protected R3/C9 tag and independent retrieval log identify the same container before the Q442 dispatch. Consider whether this supports a dumped sample or an unrelated survey container.\n"
-	else:text+="The empty cooler is an unresolved lead. Match independent identifiers and dates before deciding.\n"
-	if wetland.premature:text+="Earlier dumping claim corrected after additional verification.\n" if wetland.finding else "Your early dumping claim needs correction: obtain the screening note before revising the finding. Quinn will require verification of any further claim.\n"
-	if wetland.finding:text+="Supported interpretation recorded: the survey cooler does not establish removal of Q442. Return to Batista for the follow-up report.\n"
-	if wetland.completed:text+="MILE NINE FOLLOW-UP FILED. Original Missing Sample outcome preserved.\n"
-	text+="\nBank approach: "+("supervised inspection" if wetland.escorted else "observed" if wetland.seen else "unobserved so far")
+	var sections: Array = []
+	var overview: Array = [notebook_row("%d recorded" % wetland.evidence.size(),"FOLLOW-UP FILED" if wetland.completed else "FIELD RECORD")]
+	overview.append(notebook_row("Bank approach: "+("supervised inspection" if wetland.escorted else "observed" if wetland.seen else "unobserved so far")))
+	if wetland.completed: overview.append(notebook_row("MILE NINE FOLLOW-UP FILED. Original Missing Sample outcome preserved."))
+	sections.append(notebook_section("FIELD STATUS",overview))
+	var records: Array = []
+	for id in wetland.evidence:
+		var document: Dictionary = wetland.definition.documents[id]
+		records.append(notebook_row(document.fact,document.title+" / "+document.date))
+	if records.is_empty(): records.append(notebook_row("No field evidence recorded."))
+	sections.append(notebook_section("CONFIRMED RECORDS / FIELD FOLLOW-UP",records))
+	var interpretations: Array = []
+	if wetland.compared: interpretations.append(notebook_row("The protected R3/C9 tag and independent retrieval log identify the same container before the Q442 dispatch. Consider whether this supports a dumped sample or an unrelated survey container.","RECORDED COMPARISON"))
+	else: interpretations.append(notebook_row("The empty cooler is an unresolved lead. Match independent identifiers and dates before deciding."))
+	if wetland.premature: interpretations.append(notebook_row("Earlier dumping claim corrected after additional verification." if wetland.finding else "Your early dumping claim needs correction: obtain the screening note before revising the finding. Quinn will require verification of any further claim."))
+	if wetland.finding: interpretations.append(notebook_row("Supported interpretation recorded: the survey cooler does not establish removal of Q442. Return to Batista for the follow-up report."))
+	sections.append(notebook_section("INTERPRETATIONS / NOT AUTOMATIC FACTS",interpretations))
 	var choices=[action("Compare cooler tag and survey log",compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland),action("Close notebook",close_panel)]
 	if location!="swamp":choices.append(action("Original Missing Sample notebook",show_notebook))
-	show_panel("MILE NINE / NOTEBOOK",text,choices,true)
+	if not reset_save_failures.is_empty():sections.append(notebook_section("LOCAL RECORD",[notebook_row(reset_storage_notice().strip_edges())]))
+	show_notebook_panel("MILE NINE / NOTEBOOK",sections,choices)
 func compare_wetland() -> void:
 	if wetland.compare():persist_wetland();show_wetland_notebook()
 	else:show_panel("COMPARISON NEEDS RECORDS","Examine the protected cooler tag and the survey retrieval log. Neither a track nor an empty container supplies both identifiers and dates.",[action("Back to field notebook",show_wetland_notebook)])
@@ -747,14 +1337,14 @@ func conclude_wetland() -> void:
 func premature_wetland() -> void:
 	if wetland.finding:show_wetland_notebook();return
 	wetland.premature=true;persist_wetland()
-	show_panel("UNSUPPORTED FIELD CLAIM","Quinn: An empty cooler isn't a sealed package. I need the tag checked against the retrieval log and the technician's screening note before I accept a correction. Your Metro report remains on record.\n\nYou can still investigate every clue and correct this finding.",[action("Review the field notebook",show_wetland_notebook)])
+	show_panel("UNSUPPORTED FIELD CLAIM",Lines.text("quinn_claim")+"\n\nYou can still investigate every clue and correct this finding.",[action("Review the field notebook",show_wetland_notebook)])
 func wetland_caught() -> void:
 	wetland.catches+=1;wetland.seen=true;wetland.escorted=true;persist_wetland()
 	office.guard.enabled=false
-	show_panel("QUINN / BANK CLOSURE","Morgan, this bank is under an erosion closure. Stay with me while you check the log. You're not under arrest, but I'm recording the unauthorized entry.\n\nThe survey log remains on the eastern field desk. No evidence is removed and your investigation stays available. You may also return to Metro and revisit later.",[action("Accept the supervised inspection",close_panel)])
+	show_panel("QUINN / BANK CLOSURE",Lines.text("quinn_bank")+"\n\nThe survey log remains on the eastern field desk. No evidence is removed and your investigation stays available. You may also return to Metro and revisit later.",[action("Accept the supervised inspection",close_panel)])
 func request_wetland_escort() -> void:
 	wetland.escorted=true;persist_wetland();office.guard.enabled=false;close_panel()
 func submit_wetland() -> void:
 	if not wetland.finding or location!="metro":return
 	wetland.completed=true;persist_wetland()
-	show_panel("MILE NINE / FOLLOW-UP FILED","Batista: The R3 tag and survey log identify an earlier environmental sample. This cooler does not establish a route for Q442; keep this comparison with the original custody review. We'll retain the field screening for confirmation. You checked the apparent contradiction rather than inventing a route.\n\nMILE NINE FOLLOW-UP COMPLETE.\nThe original Missing Sample case and any trust correction remain unchanged.\n\nBatista: There is a separate callback about a second signature. Speak to me when your custody report is also closed.",[action("End conversation",close_panel)])
+	show_panel("MILE NINE / FOLLOW-UP FILED",Lines.text("batista_field")+"\n\nMILE NINE FOLLOW-UP COMPLETE.\nThe original Missing Sample case and any trust correction remain unchanged.\n\n"+Lines.text("batista_field_callback"),[action("End conversation",close_panel)])

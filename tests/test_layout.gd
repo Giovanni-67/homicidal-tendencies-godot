@@ -9,6 +9,14 @@ func verify() -> void:
 	var office=load("res://scripts/office.gd").new();root.add_child(office)
 	await physics_frame;await physics_frame
 	check(get_nodes_in_group("static_prop_batch").size()>0,"Repeated Metro props use bounded static batches")
+	for spec in [["lab_west_front",30],["lab_rear_front",12],["lab_upper_front",8]]:
+		var fronts:=get_nodes_in_group(spec[0])
+		check(fronts.size()==spec[1],"Lab cabinetry has a complete, consistently fitted front: "+spec[0])
+		for front in fronts:
+			check(front is MeshInstance3D and front.get_node_or_null("Solid")==null,"Cabinet trim is cosmetic and must not change movement or interactions")
+			if spec[0]=="lab_west_front":
+				var a: AABB=front.global_transform*front.get_aabb()
+				check(a.position.z>=-7.5 and a.end.z<=5.5 and a.end.y<.92 and a.position.y>=.15,"West fronts remain supported by the original 13m cabinet body")
 	var contents: Array[String]=[]
 	for board in get_nodes_in_group("purpose_board"):
 		var content: String=board.get_meta("content")

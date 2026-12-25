@@ -29,12 +29,64 @@ func verify() -> void:
 	var space=swamp.get_world_3d().direct_space_state
 	var bark_batches:=0
 	var leaf_batches:=0
+	var water_surfaces:=0
+	var reed_batches:=0
+	var backdrop_batches:=0
+	var backdrop_triangles:=0
+	var water_material: ShaderMaterial
 	for child in swamp.get_children():
+		if child is MeshInstance3D and child.get_meta("surface_kind","")=="marsh_water":
+			water_surfaces+=1
+			check(child.mesh is BoxMesh and child.mesh.size.is_equal_approx(Vector3(12,.012,35.8)) and child.get_child_count()==0,"Water stays shallow, opaque geometry without collision")
+			check(child.material_override is ShaderMaterial,"Water retains the shared ripple shader")
+			var shader: ShaderMaterial=child.material_override
+			if water_material==null:water_material=shader
+			check(shader==water_material and is_equal_approx(float(shader.get_shader_parameter("ripple_strength")),.035) and is_equal_approx(float(shader.get_shader_parameter("sky_reflection")),.63),"Both water surfaces share bounded ripple and reflection settings")
 		if child is MultiMeshInstance3D:
 			var color: Color=child.material_override.albedo_color
 			if color==Color("65533c"):bark_batches+=1
 			if color==Color("3e552f"):leaf_batches+=1
+			if child.get_meta("vegetation_kind","")=="grass_leafsLarge":
+				reed_batches+=1
+				check(child.multimesh.instance_count==190 and child.get_child_count()==0 and child.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"New shoreline reeds remain decoration in the existing non-solid batch")
+			if child.get_meta("backdrop_layer",false):
+				backdrop_batches+=1
+				var multi: MultiMesh=child.multimesh
+				var geometry:=multi.mesh.surface_get_arrays(0)
+				var elements: PackedInt32Array=geometry[Mesh.ARRAY_INDEX]
+				var points: PackedVector3Array=geometry[Mesh.ARRAY_VERTEX]
+				backdrop_triangles+=int((elements.size() if not elements.is_empty() else points.size())/3.0)*multi.instance_count
+				check(child.get_meta("vegetation_kind","")=="tree_oak_dark" and multi.instance_count==36 and child.get_child_count()==0 and child.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Distant hammock uses existing lightweight trees without physics or shadow draws")
 	check(bark_batches>=2 and leaf_batches>=2,"Bark and leaves retain separate surface materials in both tree families")
+	check(water_surfaces==2 and reed_batches>0,"Wetland polish adds no layered water surfaces")
+	check(backdrop_batches>0 and backdrop_batches<=3 and backdrop_triangles<=7200,"Distant canopy stays within its small draw and triangle budget")
+	# The headless renderer need not retain GPU instance transforms; verify the
+	# same placement data supplied to each batch instead.
+	var exterior:=true
+	for placement in swamp.distant_hammock_placements():
+		if absf(placement.origin.x)<19.0 and absf(placement.origin.z)<23.0:exterior=false
+	check(exterior,"Distant trees remain well outside the authored marsh enclosure")
+	var skirt:=swamp.get_node_or_null("MarshDistantGround") as MeshInstance3D
+	check(skirt!=null and skirt.get_child_count()==0 and skirt.position.y+skirt.mesh.size.y/2.0<-.02 and skirt.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Distant ground is visual-only and below the existing shallow bed")
+	var margins:=swamp.get_node_or_null("MarshBankMargins") as MeshInstance3D
+	check(margins!=null,"Mile Nine has modeled shoreline margins")
+	if margins!=null:
+		check(margins.mesh.get_surface_count()==1 and margins.get_child_count()==0 and margins.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Both banks and the center margin share one non-solid, shadow-free surface")
+		var arrays:=margins.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+		var ink: PackedColorArray=arrays[Mesh.ARRAY_COLOR]
+		var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+		var all_up:=true
+		for normal in normals:
+			if normal.y<.65:all_up=false;break
+		check(vertices.size()<1400 and indices.size()<6000 and ink.size()==vertices.size() and all_up,"Shore profiles remain small, colored and front-facing from the trail")
+		var bounds:=margins.mesh.get_aabb()
+		check(bounds.position.y<0 and bounds.end.y>.05 and bounds.end.y<.16,"Peat slopes meet the water instead of floating above the shallows")
+	var deck: StaticBody3D=swamp.get_node("ContinuousDeckCollision")
+	var deck_collision: CollisionShape3D=deck.get_child(0)
+	var deck_shape: BoxShape3D=deck_collision.shape
+	check(deck.position.is_equal_approx(Vector3(0,0,10.37)) and deck_shape.size.is_equal_approx(Vector3(2.4,.3,7.46)) and deck.collision_layer==17,"Existing boardwalk collision is unchanged")
 	var ground=PhysicsRayQueryParameters3D.create(Vector3(0,2,12),Vector3(0,-1,12),1)
 	check(not space.intersect_ray(ground).is_empty(),"Arrival boardwalk has solid collision")
 	var cover=PhysicsRayQueryParameters3D.create(Vector3(5.3,.8,-4),Vector3(5.3,.8,-9),16)

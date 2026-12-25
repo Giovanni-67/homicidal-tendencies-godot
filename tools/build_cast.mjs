@@ -4,18 +4,34 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const modulePath=process.env.THREE_MODULE_PATH || path.resolve(root,'../homicidal-tendencies/node_modules/three/build/three.module.js');
-const T=await import(pathToFileURL(modulePath));
-const source=path.join(root,'art-source/cast'), output=path.join(root,'assets/cast');
+const args=process.argv.slice(2), mode=args[0]||'';
+if(!['','--prepare-edits','--portrait-audit','--portrait-trial'].includes(mode))throw Error('Unknown cast command; no output written');
+if(mode==='--prepare-edits'&&args.length!==1)throw Error('Unexpected cast build arguments');
+const source=path.join(root,'art-source/cast'), shipped=path.join(root,'assets/cast');
+let output=shipped;
 const meta=JSON.parse(fs.readFileSync(path.join(source,'manifest.json')));
 const prepareOnly=process.argv.includes('--prepare-edits');
 const profiles=JSON.parse(fs.readFileSync(path.join(source,'profiles.json')));
+const portrait=mode.startsWith('--portrait-'), subject=profiles.find(p=>p.id===args[1]);
+if(portrait&&!subject)throw Error('Pass one existing cast id: '+profiles.map(p=>p.id).join(', '));
+if(mode==='--portrait-audit'){
+  if(args.length!==2)throw Error('Usage: --portrait-audit <cast-id>');
+  const raw=fs.readFileSync(path.join(shipped,subject.id+'.glb')), doc=JSON.parse(raw.subarray(20,20+raw.readUInt32LE(12)));
+  console.log(JSON.stringify({id:subject.id,bytes:raw.length,rigJoints:doc.skins[0].joints.length,clips:doc.animations.map(a=>a.name),
+    runtimeBlendTargets:Math.max(0,...doc.meshes.flatMap(m=>m.primitives.map(p=>p.targets?.length||0))),
+    authoredMorphs:subject.morphs,availableOfflineMorphs:meta.shapes.morphs.length,sourceExpressionTargets:meta.shapes.morphs.filter(m=>m.name.startsWith('expr/')).length,
+    hair:subject.hair||null,hairColor:subject.hairColor||null,browColor:subject.browColor||null,hairScale:subject.hairShape||[1,1,1],hairSweepMm:subject.hairSweepMm||0,hairFringeLiftMm:subject.hairFringeLiftMm||0,hairTempleRecedeMm:subject.hairTempleRecedeMm||0,hairTailCompress:subject.hairTailCompress??1,hat:subject.hat||null,hatBandTint:subject.hatBandTint||null,rimlessGlasses:!!subject.rimlessGlasses,glassesColor:subject.glassesColor||null,cleanPoloCollar:!!subject.cleanPoloCollar},null,2));
+  process.exit(0);
+}
+const T=await import(pathToFileURL(modulePath));
 const shape=zlib.gunzipSync(fs.readFileSync(path.join(source,'inputs',meta.shapes.file)));
 const N=meta.vertexCount, V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const color=hex=>new T.Color(hex).toArray(), sha=b=>crypto.createHash('sha256').update(b).digest('hex');
-fs.mkdirSync(output,{recursive:true});
+if(!portrait)fs.mkdirSync(output,{recursive:true});
 const decodedPlanes=new Map();
 function plane(bits,offset,count){
 	const key=`${bits}/${offset}/${count}`;
@@ -116,6 +132,60 @@ function fabricUV(q){const uv=new Float32Array(q.pos.length/3*2);for(let i=0;i<u
 function normals(pos,indices){
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(pos,3));geom.setIndex(Array.from(indices));geom.computeVertexNormals();return geom.getAttribute('normal').array;
 }
+function tuckShoeUpper(shoe,trousers,profile){
+  const out=new Float32Array(shoe.pos),begin=profile.height*.060,full=profile.height*.075,margin=.012;
+  const legs={};
+  for(const sign of [-1,1]){
+    const triangles=[];for(let i=0;i<trousers.indices.length;i+=3){
+      const tri=[0,1,2].map(k=>{const j=trousers.indices[i+k]*3;return Array.from(trousers.pos.subarray(j,j+3))});
+      if(tri.some(v=>v[0]*sign<=0)||Math.max(...tri.map(v=>v[1]))<begin||Math.min(...tri.map(v=>v[1]))>profile.height*.15)continue;
+      triangles.push(tri);
+    }
+    legs[sign]=triangles;
+  }
+  let changed=0,peak=0;
+  const cross=(ax,az,bx,bz)=>ax*bz-az*bx;
+  for(let i=0;i<out.length;i+=3){
+    const [x,y,z]=out.subarray(i,i+3);if(y<=begin)continue;
+    const segments=[];
+    for(const tri of legs[Math.sign(x)||1]){
+      const hits=[];
+      for(let k=0;k<3;k++){
+        const a=tri[k],b=tri[(k+1)%3],ay=a[1]-y,by=b[1]-y;
+        if((ay<=0&&by>0)||(by<=0&&ay>0)){
+          const t=ay/(ay-by);hits.push([a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t]);
+        }
+      }
+      if(hits.length===2)segments.push(hits);
+    }
+    if(!segments.length)continue;
+    const pts=segments.flat(),cx=(Math.min(...pts.map(v=>v[0]))+Math.max(...pts.map(v=>v[0])))*.5,
+      cz=(Math.min(...pts.map(v=>v[1]))+Math.max(...pts.map(v=>v[1])))*.5;
+    const radius=Math.hypot(x-cx,z-cz);if(radius<1e-8)continue;
+    const dx=(x-cx)/radius,dz=(z-cz)/radius;
+    let hit=Infinity;
+    for(const [a,b] of segments){
+      const ex=b[0]-a[0],ez=b[1]-a[1],ax=a[0]-cx,az=a[1]-cz,den=cross(dx,dz,ex,ez);
+      if(Math.abs(den)<1e-10)continue;
+      const r=cross(ax,az,ex,ez)/den,t=cross(ax,az,dx,dz)/den;
+      if(r>0&&t>=0&&t<=1)hit=Math.min(hit,r);
+    }
+    if(!Number.isFinite(hit))continue;
+    const t=Math.min(1,(y-begin)/(full-begin)),smooth=t*t*(3-2*t),move=Math.max(0,radius-Math.max(.012,hit-margin))*smooth;
+    if(move<=1e-7)continue;
+    out[i]=x-dx*move;out[i+2]=z-dz*move;changed++;peak=Math.max(peak,move);
+  }
+  const oldN=normals(shoe.pos,shoe.indices),newN=normals(out,shoe.indices);
+  for(let i=0;i<out.length;i+=3)if(out[i+1]<=begin)newN.set(oldN.subarray(i,i+3),i);
+  // Reproducible fit must leave soles planted and touch only a bounded upper region.
+  if(!changed||peak>.016||profile.outfit!=='male_casualsuit01'||profile.shoes!=='shoes02')throw Error('Unsupported or excessive shoe-upper fit: '+profile.id);
+  for(let i=0;i<out.length;i+=3){
+    if(out[i+1]!==shoe.pos[i+1]||Math.hypot(out[i]-shoe.pos[i],out[i+2]-shoe.pos[i+2])>.016)throw Error('Shoe fit changed planted height or exceeded limit');
+    if(out[i+1]<=begin&&[0,1,2].some(k=>out[i+k]!==shoe.pos[i+k]||newN[i+k]!==oldN[i+k]))throw Error('Shoe fit changed sole geometry');
+  }
+  console.log(JSON.stringify({cuffFit:profile.id,changed,peakMm:peak*1000,preserveUntil:begin,marginMm:margin*1000}));
+  return {...shoe,pos:out,normal:newN};
+}
 function indices(values){let max=0;for(const value of values)max=Math.max(max,value);return max>65535?new Uint32Array(values):new Uint16Array(values);}
 function part(pos,uv,j,w,index,material,normal){
   const weights=new Float32Array(w);for(let i=0;i<w.length;i+=4){const sum=w[i]+w[i+1]+w[i+2]+w[i+3]||1;for(let k=0;k<4;k++)weights[i+k]/=sum;}
@@ -170,6 +240,26 @@ function generate(profile){
   const visible=[];for(let i=0;i<bodyI.length;i+=3)if(![0,1,2].some(k=>covered(bodyI[i+k])))visible.push(bodyI[i],bodyI[i+1],bodyI[i+2]);
   const paintSkin=profile.beard||profile.scalpClean||profile.id==='doakes'||profile.id==='masuka';
   parts.push(part(pos,bodyUV,bodyJ,bodyW,visible,material('skin',(paintSkin?profile.id+'_skin':profile.skin)+'.webp',profile.skinTint||'#ffffff')));
+  if(profile.blinkTarget){
+    // Opt-in per reviewed cast profile: bilateral pinned eyelid-closure
+    // targets on the fitted skin only. Preserve rest geometry and rig,
+    // combine deltas into one named target with a neutral default.
+    const variant=structuredClone(profile);
+    variant.morphs['expr/eye-left-closure']=1;
+    variant.morphs['expr/eye-right-closure']=1;
+    const closed=shaped(variant),closedPos=new Float32Array(pos.length),delta=new Float32Array(pos.length);
+    let affected=0,max=0,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    for(let i=0;i<bodyMap.length;i++){
+      closedPos.set(closed.subarray(bodyMap[i]*3,bodyMap[i]*3+3),i*3);
+      const k=i*3;for(let a=0;a<3;a++)delta[k+a]=closedPos[k+a]-pos[k+a];
+      const d=Math.hypot(delta[k],delta[k+1],delta[k+2]);
+      if(d>1e-7){affected++;max=Math.max(max,d);for(let a=0;a<3;a++){lo[a]=Math.min(lo[a],pos[k+a]);hi[a]=Math.max(hi[a],pos[k+a]);}}
+    }
+    if(!affected||max>.02||lo[1]<profile.height*.9||Math.max(Math.abs(lo[0]),Math.abs(hi[0]))>.10)throw Error('Blink morph is not localized to the fitted eye region');
+    const normal=normals(closedPos,visible),diffNormal=new Float32Array(normal.length);
+    for(let i=0;i<normal.length;i++)diffNormal[i]=normal[i]-parts[0].normal[i];
+    parts[0].blink={delta,diffNormal};
+  }
   if(profile.suit||profile.dress){
     parts.push(part(outfit.pos,profile.pattern?fabricUV(outfit):outfit.uv,outfit.j,outfit.w,outfit.indices,material(profile.suit?'formal-suit':'dress',profile.pattern?profile.pattern+'.webp':profile.whiteTop?outfit.record.texture.replace('.webp','_white.webp'):outfit.record.texture,'#ffffff')));
   }else{
@@ -183,14 +273,127 @@ function generate(profile){
   const eyesMaterial=material('eyes',(profile.eyes||'brown')+'.webp','#ffffff',true);eyesMaterial.alphaMode='BLEND';
   attach('high-poly',eyesMaterial);
   const brow=profile.id==='debra'?'eyebrow003':'eyebrow002';attach(brow,material('eyebrows',proxy(brow).record.texture,profile.browColor||profile.hairColor||'#514436',true));
-  attach(profile.shoes||'shoes02',material('shoes',shoes.record.texture,'#55504b'));
+  if(profile.trouserShoeFit){
+    const q=tuckShoeUpper(shoes,lower,profile);
+    parts.push(part(q.pos,q.uv,q.j,q.w,q.indices,material('shoes',q.record.texture,'#55504b'),q.normal));
+  }else attach(profile.shoes||'shoes02',material('shoes',shoes.record.texture,'#55504b'));
   if(profile.hair){
     const hair=fitted(profile.hair,p);let index=hair.indices;
     if(profile.hairShape)for(let i=0;i<hair.pos.length;i+=3){hair.pos[i]*=profile.hairShape[0];hair.pos[i+1]=profile.height*.94+(hair.pos[i+1]-profile.height*.94)*profile.hairShape[1];hair.pos[i+2]*=profile.hairShape[2];}
+    // Long hair proxy lengths are editable independently of the scalp fit.
+    // Compress only the hanging portion below jaw/neck; preserve its texture,
+    // vertex skinning and the fitted head/part mesh.
+    if(profile.hairTailCompress!==undefined){
+      const anchor=profile.height*.86,factor=profile.hairTailCompress;
+      const upper=meta.bones.findIndex(b=>b.name.endsWith(':Spine2'));
+      const low=new Set(meta.bones.map((b,i)=>/:(Hips|Spine|Spine1|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg)$/.test(b.name)?i:-1).filter(i=>i>=0));
+      // Sample the fitted shirt's rear envelope in its bind pose. The
+      // compressed tail should follow the upper back, not retain the old
+      // waist-level depth or break through the garment.
+      const rearTriangles=[];
+      if(factor<.85)for(let k=0;k<outfit.indices.length;k+=3){
+        const [a,b,c]=Array.from(outfit.indices.subarray(k,k+3),i=>i*3);
+        const ax=outfit.pos[a],ay=outfit.pos[a+1],az=outfit.pos[a+2],bx=outfit.pos[b],by=outfit.pos[b+1],bz=outfit.pos[b+2],cx=outfit.pos[c],cy=outfit.pos[c+1],cz=outfit.pos[c+2];
+        if(Math.max(ay,by,cy)<profile.height*.69||Math.min(ay,by,cy)>anchor||Math.min(az,bz,cz)>-.02)continue;
+        const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+        if(Math.abs(den)>1e-9)rearTriangles.push([ax,ay,az,bx,by,bz,cx,cy,cz,den]);
+      }
+      const rearAt=(x,y)=>{
+        let rear=Infinity;
+        for(const [ax,ay,az,bx,by,bz,cx,cy,cz,den] of rearTriangles){
+          const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den,w=1-u-v;
+          if(u>=0&&v>=0&&w>=0)rear=Math.min(rear,u*az+v*bz+w*cz);
+        }
+        return rear;
+      };
+      // Fitted waist-length hair can carry hip/thigh/lower-spine weights.
+      // Once the ends sit at the shoulder, those joints must stop driving them.
+      hair.j=new Float32Array(hair.j);hair.w=new Float32Array(hair.w);
+      for(let i=0;i<hair.pos.length;i+=3){
+        const d=anchor-hair.pos[i+1];if(d<=0)continue;
+        const t=Math.min(1,d/.06),smooth=t*t*(3-2*t);
+        hair.pos[i+1]+=d*(1-factor)*smooth;
+        if(factor<.85){
+          if(hair.pos[i+2]<-.02){
+            const rear=rearAt(hair.pos[i],hair.pos[i+1]);
+            const depth=hair.pos[i+2],cap=-profile.height*(.044+.018*Math.min(1,(anchor-hair.pos[i+1])/.15));
+            // Gradually taper the old swept-back width even between garment
+            // triangles, but never move the fitted hair inside a sampled shirt.
+            const target=Number.isFinite(rear)?Math.min(rear-.004,Math.max(cap,rear-.027,depth)):Math.max(cap,depth);
+            hair.pos[i+2]=depth+(target-depth)*smooth;
+          }
+          const start=i/3*4,weights=new Map();
+          for(let k=0;k<4;k++){
+            const j=hair.j[start+k],w=hair.w[start+k],joint=low.has(j)?upper:j;
+            if(w>0)weights.set(joint,(weights.get(joint)||0)+w);
+          }
+          const entries=[...weights.entries()].sort((a,b)=>b[1]-a[1]);
+          for(let k=0;k<4;k++){hair.j[start+k]=entries[k]?.[0]||0;hair.w[start+k]=entries[k]?.[1]||0;}
+        }
+      }
+    }
+    // Signed model-space sweep in mm. Keep nape/ear roots anchored; deform the
+    // upper front of the existing hair cards together (no new cards or textures).
+    if(profile.hairSweepMm||profile.hairFringeLiftMm){
+      let ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity,xmax=0;
+      for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
+        ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);xmax=Math.max(xmax,Math.abs(x));}
+      const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+      const sweep=(profile.hairSweepMm||0)/1000, lift=(profile.hairFringeLiftMm||0)/1000;
+      for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
+        const mask=ease(((y-ymin)/(ymax-ymin||1)-.40)/.34)*ease(((z-zmin)/(zmax-zmin||1)-.38)/.38);
+        const lateral=x/(xmax||1), edge=1-ease((Math.abs(lateral)-.55)/.45);
+        hair.pos[i]+=sweep*mask*edge;
+        hair.pos[i+1]-=sweep*lateral*.9*mask*edge;
+        // Lift the hanging front fringe without moving the temples, nape, or crown.
+        const yn=(y-ymin)/(ymax-ymin||1), zn=(z-zmin)/(zmax-zmin||1);
+        const fringe=ease((zn-.58)/.26)*ease((yn-.17)/.24)*(1-ease((yn-.64)/.29))*(1-ease((Math.abs(lateral)-.70)/.30));
+        hair.pos[i+1]+=lift*fringe;
+      }
+    }
     if(profile.recedingHair){const kept=[];for(let i=0;i<index.length;i+=3){const ids=[index[i],index[i+1],index[i+2]],x=ids.reduce((s,v)=>s+Math.abs(hair.pos[v*3]),0)/3,y=ids.reduce((s,v)=>s+hair.pos[v*3+1],0)/3,z=ids.reduce((s,v)=>s+hair.pos[v*3+2],0)/3;if(!(x<.045&&z>.10&&y<profile.height-.08))kept.push(...ids);}index=new Float32Array(kept);}
+    // Raise the front temples while retaining the central hairline, ear roots
+    // and rear crown. Pull toward the curved scalp rather than opening a hole.
+    if(profile.hairTempleRecedeMm){
+      const t=profile.hairTempleRecedeMm/1000,ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+      let ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity,xmax=0;
+      for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
+        ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);xmax=Math.max(xmax,Math.abs(x));}
+      for(let i=0;i<hair.pos.length;i+=3){const [x,y,z]=hair.pos.subarray(i,i+3);
+        const nx=Math.abs(x)/(xmax||1),ny=(y-ymin)/(ymax-ymin||1),nz=(z-zmin)/(zmax-zmin||1);
+        const mask=ease((nx-.18)/.36)*(1-ease((nx-.79)/.21))*ease((nz-.56)/.27)*ease((ny-.36)/.22)*(1-ease((ny-.73)/.23));
+        hair.pos[i]+=Math.sign(x)*t*.16*mask;
+        hair.pos[i+1]+=t*mask;
+        hair.pos[i+2]-=t*.40*mask;
+      }
+    }
     parts.push(part(hair.pos,hair.uv,hair.j,hair.w,index,material('hair',hair.record.texture,profile.hairColor,true)));
   }
-  if(profile.hat){const hat=fitted(profile.hat,p);if(profile.hatShape)for(let i=0;i<hat.pos.length;i+=3){hat.pos[i]*=profile.hatShape[0];hat.pos[i+2]*=profile.hatShape[2];}parts.push(part(hat.pos,hat.uv,hat.j,hat.w,hat.indices,material('hat',hat.record.texture,profile.hatColor||'#ffffff')));}
+  if(profile.hat){
+    const hat=fitted(profile.hat,p);if(profile.hatShape)for(let i=0;i<hat.pos.length;i+=3){hat.pos[i]*=profile.hatShape[0];hat.pos[i+2]*=profile.hatShape[2];}
+    const mat=material('hat',hat.record.texture,profile.hatColor||'#ffffff');
+    if(profile.hatBandTint){
+      // Color an actual strip of the fitted crown, not a second floating hat
+      // or ribbon. Split existing triangles at the two band edges, retaining
+      // UVs and skinned weights, then put all sections in one hat mesh.
+      let ymin=Infinity,ymax=-Infinity;
+      for(let i=1;i<hat.pos.length;i+=3){ymin=Math.min(ymin,hat.pos[i]);ymax=Math.max(ymax,hat.pos[i]);}
+      const lo=ymin+(ymax-ymin)*.22,hi=ymin+(ymax-ymin)*.43;
+      const sections=[clipGarment(hat,[[1,lo,-1]]),clipGarment(hat,[[1,lo,1],[1,hi,-1]]),clipGarment(hat,[[1,hi,1]])];
+      const pos=[],uv=[],j=[],w=[],idx=[],normal=[],tints=[],band=color(profile.hatBandTint);
+      for(let k=0;k<sections.length;k++){
+        const q=sections[k],start=pos.length/3;
+        pos.push(...q.pos);uv.push(...q.uv);j.push(...q.j);w.push(...q.w);
+        for(const i of q.indices)idx.push(i+start);
+        normal.push(...normals(q.pos,q.indices));
+        const tint=k===1?band:[1,1,1];for(let i=0;i<q.pos.length/3;i++)tints.push(...tint);
+      }
+      const q=part(new Float32Array(pos),new Float32Array(uv),new Float32Array(j),new Float32Array(w),idx,mat,new Float32Array(normal));
+      q.colors=new Float32Array(tints);parts.push(q);
+    }else{
+      parts.push(part(hat.pos,hat.uv,hat.j,hat.w,hat.indices,mat));
+    }
+  }
   const head=meta.bones.findIndex(b=>b.name.endsWith(':Head')),chest=meta.bones.findIndex(b=>b.name.endsWith(':Spine2'));
   const eyecenter=V();let en=0;for(let i=0;i<eye.pos.length;i+=3){eyecenter.add(V(eye.pos[i],eye.pos[i+1],eye.pos[i+2]));en++;}eyecenter.multiplyScalar(1/en);
   if(paintSkin){
@@ -204,12 +407,37 @@ function generate(profile){
     const dark=material('glasses-frame',null,profile.glassesColor||'#39332c');dark.pbrMetallicRoughness.metallicFactor=.55;
     const z=front(.035,eyecenter.y)+.012;
     for(const sign of [-1,1]){
-      parts.push(rigidGeometry(new T.TorusGeometry(1,.05,6,32),matrix(V(sign*.034,eyecenter.y,z),V(.031,.020,.016).multiplyScalar(profile.glassesScale||1)),head,dark));
-      const curve=new T.CatmullRomCurve3([V(sign*.064,eyecenter.y,z),V(sign*.075,eyecenter.y-.002,z-.035),V(sign*.074,eyecenter.y-.01,z-.075)]);
-      parts.push(rigidGeometry(new T.TubeGeometry(curve,10,.0014,5,false),new T.Matrix4(),head,dark));
+      if(profile.rimlessGlasses){
+        // Fine lens edge, small rounded-rectangle silhouette, no opaque lenses.
+        // All parts stay head-bound and use the same existing optical material.
+        const points=[];for(let i=0;i<32;i++){
+          const a=i*Math.PI/16,c=Math.cos(a),s=Math.sin(a);
+          points.push(V(sign*.032+Math.sign(c)*.0245*Math.pow(Math.abs(c),.64),
+            eyecenter.y+Math.sign(s)*.0127*Math.pow(Math.abs(s),.64),z));
+        }
+        const rim=new T.CatmullRomCurve3(points,true,'centripetal');
+        parts.push(rigidGeometry(new T.TubeGeometry(rim,32,.00055,6,true),new T.Matrix4(),head,dark));
+      }else{
+        parts.push(rigidGeometry(new T.TorusGeometry(1,.05,6,32),matrix(V(sign*.034,eyecenter.y,z),V(.031,.020,.016).multiplyScalar(profile.glassesScale||1)),head,dark));
+      }
+      let temple;
+      if(profile.rimlessGlasses){
+        // Locate the fitted ear rather than leaving the thin temple floating
+        // in front of it. Sample the lateral head/ear in the fitted eye band.
+        let ear=V(sign*.084,eyecenter.y,z-.118);
+        for(let i=0;i<pos.length;i+=3){const x=pos[i],y=pos[i+1],depth=pos[i+2];
+          if(sign*x>sign*ear.x&&Math.abs(y-eyecenter.y)<.026&&depth<z-.085&&depth>z-.16)ear=V(x,y,depth);
+        }
+        temple=[V(sign*.0565,eyecenter.y,z),V(ear.x-sign*.012,eyecenter.y+.001,z-.057),
+          V(ear.x-sign*.009,eyecenter.y+.003,ear.z+.008),V(ear.x-sign*.013,eyecenter.y-.014,ear.z-.012)];
+      }else{
+        temple=[V(sign*.064,eyecenter.y,z),V(sign*.075,eyecenter.y-.002,z-.035),V(sign*.074,eyecenter.y-.01,z-.075)];
+      }
+      const curve=new T.CatmullRomCurve3(temple);
+      parts.push(rigidGeometry(new T.TubeGeometry(curve,10,profile.rimlessGlasses?.00085:.0014,5,false),new T.Matrix4(),head,dark));
     }
-    const bridge=new T.CatmullRomCurve3([V(-.005,eyecenter.y+.003,z),V(0,eyecenter.y+.008,z-.002),V(.005,eyecenter.y+.003,z)]);
-    parts.push(rigidGeometry(new T.TubeGeometry(bridge,8,.0014,5,false),new T.Matrix4(),head,dark));
+    const half=profile.rimlessGlasses?.0075:.005,bridge=new T.CatmullRomCurve3([V(-half,eyecenter.y+.003,z),V(0,eyecenter.y+.008,z-.002),V(half,eyecenter.y+.003,z)]);
+    parts.push(rigidGeometry(new T.TubeGeometry(bridge,8,profile.rimlessGlasses?.001:.0014,5,false),new T.Matrix4(),head,dark));
   }
   function garmentFront(x,y){let best=Infinity,z=.1;for(let i=0;i<outfit.pos.length;i+=3){if(outfit.pos[i+2]<0)continue;const distance=(outfit.pos[i]-x)**2+(outfit.pos[i+1]-y)**2;if(distance<best){best=distance;z=outfit.pos[i+2];}}return z+.007;}
   if(profile.henley||profile.polo){
@@ -222,9 +450,19 @@ function generate(profile){
     parts.push(rigidGeometry(g,matrix(V(0,y,z)),chest,material('tie',null,profile.tieColor)));
   }
   if(profile.undershirt||profile.polo){
-    const uv=[],vertices=[],j=[],w=[],index=[];
-    for(let i=0;i<bodyI.length;i+=3){const tri=[bodyI[i],bodyI[i+1],bodyI[i+2]],c=tri.map(v=>V(pos[v*3],pos[v*3+1],pos[v*3+2])).reduce((s,v)=>s.add(v),V()).multiplyScalar(1/3);if(Math.abs(c.x)>.07||c.y<profile.height*.79||c.y>profile.height*(profile.polo?.855:.84)||c.z<.05)continue;for(const v of tri){index.push(vertices.length/3);vertices.push(pos[v*3],pos[v*3+1],pos[v*3+2]+.003);uv.push(0,0);j.push(...bodyJ.subarray(v*4,v*4+4));w.push(...bodyW.subarray(v*4,v*4+4));}}
-    if(index.length)parts.push(part(new Float32Array(vertices),new Float32Array(uv),j,w,index,material('undershirt',null,profile.polo?'#17476a':'#d9dcd1')));
+    if(profile.polo&&profile.cleanPoloCollar){
+      // A fitted inset should meet the opening with a cut edge, not the
+      // sawtooth perimeter of triangles selected only by their centroids.
+      const q=clipGarment({pos,uv:bodyUV,j:bodyJ,w:bodyW,indices:bodyI},[
+        [0,-.07,1],[0,.07,-1],[1,profile.height*.79,1],[1,profile.height*.847,-1],[2,.05,1]
+      ]);
+      for(let i=2;i<q.pos.length;i+=3)q.pos[i]+=.003;
+      if(q.indices.length)parts.push(part(q.pos,new Float32Array(q.pos.length/3*2),q.j,q.w,q.indices,material('undershirt',null,'#17476a')));
+    }else{
+      const uv=[],vertices=[],j=[],w=[],index=[];
+      for(let i=0;i<bodyI.length;i+=3){const tri=[bodyI[i],bodyI[i+1],bodyI[i+2]],c=tri.map(v=>V(pos[v*3],pos[v*3+1],pos[v*3+2])).reduce((s,v)=>s.add(v),V()).multiplyScalar(1/3);if(Math.abs(c.x)>.07||c.y<profile.height*.79||c.y>profile.height*(profile.polo?.855:.84)||c.z<.05)continue;for(const v of tri){index.push(vertices.length/3);vertices.push(pos[v*3],pos[v*3+1],pos[v*3+2]+.003);uv.push(0,0);j.push(...bodyJ.subarray(v*4,v*4+4));w.push(...bodyW.subarray(v*4,v*4+4));}}
+      if(index.length)parts.push(part(new Float32Array(vertices),new Float32Array(uv),j,w,index,material('undershirt',null,profile.polo?'#17476a':'#d9dcd1')));
+    }
   }
   if(profile.badge!=='none'){
     const neck=profile.badge==='neck_shield',hanging=profile.badge==='lanyard'||neck,forensic=profile.badge==='forensic',card=!neck&&(hanging||forensic);
@@ -258,7 +496,7 @@ function write(profile,parts,rig){
     const mat={...p.material,pbrMetallicRoughness:{...p.material.pbrMetallicRoughness}};
     if(mat.texture){let ti=images.findIndex(v=>v.uri==='textures/'+mat.texture);if(ti<0){ti=images.length;images.push({uri:'textures/'+mat.texture});textures.push({source:ti,sampler:0});}mat.pbrMetallicRoughness.baseColorTexture={index:ti};delete mat.texture;}
     const mi=materials.length;materials.push(mat);nodes.push({name:p.material.name,mesh:i,skin:0});
-    return {name:p.material.name,primitives:[{attributes:{POSITION:acc(p.pos,'VEC3'),NORMAL:acc(p.normal,'VEC3'),TEXCOORD_0:acc(p.uv,'VEC2'),JOINTS_0:acc(p.j,'VEC4'),WEIGHTS_0:acc(p.w,'VEC4')},indices:acc(p.index,'SCALAR'),material:mi}]};
+    return {name:p.material.name,...(p.blink?{weights:[0],extras:{targetNames:['Blink']}}:{}),primitives:[{attributes:{POSITION:acc(p.pos,'VEC3'),NORMAL:acc(p.normal,'VEC3'),TEXCOORD_0:acc(p.uv,'VEC2'),JOINTS_0:acc(p.j,'VEC4'),WEIGHTS_0:acc(p.w,'VEC4'),...(p.colors?{COLOR_0:acc(p.colors,'VEC3')}:{} )},indices:acc(p.index,'SCALAR'),material:mi,...(p.blink?{targets:[{POSITION:acc(p.blink.delta,'VEC3'),NORMAL:acc(p.blink.diffNormal,'VEC3')}]}:{})}]};
   });
   const inverse=new Float32Array(meta.bones.length*16);rig.world.forEach((m,i)=>inverse.set(m.clone().invert().elements,i*16));
   const skins=[{name:'Shared-Metro-Rig',joints:meta.bones.map((_,i)=>i),skeleton:0,inverseBindMatrices:acc(inverse,'MAT4')}];
@@ -280,6 +518,99 @@ function write(profile,parts,rig){
   let json=Buffer.from(JSON.stringify(doc));json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);const data=Buffer.concat([bin,Buffer.alloc((4-bin.length%4)%4)]),header=Buffer.alloc(20),binHeader=Buffer.alloc(8);header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(28+json.length+data.length,8);header.writeUInt32LE(json.length,12);header.writeUInt32LE(0x4e4f534a,16);binHeader.writeUInt32LE(data.length);binHeader.writeUInt32LE(0x004e4942,4);
   const out=Buffer.concat([header,json,binHeader,data]);if(!prepareOnly)fs.writeFileSync(path.join(output,profile.id+'.glb'),out);
   return {id:profile.id,name:profile.name,height:profile.height,role:profile.role,story_role:profile.story_role,cast_group:profile.cast_group,location:profile.location,path:'assets/cast/'+profile.id+'.glb',bytes:out.length,sha256:sha(out),triangles:parts.reduce((s,p)=>s+p.index.length/3,0),joints:meta.bones.length,clips:['Idle','Walk','Work','Review','Talk']};
+}
+// Single-character A/B for authoring. Never write under the project or refresh Godot imports.
+if(mode==='--portrait-trial'){
+  if(args.length<3)throw Error('Usage: --portrait-trial <cast-id> <morph-name>=<0..1> | hairProxy=id | hairScale=x,y,z | hairSweepMm=mm | hairFringeLiftMm=mm | hairTempleRecedeMm=mm | hairTailCompress=factor | hairTint=#RRGGBB | browTint=#RRGGBB | hatBandTint=#RRGGBB | rimlessGlasses=true | glassesTint=#RRGGBB | cleanPoloCollar=true | trouserShoeFit=true [more edits ...]');
+  const variant=structuredClone(subject), used=new Set();
+  for(const edit of args.slice(2)){
+    const match=/^([^=]+)=(.+)$/.exec(edit);
+    if(!match||used.has(match[1]))throw Error('Invalid or repeated edit: '+edit);
+    const [,name,value]=match;used.add(name);
+    if(name==='trouserShoeFit'){
+      if(subject.outfit!=='male_casualsuit01'||subject.shoes!=='shoes02'||!['true','false'].includes(value))throw Error('Shoe-upper fit requires the pinned trousers and shoes02 plus boolean trouserShoeFit');
+      variant.trouserShoeFit=value==='true';
+    }else if(name==='cleanPoloCollar'){
+      if(!subject.polo||!['true','false'].includes(value))throw Error('Collar trial requires an existing polo profile and a boolean cleanPoloCollar');
+      variant.cleanPoloCollar=value==='true';
+    }else if(name==='rimlessGlasses'){
+      if(!subject.glasses||!['true','false'].includes(value))throw Error('Rimless trial requires an existing glasses profile and a boolean rimlessGlasses');
+      variant.rimlessGlasses=value==='true';
+    }else if(name==='glassesTint'){
+      if(!subject.glasses||!/^#[0-9a-f]{6}$/i.test(value))throw Error('Glasses tint requires an existing glasses profile and #RRGGBB');
+      variant.glassesColor=value;
+    }else if(name==='hatBandTint'){
+      if(subject.hat!=='fedora01'||!/^#[0-9a-f]{6}$/i.test(value))throw Error('Hat band requires the pinned fedora01 and #RRGGBB');
+      variant.hatBandTint=value;
+    }else if(name==='hairTint'||name==='browTint'){
+      if(!/^#[0-9a-f]{6}$/i.test(value)||name==='hairTint'&&!subject.hair)throw Error('Tint requires an existing hair or brow material and #RRGGBB');
+      variant[name==='hairTint'?'hairColor':'browColor']=value;
+    }else if(name==='hairProxy'){
+      const record=meta.proxies.find(m=>m.id===value&&/^hair-/.test(path.basename(m.texture)));
+      if(!subject.hair||!record||!fs.existsSync(path.join(source,'prepared-textures',path.basename(record.texture,'.webp')+'.png')))throw Error('Hair proxy requires an existing hair mesh and a prepared pinned hair asset');
+      variant.hair=value;
+    }else if(name==='hairTailCompress'){
+      const factor=Number(value);
+      if(subject.hair!=='long01'||!value.trim()||!Number.isFinite(factor)||factor<.22||factor>1)throw Error('Tail compression requires the pinned long01 proxy and a .22..1 factor');
+      variant.hairTailCompress=factor;
+    }else if(name==='hairSweepMm'||name==='hairFringeLiftMm'||name==='hairTempleRecedeMm'){
+      const mm=Number(value), limit=name==='hairFringeLiftMm'?48:24;
+      if(!subject.hair||!value.trim()||!Number.isFinite(mm)||Math.abs(mm)>limit)throw Error('Hair edit requires a hair mesh and -'+limit+'..'+limit+' mm');
+      variant[name]=mm;
+    }else if(name==='hairScale'){
+      const scales=value.split(',').map(Number);
+      if(!subject.hair||scales.length!==3||!scales.every(n=>n>=.85&&n<=1.15))throw Error('Hair scales require a hair mesh and three values from .85 to 1.15');
+      variant.hairShape=scales;
+    }else{
+      if(!meta.shapes.morphs.some(m=>m.name===name)||!/^(head|chin|cheek|nose|mouth|eyes|eyebrows)\//.test(name))
+        throw Error('Not a pinned resting-face morph: '+name);
+      const n=Number(value);if(!value.trim()||!Number.isFinite(n)||n<0||n>1)throw Error('Invalid morph weight: '+edit);
+      variant.morphs[name]=n;
+    }
+  }
+  if(JSON.stringify(variant)===JSON.stringify(subject))throw Error('No profile change');
+  const temp=fs.realpathSync(os.tmpdir()), rel=path.relative(fs.realpathSync(root),temp);
+  if(!(rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel)))throw Error('Trial scratch directory must be outside the project');
+  output=fs.mkdtempSync(path.join(temp,'dexter-portrait-'));fs.mkdirSync(path.join(output,'textures'));
+  const baseline=generate(subject), disk=sha(fs.readFileSync(path.join(shipped,subject.id+'.glb')));
+  if(baseline.sha256!==disk)throw Error('Generated baseline differs from shipped asset; do not evaluate the trial. Scratch: '+output);
+  fs.renameSync(path.join(output,subject.id+'.glb'),path.join(output,'baseline.glb'));
+  const comparison=generate(variant);
+  if(comparison.sha256===baseline.sha256)throw Error('Variation did not change exported mesh');
+  fs.renameSync(path.join(output,subject.id+'.glb'),path.join(output,'trial.glb'));
+  const loadTrial=name=>{const bytes=fs.readFileSync(path.join(output,name)),len=bytes.readUInt32LE(12);
+    return {g:JSON.parse(bytes.subarray(20,20+len)),b:bytes.subarray(28+len)};};
+  const before=loadTrial('baseline.glb'),after=loadTrial('trial.glb');
+  const sameHair=variant.hair===subject.hair;
+  const hairUri=g=>{
+    const tex=g.materials.find(m=>m.name==='hair')?.pbrMetallicRoughness.baseColorTexture?.index;
+    return tex===undefined?null:g.images[g.textures[tex].source].uri;
+  };
+  const layout=g=>JSON.stringify([g.nodes.map(n=>[n.name,n.children,n.mesh,n.skin]),g.skins.map(s=>s.joints),
+    g.animations.map(a=>[a.name,a.channels]),g.meshes.map(m=>[m.name,m.primitives.map(p=>!sameHair&&g.materials[p.material].name==='hair'?'hair':used.has('hatBandTint')&&g.materials[p.material].name==='hat'?'hat':used.has('cleanPoloCollar')&&g.materials[p.material].name==='undershirt'?'undershirt':[g.accessors[p.indices].count,g.accessors[p.attributes.POSITION].count])]),
+    g.materials.map(m=>{
+      if((used.has('hairTint')&&m.name==='hair')||(used.has('browTint')&&m.name==='eyebrows')||(used.has('glassesTint')&&m.name==='glasses-frame')){
+        return {...m,pbrMetallicRoughness:{...m.pbrMetallicRoughness,baseColorFactor:'trial tint'}};
+      }
+      return m;
+    }),g.images.map(image=>!sameHair&&image.uri===hairUri(g)?'trial hair':image),
+    Object.entries(g.extras.textureHashes).filter(([k])=>sameHair||k!==hairUri(g))]);
+  if(layout(before.g)!==layout(after.g))throw Error('Trial altered cast structure, topology counts, materials, animation channels or texture dependencies');
+  const h=before.g.meshes.findIndex(m=>m.primitives.some(p=>before.g.materials[p.material].name==='hair'));let hairRegion=null;
+  if(h>=0&&sameHair){
+    const coords=d=>attr(d,d.g.meshes[h].primitives[0].attributes.POSITION),x=coords(before),y=coords(after);let peak=0,squared=0;
+    for(let i=0;i<x.length;i+=3){const mm=1000*Math.hypot(y[i]-x[i],y[i+1]-x[i+1],y[i+2]-x[i+2]);peak=Math.max(peak,mm);squared+=mm*mm;}
+    hairRegion={vertices:x.length/3,rmsMm:Math.sqrt(squared/(x.length/3)),maxMm:peak};
+  }
+  const base=shaped(subject), next=shaped(variant), visible=new Set(Array.from(bodyMap));
+  let max=0,sum=0,count=0;
+  for(const v of visible){const i=v*3;if(base[i+1]<subject.height*.86)continue;
+    const mm=1000*Math.hypot(next[i]-base[i],next[i+1]-base[i+1],next[i+2]-base[i+2]);max=Math.max(max,mm);sum+=mm*mm;count++;}
+  const report={id:subject.id,edits:args.slice(2),baseline:{sha256:disk,bytes:baseline.bytes,hair:subject.hair||null,texture:hairUri(before.g)},trial:{sha256:comparison.sha256,bytes:comparison.bytes,hair:variant.hair||null,texture:hairUri(after.g)},
+    headRegion:{vertices:count,rmsMm:Math.sqrt(sum/count),maxMm:max},hairRegion,triangles:comparison.triangles,joints:comparison.joints,clips:comparison.clips,
+    qualification:'Resting head region (top 14% of authored height); excludes hair. Existing textures reused, including any skin paint. Not a likeness score.'};
+  fs.writeFileSync(path.join(output,'comparison.json'),JSON.stringify(report,null,2)+'\n');
+  console.log('Scratch comparison:',output,'\n'+JSON.stringify(report,null,2));process.exit(0);
 }
 const results=profiles.map(generate);
 fs.writeFileSync(path.join(source,'skin-edits.json'),JSON.stringify(skinEdits));
