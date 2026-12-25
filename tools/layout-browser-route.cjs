@@ -14,7 +14,21 @@ module.exports=async({p,c,state,pick,go,turn,shot,out})=>{
  await turn(0,-.1);await go(0,3.05);await go(2,-6.6);await go(0,2.25);await view('offices',0,.02);
  if(!baseline){
   for(const [id,x,door] of [['matthews',0,2.25],['lundy',4.5,6.75]]){
-   await turn(0,-.1);await go(0,door);await go(2,-8.8);await go(0,x);await turn(0,0);await use();assert((await state()).dialog.toLowerCase().includes(id));await shot(id+'-workspace');await pick('End conversation');if(hosted){await go(0,x-.7);await turn(-.337,.15);await shot(id+'-interior');await turn(0,-.1);}await go(0,door);await go(2,-6.6);
+   await turn(0,-.1);await go(0,door);await go(2,-8.8);await go(0,x);await turn(0,id==='matthews'?-.55:0);
+   // Optional qualitative render review: sample a full idle cycle from the
+   // actual physical viewing point, then interrupt with a real conversation.
+   // Native imported-rig assertions prove head motion/contact quantitatively.
+   if(id==='matthews'&&process.argv.includes('--seated-review')){
+    for(let i=0;i<6;i++){await shot('matthews-seated-idle-'+i);await p.waitForTimeout(1950);}
+   }
+   await use();assert((await state()).dialog.toLowerCase().includes(id));await shot(id+'-workspace');await pick('End conversation');
+   if(id==='matthews'&&process.argv.includes('--seated-review')){
+    assert.equal((await state()).stage,before.stage);assert.deepEqual((await state()).evidence,before.evidence);
+    await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);
+    await fs.writeFile(path.join(out,'seated-review-results.json'),JSON.stringify({physicalInput:true,station:'matthews',idleFrameCount:6,conversationOpened:true,stagePreserved:true,scope:'qualitative actual browser pose frames and interaction; native rig measurements separate'},null,2));
+    console.log('SEATED COMMAND STATION: PHYSICAL VIEW AND CONVERSATION PASS');return;
+   }
+   if(hosted){await go(0,x-.7);await turn(-.337,.15);await shot(id+'-interior');await turn(0,-.1);}await go(0,door);await go(2,-6.6);
   }
   await turn(0,-.1);await go(0,3.05);await go(2,0);await go(0,-5.3);await go(0,-10);await go(2,-.5);await turn(Math.PI/2,-.28);await use();if((await state()).dialog==='LABORATORY / RETAINED RECORDS')await pick('Read original laboratory analysis');assert.match((await state()).dialog,/PAGE 1/);await shot('lab-record-access');while((await state()).choices.includes('Next page'))await pick('Next page');await pick('Record document and close');await go(0,-5.3);
  }

@@ -263,7 +263,14 @@ let local;try{
  for(const id of (wrong?['access','duty','transfer','lab','sample','file']:['lab','transfer','file','sample']))await doc(id);
  await npc('doakes');assert((await state()).choices.includes('Question the intact seal and route'));await pick('Ask what you personally observed');await pick('End conversation');
  if(wrong){await p.keyboard.press('j');await pick('File allegation: Voss deliberately diverted the sample');assert.equal((await state()).trust,0);await pick('Review notebook');await pick('Close notebook');}
- await p.keyboard.press('j');await pick('Compare dispatch and intake');await pick('Compare analysis and transport');
+ await p.keyboard.press('j');
+ await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).dialog==='CASE NOTEBOOK');
+ assert((await state()).body.includes('Compare dispatch and intake / READY (2 of 2 records)'));
+ assert((await state()).body.includes('Compare analysis and transport / READY (2 of 2 records)'));
+ await pick('Compare dispatch and intake');
+ assert((await state()).body.includes('Compare dispatch and intake / RECORDED (2 of 2 records)'));
+ await pick('Compare analysis and transport');
+ assert((await state()).body.includes('Compare analysis and transport / RECORDED (2 of 2 records)'));
  assert.match((await state()).body,/CONFIRMED RECORDS/);assert.match((await state()).body,/INTERPRETATIONS/);await shot('notebook');
  assert(!(await state()).body.includes('storage write failed'),'Successful checkpoint must not show a false save warning');
  await pick('Hypothesis: clerical error and authorized rerouting');await pick('Review notebook');await pick('Close notebook');
@@ -315,7 +322,11 @@ let local;try{
    await p.keyboard.press('c');await go(2,-12.5);await turn(Math.PI,-.06);
   }
   await p.keyboard.press('e');await p.waitForTimeout(300);assert.match((await state()).dialog,/SURVEY RETRIEVAL/);await pick('Next page');await pick('Record document and close');
-  await shot('wetland-survey-bank');await p.keyboard.press('j');await p.waitForTimeout(300);await pick('Compare cooler tag and survey log');await pick('Finding: unrelated survey container');
+  await shot('wetland-survey-bank');await p.keyboard.press('j');await p.waitForTimeout(300);
+  assert((await state()).body.includes('Compare cooler tag and survey log / READY (2 of 2 records)'));
+  await pick('Compare cooler tag and survey log');
+  assert((await state()).body.includes('Compare cooler tag and survey log / RECORDED (2 of 2 records)'));
+  await pick('Finding: unrelated survey container');
   assert((await state()).wetland.finding);await shot('wetland-deduction');await pick('Close notebook');
   if(!(await state()).wetland.escorted){await turn(0,-.1);await go(2,-14.3);assert.equal((await state()).wetland.seen,false,'Timed cover approach must remain unobserved');await go(0,0);await p.keyboard.press('c');}
   else {await turn(0,-.1);await go(0,0);}

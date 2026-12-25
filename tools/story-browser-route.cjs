@@ -33,7 +33,10 @@ module.exports=async function({p,c,state,choose,pick,go,turn,npc,doc,shot,out}){
   await turn(0,0);await go(2,.75);await go(0,4.5);await go(2,-.4);await use();assert.match((await state()).dialog,/QUINN/);await pick('Ask Quinn to explain the missing signature');await read();
   await turn(0,-.1);await go(2,.75);await go(0,-5.3);await go(2,0);await go(0,-10);await go(2,-.5);await turn(Math.PI/2,-.28);await use();await pick('Read the retained duplicate review');await read();await go(0,-5.3);await go(2,0);
   await home();await turn(0,-.1);await go(0,-4.8);await go(2,4.9);await turn(0,-.32);await use();await pick('Listen to Cruz\'s message');await read();
-  await p.keyboard.press('j');await pick('The Second Signature');await pick('Compare signature, timings and accounts');assert((await state()).story.compared);await shot('story-notebook');await pick('Close notebook');
+  await p.keyboard.press('j');await pick('The Second Signature');
+  assert((await state()).body.includes('Compare signature, timings and accounts / READY (4 of 4 records)'));
+  await pick('Compare signature, timings and accounts');assert((await state()).story.compared);
+  assert((await state()).body.includes('Compare signature, timings and accounts / RECORDED (4 of 4 records)'));await shot('story-notebook');await pick('Close notebook');
   await c.storageState({path:path.join(out,'evidence-checkpoint.json')});
   await notes();await pick('Assessment: concealment proves he fits the Code');assert((await state()).story.misjudged);await pick('Reconsider the evidence');await pick('Assessment: this warrants an interview, not a verdict');
   await c.storageState({path:path.join(out,'preparation-checkpoint.json')});

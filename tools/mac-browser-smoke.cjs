@@ -135,8 +135,35 @@ function getPlaywright() {
     await choose('Invert vertical mouse look','Text size: cycle 100-150%');
     await waitBody('Vertical mouse look: Inverted');
     await shot('01-compact-settings-150');
-    step='remap keyboard look';
+    step='explicit occupied-key swap and reload';
     await choose('Change keybindings','Invert vertical mouse look');await waitDialog('KEYBINDINGS');
+    const originalForward=(await readState()).choices.find(x=>x.startsWith('Move forward:'));
+    assert.match(originalForward,/^Move forward:\s*W$/i);
+    await choose(originalForward);await waitDialog('PRESS A KEY');
+    await page.keyboard.press('ArrowUp');await waitDialog('SWAP CONTROLS?');
+    assert.deepEqual((await readState()).choices,['Cancel','Swap keys']);
+    const swapText=(await readState()).body;
+    assert.match(swapText,/Move forward/i);assert.match(swapText,/Look up/i);
+    await shot('01a-swap-confirmation');
+    await page.keyboard.press('Escape');await waitDialog('KEYBINDINGS');
+    assert((await readState()).choices.includes(originalForward),'Cancel must preserve original key');
+    await choose(originalForward);await waitDialog('PRESS A KEY');
+    await page.keyboard.press('ArrowUp');await waitDialog('SWAP CONTROLS?');
+    await choose('Swap keys','Cancel');await waitDialog('KEYBINDINGS');
+    assert((await readState()).choices.some(x=>/^Move forward:\s*(?:Arrow\s*)?Up$/i.test(x)));
+    const swappedLook=await lookPage();assert(swappedLook.choices.some(x=>/^Look up:\s*W$/i.test(x)));
+    await page.reload({waitUntil:'domcontentloaded',timeout:20000});
+    await ready();await waitDialog('HOMICIDAL TENDENCIES');
+    await choose('Settings and controls');await waitDialog('SETTINGS');
+    await waitBody('Text: 150%');await waitBody('Vertical mouse look: Inverted');
+    await choose('Change keybindings');await waitDialog('KEYBINDINGS');
+    assert((await readState()).choices.some(x=>/^Move forward:\s*(?:Arrow\s*)?Up$/i.test(x)),'Swapped movement key persists');
+    const persistedSwap=await lookPage();assert(persistedSwap.choices.some(x=>/^Look up:\s*W$/i.test(x)),'Swapped look key persists');
+    // Return to default bindings before the existing actual movement/remap route.
+    await choose('Reset controls');await waitBody('Defaults saved');
+    assert((await readState()).choices.some(x=>/^Look up:\s*(?:Arrow\s*)?Up$/i.test(x)));
+    info.checks.push('Occupied key conflict names both actions; Escape cancels; explicit swap persists both keys across reload; Reset controls preserves existing inversion/text preferences.');
+    step='remap keyboard look';
     const look=await lookPage();
     const turnRight=look.choices.find(x=>x.startsWith('Turn right:'));
     assert.match(turnRight,/^Turn right:\s*(?:Arrow\s*)?Right$/i);
@@ -149,6 +176,12 @@ function getPlaywright() {
     await page.keyboard.press('Escape');await waitDialog('HOMICIDAL TENDENCIES');
     await choose('Begin case');await waitDialog('');
     step='initial file with actual keyboard';
+    // A fresh notebook distinguishes missing prerequisites without recording them.
+    await page.keyboard.press('j');await waitDialog('CASE NOTEBOOK');
+    await waitBody('COMPARISON READINESS');
+    assert.match((await readState()).body,/Compare dispatch and intake[\s\S]{0,35}MISSING\s*\(0 of 2 records\)/i);
+    assert.deepEqual((await readState()).evidence,[]);
+    await choose('Close notebook');await waitDialog('');
     // Read from the unmodified spawn before moving the camera.
     await page.keyboard.press('e');await waitDialog('CHAIN OF CUSTODY / PAGE 1 OF 2');
     assert.deepEqual((await readState()).evidence,[]);
@@ -184,6 +217,8 @@ function getPlaywright() {
     const beforeReview=await caseCheckpoint();
     assert.ok(beforeReview);
     await page.keyboard.press('j');await waitDialog('CASE NOTEBOOK');
+    assert.match((await readState()).body,/Compare dispatch and intake[\s\S]{0,35}MISSING\s*\(1 of 2 records\)/i);
+    assert.equal(await caseCheckpoint(),beforeReview,'Readiness status itself does not write progress');
     await choose('Review recorded documents');await waitDialog('RECORDED CASE DOCUMENTS');
     assert.deepEqual((await readState()).choices,['Review CHAIN OF CUSTODY','Return to notebook']);
     assert.ok(!(await readState()).body.includes('INTAKE RECEIPT'));
@@ -260,6 +295,22 @@ function getPlaywright() {
     info.checks.push('Physical S movement changed player position after mouse/fallback checks.');
     step='Escape then resume';
     await pause();await shot('06-escape-paused');
+    step='read-only location directory';
+    const beforeDirectory=await readState();
+    const storageBeforeDirectory=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')).map(k=>[k,localStorage.getItem(k)])));
+    await choose('Location directory');await waitDialog('LOCATION DIRECTORY');
+    const directory=await readState();
+    assert.equal(directory.player_active,false);
+    for(const landmark of ['reception','bullpen','forensics','interview'])assert(directory.body.toLowerCase().includes(landmark),`Metro directory includes ${landmark}`);
+    await page.keyboard.press('PageDown');await page.keyboard.press('Home');await shot('06b-location-directory-150');
+    await page.keyboard.press('Escape');await waitDialog('PAUSED');
+    const afterDirectory=await readState();
+    assert.equal(afterDirectory.player_active,false);
+    assert.deepEqual(afterDirectory.position,beforeDirectory.position);
+    assert.equal(afterDirectory.stage,beforeDirectory.stage);
+    assert.deepEqual(afterDirectory.evidence,beforeDirectory.evidence);
+    assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')).map(k=>[k,localStorage.getItem(k)]))),storageBeforeDirectory,'Directory does not write progress or preferences');
+    info.checks.push('Compact location directory opens at 150% text, scrolls, returns to Pause with Escape, and leaves position and saved records unchanged.');
     await unchangedLook('l');await unchangedLook('ArrowUp');
     info.input.modalLookSuppressed=true;
     // Arrow navigation may have moved menu focus while the camera remained
