@@ -36,6 +36,81 @@ func choose(game: Node, label: String) -> void:
 			button.pressed.emit()
 			return
 	check(false,"Expected visible action: "+label)
+func verify_location_directory(game: Node) -> void:
+	# The verifier isolates user://. Seed actual checkpoint bytes before opening
+	# the optional reader, so a mistaken navigation or write fails this check.
+	check(game.write_case_snapshot(),"Directory test fixture saves all six investigation records")
+	var paths:=["case.json","wetland.json","social.json","story.json","relationships.json","forensics.json","controls.cfg"]
+	var before: Dictionary={}
+	for file in paths:
+		var path: String="user://"+file
+		before[path]=[FileAccess.file_exists(path),FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()]
+	var location_before: String=game.location
+	var position_before: Vector3=game.player.position
+	var office_before: Node3D=game.office
+	var bindings_before: Dictionary=game.settings.bindings.duplicate(true)
+	var case_before: String=JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion])
+	var records_before: String=JSON.stringify([game.wetland.record(),game.social.record(),game.story.record(),game.relationships.record(),game.forensics.record()])
+	var scale_before: float=game.settings.text_scale
+	game.settings.text_scale=1.5
+	game.playing=true
+	game.show_pause()
+	check("Location directory" in game.visible_choices,"Pause offers an optional location directory")
+	if not ("Location directory" in game.visible_choices):
+		game.settings.text_scale=scale_before
+		game.playing=false
+		return
+	check(game.visible_choices.slice(0,4)==["Resume","Settings","Notebook","Main menu"],"Existing Pause actions keep their original order")
+	for i in game.visible_choices.find("Location directory"):
+		await press_physical_key(KEY_TAB)
+	var focused:=root.gui_get_focus_owner()
+	check(focused is Button and focused.text=="Location directory","Directory is reachable using the existing keyboard focus order")
+	await press_physical_key(KEY_ENTER)
+	for i in range(4):await process_frame
+	check(game.active_dialog=="LOCATION DIRECTORY" and not game.player.active,"Directory opens a paused read-only reader")
+	check(game.visible_choices==["Back to pause"],"No navigation, travel or collection actions in the directory")
+	check(not game.audio.voice.playing and game.audio.voice_queue.is_empty(),"Directory contains no recorded dialogue")
+	check("MIAMI METRO" in game.visible_body and "FORENSICS / RECORDS" in game.visible_body and "INTERVIEW / 01" in game.visible_body,"Current Metro orientation reflects visible signs")
+	for secret in ["CHAIN OF CUSTODY","Sample B-17","SURVEY RETRIEVAL LOG","THE SECOND SIGNATURE","DEXTER'S APARTMENT","RESTRICTED ARCHIVE"]:
+		check(not (secret in game.visible_body),"Directory has no hidden evidence or other locations: "+secret)
+	for node_name in ["ReceptionIdentity","ForensicsLabel","OfficeLabel0","OfficeLabel4","OfficeLabel9","InterviewIdentity","ExitIdentity","FieldTravelIdentity"]:
+		var sign: Node3D=game.office.get_node_or_null(node_name)
+		check(sign!=null and String(sign.get_meta("title","")) in game.visible_body,"Metro directory matches authored landmark signage: "+node_name)
+	var reader: ScrollContainer=game.modal.get_child(0)
+	var column: VBoxContainer=reader.get_child(0)
+	check(reader.scroll_vertical==0 and column.size.x<=reader.size.x+1.0,"Directory starts at the heading and fits at 150 percent")
+	var text: Label=column.get_child(1)
+	check(text.get_theme_font_size("font_size")==30,"Directory body respects 150 percent text size")
+	if reader.get_v_scroll_bar().max_value>reader.get_v_scroll_bar().page:
+		await press_physical_key(KEY_PAGEDOWN)
+		check(reader.scroll_vertical>0,"Page Down scrolls the directory without selecting an action")
+		await press_physical_key(KEY_HOME)
+		check(reader.scroll_vertical==0,"Home restores the directory heading")
+	await press_physical_key(KEY_ESCAPE)
+	check(game.active_dialog=="PAUSED" and not game.player.active,"Escape returns to Pause, not active gameplay")
+	check(game.location==location_before and game.office==office_before and game.player.position.is_equal_approx(position_before),"Opening and closing the directory never travels or moves the player")
+	for i in game.visible_choices.find("Location directory"):
+		await press_physical_key(KEY_TAB)
+	await press_physical_key(KEY_ENTER)
+	check(game.active_dialog=="LOCATION DIRECTORY","Directory can be reopened without a progression requirement")
+	await press_physical_key(KEY_ENTER)
+	check(game.active_dialog=="PAUSED" and not game.player.active,"The directory Back action also returns to Pause")
+	await press_physical_key(KEY_ENTER)
+	check(game.active_dialog.is_empty() and game.player.active,"Resume remains the default Pause action after directory review")
+	game.show_pause()
+	for path in before:
+		var exists:=FileAccess.file_exists(path)
+		check(before[path][0]==exists and before[path][1]==(FileAccess.get_file_as_bytes(path) if exists else PackedByteArray()),"Read-only directory preserves checkpoint bytes: "+path)
+	check(game.settings.bindings==bindings_before,"Directory adds no binding")
+	check(case_before==JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion]) and records_before==JSON.stringify([game.wetland.record(),game.social.record(),game.story.record(),game.relationships.record(),game.forensics.record()]),"Read-only directory preserves all in-memory investigation records")
+	if game.has_method("location_directory_text"):
+		for spec in [["apartment","DEXTER'S APARTMENT","KITCHEN","MIAMI METRO / HOMICIDE"],["swamp","MILE NINE","WEST PATH OPEN","FORENSICS / RECORDS"],["archive","ARCHIVE EXERCISE","PUBLIC INTAKE","WEST PATH OPEN"]]:
+			var area_text: String=game.call("location_directory_text",spec[0])
+			check(spec[1] in area_text and spec[2] in area_text and not (spec[3] in area_text),"Each directory only describes its current authored area: "+spec[0])
+	else:check(false,"Directory has a current-area text source")
+	game.settings.text_scale=scale_before
+	game.playing=false
+
 func verify() -> void:
 	var game = load("res://scenes/metro.tscn").instantiate()
 	root.add_child(game)
@@ -166,6 +241,7 @@ func verify() -> void:
 	game._input(input_key(KEY_HOME))
 	check(scroll.scroll_vertical == 0,"Home returns to the heading")
 	check(game.active_dialog == "RECORD","Reading shortcuts leave the document open")
+	await verify_location_directory(game)
 	# Render temporary records without writing the player's durable case.
 	var initial_case: RefCounted = game.state
 	var initial_field: RefCounted = game.wetland

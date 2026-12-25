@@ -605,7 +605,26 @@ func show_pause() -> void:
 	var choices=[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)]
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
 	if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
+	choices.append(action("Location directory",show_location_directory))
 	show_panel("PAUSED", ("Your investigation and exercise records remain on this device." if reset_save_failures.is_empty() and social_warning.is_empty() else "Local checkpoint warning:")+reset_storage_notice()+"\n"+social_warning,choices)
+# Orientation describes public, physically authored landmarks, never current
+# objectives, evidence positions, patrol behavior or any investigation findings.
+func location_directory_text(area: String) -> String:
+	match area:
+		"metro":
+			return "MIAMI METRO / HOMICIDE\n\nRECEPTION\nThe wood-fronted counter borders the open bullpen.\n\nBULLPEN\nCentral workstations and dark desk dividers. Follow the glass fronts to the signed rooms.\n\nFORENSICS / RECORDS\nBlue cabinets and silver stools behind the lab's glass divider.\n\nCOMMAND OFFICES\nMATTHEWS / COMMAND, LUNDY / FEDERAL REVIEW and CASE COORDINATION line the outer office wall.\n\nINTERVIEW / 01\nThe enclosed room beside reception, through the marked door.\n\nTRAVEL\nEXIT / APARTMENT and FIELD TRAVEL placards sit along the wall near reception. Access remains subject to the investigation."
+		"apartment":
+			return "DEXTER'S APARTMENT\n\nENTRY\nThe door near the writing desk returns to Miami Metro.\n\nLIVING AREA\nThe white open shelf divider, seating and shuttered windows form the lounge.\n\nDINING / KITCHEN\nThe round dining table sits near the open kitchen.\n\nBEDROOM\nThe bedroom is beyond the interior partition, reached through the open connection."
+		"swamp":
+			return "MILE NINE\n\nBOARDWALK\nThe raised planks and rails mark the service landing.\n\nWEST PATH OPEN / EAST BANK CLOSED\nThe directional signs mark the site's access boundaries.\n\nRETURN / MIAMI METRO\nThe return marker is at the service landing behind the arrival point."
+		"archive":
+			return "ARCHIVE EXERCISE\n\nPUBLIC INTAKE\nThe intake desk is in the public area by the entrance.\n\nRESTRICTED ARCHIVE\nThe painted floor boundary separates the controlled area. Follow the exercise briefing.\n\nRETURN\nUse the intake or Return to Miami Metro from Pause."
+		_:
+			return "No directory is available for this location."
+func show_location_directory() -> void:
+	# Use the existing document reader (large text, keyboard scroll and focus),
+	# with a single way back to Pause. Reading cannot travel or record evidence.
+	show_panel("LOCATION DIRECTORY",location_directory_text(location),[action("Back to pause",show_pause)],true)
 func show_notebook() -> void:
 	if forensic_context:hint_tier=0
 	forensic_context=false
@@ -1008,6 +1027,7 @@ func _input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_ESCAPE:
 			match active_dialog:
 				"PAUSED": close_panel()
+				"LOCATION DIRECTORY": show_pause()
 				"AUDIO SETTINGS", "KEYBINDINGS": show_settings()
 				"SETTINGS":
 					if playing: show_pause()
