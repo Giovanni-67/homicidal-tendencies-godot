@@ -583,13 +583,15 @@ func toggle_hints() -> void:
 	settings.hints_enabled = not settings.hints_enabled
 	save_settings()
 	show_settings()
-func show_bindings(message: String = "Select a control, then press a key. Esc cancels. Conflicting keys are rejected.", page_index: int = 0) -> void:
+func binding_name(binding: String) -> String:
+	var names := {"forward":"Move forward","back":"Move backward","left":"Move left","right":"Move right","interact":"Inspect / interact","crouch":"Crouch","peek_left":"Peek left","peek_right":"Peek right","camera":"First / third person","notebook":"Notebook","hint":"Ask Dad","look_left":"Turn left","look_right":"Turn right","look_up":"Look up","look_down":"Look down"}
+	return names.get(binding,binding)
+func show_bindings(message: String = "Select a control, then press a key. Esc cancels. Assigned keys can be swapped after confirmation.", page_index: int = 0) -> void:
 	var choices: Array = []
 	bindings_page = clampi(page_index,0,2)
-	var names := {"forward":"Move forward","back":"Move backward","left":"Move left","right":"Move right","interact":"Inspect / interact","crouch":"Crouch","peek_left":"Peek left","peek_right":"Peek right","camera":"First / third person","notebook":"Notebook","hint":"Ask Dad","look_left":"Turn left","look_right":"Turn right","look_up":"Look up","look_down":"Look down"}
 	var pages := [["forward","back","left","right","interact","crouch"],["peek_left","peek_right","camera","notebook","hint"],["look_left","look_right","look_up","look_down"]]
 	for binding in pages[bindings_page]:
-		choices.append(action(names[binding]+": "+settings.key_label(binding),capture_binding.bind(binding)))
+		choices.append(action(binding_name(binding)+": "+settings.key_label(binding),capture_binding.bind(binding)))
 	if bindings_page < pages.size()-1:choices.append(action("More controls",show_bindings.bind(message,bindings_page+1)))
 	if bindings_page > 0:choices.append(action("Previous controls",show_bindings.bind(message,bindings_page-1)))
 	choices.append(action("Reset controls",reset_bindings))
@@ -598,7 +600,18 @@ func show_bindings(message: String = "Select a control, then press a key. Esc ca
 	modal.position.y = 20
 func capture_binding(binding: String) -> void:
 	pending_binding = binding
-	show_panel("PRESS A KEY", "Changing: "+binding+"\nEsc cancels. Duplicate bindings and system shortcuts are unavailable.",[])
+	show_panel("PRESS A KEY", "Changing: "+binding_name(binding)+"\nEsc cancels. An assigned key can be swapped after confirmation. System shortcuts are unavailable.",[])
+func choose_binding(target: String, key: int) -> void:
+	var other: String = settings.binding_owner(key)
+	if not other.is_empty() and other!=target:
+		var current_key: String = settings.key_label(target)
+		var selected_key: String = settings.key_label(other)
+		show_panel("SWAP CONTROLS?", "%s already uses %s. Confirm both changes:\n%s: %s to %s\n%s: %s to %s" % [binding_name(other),selected_key,binding_name(target),current_key,selected_key,binding_name(other),selected_key,current_key],[action("Cancel",show_bindings.bind("Change cancelled.",bindings_page)),action("Swap keys",confirm_binding_swap.bind(target,key,other,bindings_page))])
+	else:
+		show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is reserved or could not be saved.",bindings_page)
+func confirm_binding_swap(target: String, key: int, other: String, page_index: int) -> void:
+	var saved: bool = settings.binding_owner(key)==other and settings.swap_binding(target,key)
+	show_bindings("Both controls saved on this device." if saved else "Controls could not be swapped; previous controls kept.",page_index)
 func reset_bindings() -> void:
 	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.",bindings_page)
 func show_pause() -> void:
@@ -999,7 +1012,7 @@ func _input(event: InputEvent) -> void:
 			pending_binding = ""
 			if key == KEY_ESCAPE: show_bindings("Change cancelled.",bindings_page)
 			elif event.ctrl_pressed or event.alt_pressed or event.meta_pressed: show_bindings("System shortcuts cannot be assigned.",bindings_page)
-			else: show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is used, reserved, or could not be saved.",bindings_page)
+			else: choose_binding(target,key)
 			get_viewport().set_input_as_handled()
 			return
 		if scroll_modal_reader(event):
@@ -1009,6 +1022,7 @@ func _input(event: InputEvent) -> void:
 			match active_dialog:
 				"PAUSED": close_panel()
 				"AUDIO SETTINGS", "KEYBINDINGS": show_settings()
+				"SWAP CONTROLS?": show_bindings("Change cancelled.",bindings_page)
 				"SETTINGS":
 					if playing: show_pause()
 					else: show_main_menu()

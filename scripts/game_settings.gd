@@ -179,10 +179,29 @@ func save() -> bool:
 	var ok := CheckpointIO.write_config(path,cfg)
 	if ok: load_warning = ""
 	return ok
+func binding_owner(key: int) -> String:
+	for action in DEFAULTS:
+		if bindings.get(action)==key: return action
+	return ""
+
 func rebind(action: String, key: int) -> bool:
 	if not DEFAULTS.has(action): return false
 	var proposed := bindings.duplicate()
 	proposed[action] = key
+	return _commit_bindings(proposed)
+
+func swap_binding(action: String, key: int) -> bool:
+	# This is only called after explicit confirmation of an occupied key.
+	# Never turn a stale or invalid swap into a different rebind.
+	if not DEFAULTS.has(action): return false
+	var other := binding_owner(key)
+	if other.is_empty() or other==action: return false
+	var proposed := bindings.duplicate()
+	proposed[other] = bindings[action]
+	proposed[action] = key
+	return _commit_bindings(proposed)
+
+func _commit_bindings(proposed: Dictionary) -> bool:
 	if not _valid(proposed): return false
 	var previous := bindings
 	bindings = proposed
