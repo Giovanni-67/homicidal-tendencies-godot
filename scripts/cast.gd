@@ -471,11 +471,14 @@ func apply_pose(elapsed: float) -> void:
 	var time_in_line := pose_clock-speech_started_at
 	var beat := fposmod(time_in_line,gesture_interval)
 	var beat_strength := sin(PI*clampf(beat/.85,0.0,1.0))
+	# Long lines alternate the first explanatory gesture, a head-only
+	# acknowledgment, and a smaller arm emphasis. Identity still owns
+	# timing, intensity and preferred arm; no speech content is inferred.
+	var beat_kind := maxi(0,floori(time_in_line/gesture_interval))%3
 	if emphasis>.001:
-		# Short affirmative nod, then a return to a steady eye-line.
-		rotate_pose("Head",Vector3.RIGHT,.065*emphasis*beat_strength)
-		if not reading and not moving:
-			rotate_pose(gesture_side+"ForeArm",Vector3.RIGHT,-.14*emphasis*beat_strength)
+		rotate_pose("Head",Vector3.RIGHT,(.085 if beat_kind==1 else .065)*emphasis*beat_strength)
+		if beat_kind!=1 and not reading and not moving and crouch_amount<.01:
+			rotate_pose(gesture_side+"ForeArm",Vector3.RIGHT,(-.10 if beat_kind==2 else -.14)*emphasis*beat_strength)
 			rotate_pose("Head",Vector3.FORWARD,.025*emphasis*beat_strength)
 	elif not moving and not reading:
 		if activity=="Talk":

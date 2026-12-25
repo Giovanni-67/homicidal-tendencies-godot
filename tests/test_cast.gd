@@ -262,10 +262,36 @@ func verify() -> void:
 	speaker.pose_clock=speaker.speech_started_at+1.4
 	speaker.sample_pose(.1)
 	assert(not speaker.original_rotations.has(speaker.bone_ids.RightForeArm),"Gesture pauses restore the authored forearm pose")
+	# Long recorded lines should not repeat the identical arm movement on
+	# every beat. Keep the real imported hand still for a head-only beat,
+	# while the actual head changes and another beat returns to arm emphasis.
+	var neutral_hand: Vector3=speaker.skeleton.get_bone_global_pose(speaker.bone_ids.RightHand).origin
+	var neutral_head: Quaternion=speaker.skeleton.get_bone_global_pose(speaker.bone_ids.Head).basis.get_rotation_quaternion()
+	speaker.pose_clock=speaker.speech_started_at+speaker.gesture_interval+.4
+	speaker.sample_pose(0.0)
+	var nod_hand: Vector3=speaker.skeleton.get_bone_global_pose(speaker.bone_ids.RightHand).origin
+	var nod_head: Quaternion=speaker.skeleton.get_bone_global_pose(speaker.bone_ids.Head).basis.get_rotation_quaternion()
+	var nod_angle: float=neutral_head.angle_to(nod_head)
+	if speaker.original_rotations.has(speaker.bone_ids.RightForeArm) or neutral_hand.distance_to(nod_hand)>.001 or nod_angle<.02:
+		push_error("Second speech beat must move the real head without repeating the arm: %s / %s" % [neutral_hand.distance_to(nod_hand),nod_angle])
+		quit(1)
+		return
+	speaker.pose_clock=speaker.speech_started_at+2.0*speaker.gesture_interval+.4
+	speaker.sample_pose(0.0)
+	var returned_hand: Vector3=speaker.skeleton.get_bone_global_pose(speaker.bone_ids.RightHand).origin
+	assert(speaker.original_rotations.has(speaker.bone_ids.RightForeArm) and returned_hand.distance_to(neutral_hand)>.004,"Later speech returns to actual hand emphasis")
+	assert(not speaker.original_rotations.has(speaker.bone_ids.LeftForeArm),"Gesture variety must preserve the other arm")
+	print("SPEECH VARIETY actual nod angle ",nod_angle," rad; hand displacement ",returned_hand.distance_to(neutral_hand)," model units")
 	speaker.set_motion(true)
 	speaker.pose_clock=speaker.speech_started_at+.4
 	speaker.sample_pose(.1)
 	assert(not speaker.original_rotations.has(speaker.bone_ids.RightForeArm),"Conversation offsets never replace walking arm swing")
+	speaker.set_motion(false)
+	speaker.crouch_amount=.5
+	speaker.pose_clock=speaker.speech_started_at+.4
+	speaker.sample_pose(.1)
+	assert(not speaker.original_rotations.has(speaker.bone_ids.RightForeArm),"Conversation arm gesture must not compete with crouch")
+	speaker.crouch_amount=0.0
 	speaker.set_motion(false)
 	speaker.set_speaking(false)
 	for frame in range(26):speaker._process(.05)
@@ -316,6 +342,16 @@ func verify() -> void:
 		root.add_child(candidate)
 		candidate.setup_identity(id)
 		verify_imported_blink(candidate,id)
+		if id=="batista":
+			candidate.set_activity("Talk")
+			candidate.set_speaking(true,listener)
+			candidate.sample_pose(.5)
+			candidate.pose_clock=candidate.speech_started_at+.4
+			candidate.sample_pose(0.0)
+			assert(candidate.original_rotations.has(candidate.bone_ids.LeftForeArm) and not candidate.original_rotations.has(candidate.bone_ids.RightForeArm),"Batista retains his distinct preferred arm")
+			candidate.pose_clock=candidate.speech_started_at+candidate.gesture_interval+.4
+			candidate.sample_pose(0.0)
+			assert(not candidate.original_rotations.has(candidate.bone_ids.LeftForeArm) and candidate.original_rotations.has(candidate.bone_ids.Head),"Batista also varies his speech gesture cadence")
 		candidate.free()
 	listener.free()
 	quit(0 if success else 1)
