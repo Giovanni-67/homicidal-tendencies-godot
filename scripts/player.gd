@@ -52,7 +52,9 @@ func _apply_captured_look(event: InputEventMouseMotion) -> void:
 	# screen_relative is not multiplied by the viewport's content scale.
 	var motion: Vector2 = event.screen_relative * (0.002 * settings.sensitivity)
 	yaw -= motion.x
-	pitch = clampf(pitch - motion.y, -1.2, 1.2)
+	# Invert only captured vertical mouse motion; named keyboard look keys
+	# retain their direction and the same pitch limits.
+	pitch = clampf(pitch + motion.y * (1.0 if settings.invert_mouse_y else -1.0), -1.2, 1.2)
 func _apply_keyboard_look(delta: float) -> void:
 	# Physical look keys remain usable with an unlocked pointer, including
 	# browsers that grant pointer lock but fail to deliver relative motion.

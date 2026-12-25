@@ -53,6 +53,18 @@ func verify() -> void:
 	var focused := root.gui_get_focus_owner()
 	check(focused is Button and focused.text.begins_with("Text size"),"Settings redraw keeps the selected option")
 	check(is_instance_valid(game.modal_scrim) and game.modal_scrim.z_index < game.modal.z_index,"Menus dim the scene behind the reader")
+	var inversion_button: Button
+	for item in game.modal.find_children("*","Button",true,false):
+		if item.text=="Invert vertical mouse look": inversion_button=item;break
+	check(is_instance_valid(inversion_button) and "Vertical mouse look: Normal" in game.visible_body,"Settings expose vertical mouse inversion with current state")
+	if is_instance_valid(inversion_button):
+		inversion_button.grab_focus()
+		inversion_button.pressed.emit()
+		check(game.settings.get("invert_mouse_y")==true and "Vertical mouse look: Inverted" in game.visible_body,"Settings button activates inversion and displays the new state")
+		var inversion_focus:=root.gui_get_focus_owner()
+		check(inversion_focus is Button and inversion_focus.text=="Invert vertical mouse look","Inversion toggle keeps keyboard focus")
+		if inversion_focus is Button: inversion_focus.pressed.emit()
+		check(game.settings.get("invert_mouse_y")==false,"Inversion toggle restores normal mouse look")
 	var scrim: ColorRect = game.modal_scrim
 	game.show_audio_settings()
 	check(game.modal_scrim == scrim,"Menu-to-menu transitions reuse one backdrop")

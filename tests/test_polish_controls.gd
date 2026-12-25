@@ -24,6 +24,7 @@ class PhysicsPlayer extends "res://scripts/player.gd":
 
 class LookSettings extends RefCounted:
 	var sensitivity := 1.0
+	var invert_mouse_y := false
 
 var failures := 0
 
@@ -65,6 +66,18 @@ func verify() -> void:
 	player.yaw = 0.0
 	player._apply_captured_look(event)
 	expect(is_equal_approx(player.yaw, -0.4) and is_equal_approx(player.pitch, -1.2), "Sensitivity or pitch limit changed")
+
+	# Inverted mouse look reverses the vertical axis only. Physical keyboard
+	# look retains its named direction, even while mouse inversion is enabled.
+	player.settings.invert_mouse_y=true
+	player.settings.sensitivity=1.0
+	event.screen_relative=Vector2(100,-60)
+	player.yaw=0.0;player.pitch=0.0
+	player._apply_captured_look(event)
+	expect(is_equal_approx(player.yaw,-.2) and is_equal_approx(player.pitch,-.12),"Inverted vertical mouse look preserves horizontal direction")
+	event.screen_relative=Vector2(0,5000)
+	player._apply_captured_look(event)
+	expect(is_equal_approx(player.pitch,1.2),"Inverted mouse pitch still respects limits")
 
 	# Exercise the same polled action path used by physical keyboard
 	# input, without pointer lock or UI-dependent synthesized motion.
