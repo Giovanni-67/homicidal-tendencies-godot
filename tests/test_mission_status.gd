@@ -42,21 +42,38 @@ func verify() -> void:
 	game.state.stage=5
 	check("THE MISSING SAMPLE FILED" in game.mission_status(),"Resume reflects the closed case")
 	check("field-origin record" in game.mission_status(),"Missing field supplement has a physical destination")
+	check(game.current_hint_topic()=="field","Closed custody report must route Harry to unfinished field follow-up, not restart guidance")
+	var Lines=preload("res://scripts/voice_lines.gd")
+	var first_field: Dictionary=game.next_hint_panel()
+	check(first_field.title=="HARRY / FIELD FOLLOW-UP" and not ("fresh case" in first_field.body),"Closed report no longer suggests restarting the active investigation")
+	check("field-origin record" in game.next_hint_panel().body,"Second field hint identifies the actual source")
+	check("travel briefing" in game.next_hint_panel().body and game.hint_tier==2,"Escalating field hint remains capped")
+	game.state.collect("file");game.state.collect("lab");game.wetland.collect("field_lead")
+	check("travel briefing" in game.next_hint_panel().body and game.hint_tier==1,"A new lead resets the hint sequence")
 	game.location="swamp"
 	check(game.current_hint_topic()=="swamp","Field hints never expose the later story")
+	check(game.next_hint_panel().body==Lines.text("harry_marsh_1"),"Entering the field retains the approved first recorded hint")
+	game.wetland.evidence.assign(["field_lead","cooler_tag"])
+	check(game.next_hint_panel().body==Lines.text("harry_marsh_2"),"Collected tag directs Harry to the uncollected survey log")
 	game.wetland.evidence.assign(["cooler_tag","survey_log"])
 	check("Compare the collected records" in game.mission_status(),"Both field sources prompt comparison")
+	check("Compare the collected records" in game.next_hint_panel().body,"Both field records direct the optional hint to the notebook")
 	game.wetland.compared=true
 	game.wetland.premature=true
 	check("screening note" in game.mission_status(),"Correction requires the missing field screening note")
+	check("screening note" in game.next_hint_panel().body,"Harry identifies the recovery step after a premature claim")
 	game.wetland.evidence.append("screening")
 	check("Review your findings" in game.mission_status(),"After collecting screening the player returns to the notebook")
+	check("choose a finding" in game.next_hint_panel().body,"Completed screening returns the hint to the notebook without revealing the answer")
 	game.wetland.finding=true
 	check("Return to Miami Metro" in game.mission_status(),"Recorded field finding permits a clear return prompt")
+	check("Return to Miami Metro" in game.next_hint_panel().body,"Recorded field finding stops repeating exploration clues")
 	game.settings.hints_enabled=false
 	check(not ("Harry" in game.mission_status()),"Disabled hints have no visible shortcut")
 	game.location="metro"
 	check("File the field follow-up" in game.mission_status(),"Returned field case prompts filing")
+	check(game.current_hint_topic()=="field","Returning from field with an unfiled finding still routes Harry to the follow-up")
+	check("Batista" in game.next_hint_panel().body and not ("fresh case" in game.next_hint_panel().body),"The pending report stays available in Harry's guidance")
 	game.wetland.completed=true
 	check("THE SECOND SIGNATURE" in game.mission_status() and "Batista" in game.mission_status(),"Completed prerequisite shows the new case")
 	check(game.current_hint_topic()=="story","New continuation activates its own hints")
@@ -76,14 +93,22 @@ func verify() -> void:
 	check(game.current_hint_topic()=="story","Apartment progression must not use R3 hints")
 	game.location="swamp"
 	check(game.current_hint_topic()=="swamp","Field revisit takes precedence over optional lab or story")
+	check("already filed" in game.next_hint_panel().body,"Completed field revisit does not request recollection")
 	game.location="archive"
 	check(game.current_hint_topic()=="archive","Exercise guidance stays separate")
 	game.forensic_context=false
 	game.location="metro"
 	game.story.collect("callback")
+	game.story_flow=preload("res://scripts/story_flow.gd").new(game,game.story)
+	var story_before: Dictionary=game.story.record().duplicate(true)
+	check(game.next_hint_panel().body.begins_with(Lines.text("harry_story_5")),"New story task begins with a general recorded hint")
+	check(game.next_hint_panel().body.begins_with(Lines.text("harry_story_6")),"Repeated asks reveal more detail")
+	check(game.next_hint_panel().body.begins_with(Lines.text("harry_story_7")) and game.hint_tier==2,"Story hint is capped on the third level")
+	check(story_before==game.story.record(),"Hints cannot mutate the story checkpoint")
 	check("laboratory bench" in game.mission_status(),"Callback introduces a physical source without revealing its findings")
 	check(not ("signature proves" in game.mission_status()),"Uncollected details remain hidden")
 	game.story.collect("trace_review")
+	check(game.next_hint_panel().body.begins_with(Lines.text("harry_story_5")) and game.hint_tier==1,"Collecting a new story record resets hint escalation")
 	check("Speak with Quinn" in game.mission_status(),"Collected review advances to remaining Metro source")
 	game.story.collect("quinn_account")
 	check("Return home" in game.mission_status(),"Last remote source points to home, not another notebook task")
