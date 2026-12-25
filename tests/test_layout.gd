@@ -73,6 +73,20 @@ func verify() -> void:
 		var body: StaticBody3D=unit.get_meta("collision_body")
 		check(absf(body.get_child(0).shape.size.z-.68)<.001,"Base collision matches the 68cm visible cabinet depth")
 	for z in [.7,1.9,3.1,3.9]:check(not ray(home,Vector3(7.8,.6,z),Vector3(8.88,.6,z)).is_empty(),"Kitchen cabinet joins do not leave gaps")
+	# The breakfast details are attached to existing counter tops, not route obstacles.
+	for detail_name in ["KitchenPrepBoard","KitchenCoffeeMug","KitchenCoffeeSurface","KitchenMugHandle"]:
+		var detail:=home.get_node_or_null(detail_name) as MeshInstance3D
+		check(detail!=null and detail.get_child_count()==0,"Kitchen breakfast detail is visual-only: "+detail_name)
+		if detail!=null:
+			var bounds: AABB=detail.global_transform*detail.get_aabb()
+			check(bounds.position.y>=.939 and bounds.end.y<=1.08 and bounds.position.x>=8.23 and bounds.end.x<=8.91,"Kitchen details remain supported within the original countertop")
+	for fixture_group in ["kitchen_task_housing","kitchen_task_lens"]:
+		var fixtures:=get_nodes_in_group(fixture_group)
+		check(fixtures.size()==3,"Each upper cupboard has one low-profile task-light fitting")
+		for fixture in fixtures:
+			var bounds: AABB=fixture.global_transform*fixture.get_aabb()
+			check(fixture.get_child_count()==0 and bounds.end.y<=1.701 and bounds.position.y>1.65,"Kitchen fittings remain beneath the cupboards and do not add collisions")
+			check(fixture.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Kitchen fittings do not add shadow passes")
 	for height in [.94,2.75]:check(not ray(home,Vector3(-6.7,height,-6.7),Vector3(-6.7,height,-7.3)).is_empty(),"Window sill and upper rail have continuous closure")
 	for x in [-4.32,4.32]:check(not ray(home,Vector3(x,1.5,-6.7),Vector3(x,1.5,-7.3)).is_empty(),"Window panes close the former side-of-mullion gaps")
 	var nav=load("res://scripts/navigation_grid.gd").new()
