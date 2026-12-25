@@ -87,6 +87,30 @@ func verify() -> void:
 	var deck_collision: CollisionShape3D=deck.get_child(0)
 	var deck_shape: BoxShape3D=deck_collision.shape
 	check(deck.position.is_equal_approx(Vector3(0,0,10.37)) and deck_shape.size.is_equal_approx(Vector3(2.4,.3,7.46)) and deck.collision_layer==17,"Existing boardwalk collision is unchanged")
+	# The existing access information must be visible ahead of the arrival,
+	# rather than only behind the player. Signs are mounted outside the clear route.
+	var arrival:=Vector3(0,1.78,12)
+	check(get_nodes_in_group("field_wayfinding").size()==2,"Two physical directional markers at the boardwalk fork")
+	for spec in [["WestPathMarker","← WEST PATH","OPEN",-1.0],["EastBankMarker","EAST BANK →","CLOSED",1.0]]:
+		var marker:=swamp.get_node_or_null(spec[0]) as Node3D
+		var mount:=swamp.get_node_or_null(spec[0]+"Mount") as MeshInstance3D
+		check(marker!=null and mount!=null,"Each sign is attached to an existing rail endpoint")
+		if marker==null or mount==null:continue
+		var board:=marker.get_child(0) as MeshInstance3D
+		var heading:=marker.get_child(1) as Label3D
+		var status:=marker.get_child(2) as Label3D
+		var side: float=spec[3]
+		check(heading.text==spec[1] and status.text==spec[2] and not heading.shaded and heading.font_size*heading.pixel_size>=.1,"Route sign has clear world-space direction and access status")
+		check(marker.global_basis.z.dot((arrival-marker.global_position).normalized())>.9 and marker.position.z<arrival.z,"Route sign faces the arriving player")
+		check(absf(marker.position.x)-board.mesh.size.x*.5>=1.12 and signf(marker.position.x)==side,"Sign stays outside the clear boardwalk")
+		check(mount.position.is_equal_approx(Vector3(side*1.15,1.0,7)) and mount.get_child_count()==0,"Visual upright continues the original end post without new collision")
+		check(board.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and mount.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"No added shadow passes for the route information")
+		for part in marker.get_children():
+			check(part.get_child_count()==0 and not part is CollisionObject3D,"Wayfinding never adds movement or vision blockers")
+		var sight:=PhysicsRayQueryParameters3D.create(arrival,heading.global_position,16)
+		check(space.intersect_ray(sight).is_empty(),"Arrival sightline reaches each directional placard")
+	var deck_route:=PhysicsRayQueryParameters3D.create(Vector3(0,.8,12),Vector3(0,.8,5.6),1)
+	check(space.intersect_ray(deck_route).is_empty(),"Existing boardwalk route stays clear through the fork")
 	var ground=PhysicsRayQueryParameters3D.create(Vector3(0,2,12),Vector3(0,-1,12),1)
 	check(not space.intersect_ray(ground).is_empty(),"Arrival boardwalk has solid collision")
 	var cover=PhysicsRayQueryParameters3D.create(Vector3(5.3,.8,-4),Vector3(5.3,.8,-9),16)
