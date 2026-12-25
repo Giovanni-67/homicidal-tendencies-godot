@@ -156,6 +156,25 @@ func verify() -> void:
 	cast._process(.05)
 	assert(cast.speech_blend>0.0 and cast.speech_blend<.7,"Speech should ease in at its first active sample")
 	assert(cast.speaking_turn>0.0,"A fixed speaker turns towards the listener")
+	# Directly behind a fixed speaker, the neck should release toward neutral
+	# instead of mirroring its maximum comfortable side turn at atan2's seam.
+	listener.global_position=cast.to_global(Vector3(4,1,0))
+	cast.sample_pose(1.0)
+	assert(cast.speaking_turn>.90,"A comfortable side glance must remain available")
+	listener.global_position=cast.to_global(Vector3(.05,1,-4))
+	cast.sample_pose(1.0)
+	var rear_right: float=cast.speaking_turn
+	var rear_right_head: Quaternion=cast.skeleton.get_bone_global_pose(cast.bone_ids.Head).basis.get_rotation_quaternion()
+	listener.global_position=cast.to_global(Vector3(-.05,1,-4))
+	cast.sample_pose(1.0)
+	var rear_left: float=cast.speaking_turn
+	var rear_left_head: Quaternion=cast.skeleton.get_bone_global_pose(cast.bone_ids.Head).basis.get_rotation_quaternion()
+	print("REAR SEAM HEAD ANGLE ",rear_right_head.angle_to(rear_left_head)," rad; procedural turn ",rear_right," / ",rear_left)
+	if absf(rear_right)>.10 or absf(rear_left)>.10 or absf(rear_right-rear_left)>.12 or rear_right_head.angle_to(rear_left_head)>.15:
+		push_error("Rear listener seam must release the fixed head toward neutral: %s / %s" % [rear_right,rear_left])
+		quit(1)
+		return
+	listener.global_position=cast.to_global(Vector3(2,1,4))
 	# Exponential easing must be independent of the idle/active sample frequency.
 	cast.speech_blend=0.0
 	cast.speaking_turn=0.0
