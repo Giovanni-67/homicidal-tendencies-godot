@@ -29,6 +29,13 @@ func press_physical_key(code: Key) -> void:
 	Input.parse_input_event(release)
 	Input.flush_buffered_events()
 	await process_frame
+func choose(game: Node, label: String) -> void:
+	var column: VBoxContainer = game.modal.get_child(0).get_child(0)
+	for button in column.get_children():
+		if button is Button and button.text == label:
+			button.pressed.emit()
+			return
+	check(false,"Expected visible action: "+label)
 func verify() -> void:
 	var game = load("res://scenes/metro.tscn").instantiate()
 	root.add_child(game)
@@ -163,9 +170,15 @@ func verify() -> void:
 	var initial_case: RefCounted = game.state
 	var initial_field: RefCounted = game.wetland
 	var initial_lab: RefCounted = game.forensics
+	var initial_story: RefCounted = game.story
+	var initial_story_flow: RefCounted = game.story_flow
 	game.state = preload("res://scripts/case_state.gd").new()
 	game.wetland = preload("res://scripts/wetland_state.gd").new()
 	game.forensics = preload("res://scripts/forensic_state.gd").new()
+	game.story = preload("res://scripts/story_state.gd").new()
+	game.story_flow = preload("res://scripts/story_flow.gd").new(game,game.story)
+	game.show_notebook()
+	check(not ("Review recorded documents" in game.visible_choices),"No review action before original evidence is collected")
 	game.state.collect("file")
 	game.state.collect("debra")
 	game.show_notebook()
@@ -178,6 +191,32 @@ func verify() -> void:
 	check(game.visible_choices.slice(0,3) == ["Compare dispatch and intake","Compare analysis and transport","Compare access, duty and witness"],"Notebook action order is unchanged")
 	check(root.gui_get_focus_owner() == notebook_column.get_child(2),"First notebook action remains keyboard accessible")
 	check(notebook_column.size.x <= game.modal.get_child(0).size.x+1.0 and game.modal.get_child(0).scroll_vertical==0,"Structured notebook opens at the heading and fits at 150 percent text")
+	# Original file pages should be reviewable from recorded evidence without
+	# granting unrecorded documents or recording the same evidence again.
+	check("Review recorded documents" in game.visible_choices,"Notebook exposes original collected documents for review")
+	if "Review recorded documents" in game.visible_choices:
+		var evidence_before: String = JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion])
+		var field_before: String = JSON.stringify(game.wetland.record())
+		var story_before: String = JSON.stringify(game.story.record())
+		choose(game,"Review recorded documents")
+		check(game.active_dialog=="RECORDED CASE DOCUMENTS","Document index opens for the original case")
+		check("CHAIN OF CUSTODY" in game.visible_body and not ("INTAKE RECEIPT" in game.visible_body) and not ("DEBRA" in game.visible_body),"Only recorded original documents appear in the index")
+		check(game.visible_choices == ["Review CHAIN OF CUSTODY","Return to notebook"],"An unrecorded document or attributed statement has no review action")
+		choose(game,"Review CHAIN OF CUSTODY")
+		check("PAGE 1 OF 2" in game.active_dialog and "Sample B-17" in game.visible_body,"Review opens the first original page")
+		check(not ("Record document and close" in game.visible_choices),"Review is explicitly read-only")
+		choose(game,"Next page")
+		check("PAGE 2 OF 2" in game.active_dialog and "Dispatch carbon" in game.visible_body,"Review reaches the original second page")
+		choose(game,"Previous page")
+		check("PAGE 1 OF 2" in game.active_dialog,"Original pages can be revisited")
+		choose(game,"Back to recorded documents")
+		choose(game,"Return to notebook")
+		game.review_recorded_document("case","sample")
+		check(game.active_dialog=="CASE NOTEBOOK" and not ("INTAKE RECEIPT" in game.visible_body),"Direct review request cannot expose an uncollected original")
+		check(game.active_dialog=="CASE NOTEBOOK","Review returns to the originating notebook")
+		check(JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion])==evidence_before and JSON.stringify(game.wetland.record())==field_before and JSON.stringify(game.story.record())==story_before,"Review leaves all investigation records unchanged")
+	game.open_document("sample")
+	check("Record document and close" in game.visible_choices and not ("RECORDED COPY" in game.visible_body) and not game.state.has("sample"),"Physical document opening remains the only collection route")
 	game.state.collect("sample")
 	game.state.compare("identifiers")
 	game.show_notebook()
@@ -185,10 +224,31 @@ func verify() -> void:
 	game.wetland.collect("field_lead")
 	game.show_wetland_notebook()
 	check("FIELD ORIGIN SUPPLEMENT" in game.visible_body and not ("SURVEY RETRIEVAL LOG" in game.visible_body),"Field notebook shows only recorded source titles")
-	check(game.visible_choices[0]=="Compare cooler tag and survey log" and game.visible_choices[3]=="Close notebook","Field notebook keeps original actions")
+	check(game.visible_choices.slice(0,5)==["Compare cooler tag and survey log","Finding: unrelated survey container","Claim: Q442 was dumped here","Review recorded documents","Close notebook"],"Field notebook preserves decision order and exposes review before closing")
+	var field_snapshot: String = JSON.stringify(game.wetland.record())
+	choose(game,"Review recorded documents")
+	check(game.active_dialog=="RECORDED FIELD DOCUMENTS" and "FIELD ORIGIN SUPPLEMENT" in game.visible_body and not ("SURVEY RETRIEVAL LOG" in game.visible_body),"Field index is independently evidence-gated")
+	choose(game,"Review FIELD ORIGIN SUPPLEMENT")
+	check("RECORDED COPY / REVIEW ONLY" in game.visible_body,"Field record uses the same read-only reader")
+	choose(game,"Back to recorded documents")
+	choose(game,"Return to notebook")
+	check(game.active_dialog=="MILE NINE / NOTEBOOK" and JSON.stringify(game.wetland.record())==field_snapshot,"Field review returns to field notebook without mutation")
+	game.story.collect("callback")
+	game.story_flow.notebook()
+	var story_snapshot: String = JSON.stringify(game.story.record())
+	choose(game,"Review recorded documents")
+	check(game.active_dialog=="RECORDED STORY DOCUMENTS" and game.visible_choices.size()==2,"Story index only lists the collected callback")
+	var callback_title: String=game.story.definition.documents["callback"].title
+	choose(game,"Review "+callback_title)
+	check("RECORDED COPY / REVIEW ONLY" in game.visible_body,"Story record uses the same read-only reader")
+	choose(game,"Back to recorded documents")
+	choose(game,"Return to notebook")
+	check(game.active_dialog=="THE SECOND SIGNATURE / NOTEBOOK" and JSON.stringify(game.story.record())==story_snapshot,"Story review returns to story notebook without mutation")
 	game.state = initial_case
 	game.wetland = initial_field
 	game.forensics = initial_lab
+	game.story = initial_story
+	game.story_flow = initial_story_flow
 	game.state.stage = 0
 	game.start_case()
 	check("[F] Inspect" in game.toast.text and "[N] Notebook" in game.toast.text,"First lead uses rebound keys")

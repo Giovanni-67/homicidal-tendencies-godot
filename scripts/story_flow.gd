@@ -32,6 +32,7 @@ func notebook() -> void:
 	if state.ended:text+="\nFIRST STORY LOOP COMPLETE / "+ending_title()+"\nThe original custody correction and Mile Nine findings remain filed."
 	var choices=[choice("Compare signature, timings and accounts",compare_records)]
 	if not state.outcome.is_empty():choices.append(choice("Review the evening's decision",reflection))
+	if not host.recorded_document_ids("story").is_empty():choices.append(choice("Review recorded documents",host.show_recorded_documents.bind("story")))
 	choices.append(choice("Close notebook",host.close_panel))
 	host.show_panel("THE SECOND SIGNATURE / NOTEBOOK",with_save_warning(text),choices,true)
 func compare_records() -> void:

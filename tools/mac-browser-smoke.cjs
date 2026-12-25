@@ -176,6 +176,28 @@ function getPlaywright() {
       info.passed=true;
       return;
     }
+    step='recorded document review with actual keyboard';
+    const caseCheckpoint=()=>page.evaluate(()=>localStorage.getItem('homicidal-tendencies-godot.case.v2'));
+    const beforeReview=await caseCheckpoint();
+    assert.ok(beforeReview);
+    await page.keyboard.press('j');await waitDialog('CASE NOTEBOOK');
+    await choose('Review recorded documents');await waitDialog('RECORDED CASE DOCUMENTS');
+    assert.deepEqual((await readState()).choices,['Review CHAIN OF CUSTODY','Return to notebook']);
+    assert.ok(!(await readState()).body.includes('INTAKE RECEIPT'));
+    await choose('Review CHAIN OF CUSTODY');await waitDialog('CHAIN OF CUSTODY / PAGE 1 OF 2');
+    await waitBody('RECORDED COPY / REVIEW ONLY');
+    assert.ok(!(await readState()).choices.includes('Record document and close'));
+    await choose('Next page');await waitDialog('CHAIN OF CUSTODY / PAGE 2 OF 2');
+    await waitBody('Dispatch carbon');
+    await shot('04b-compact-recorded-copy');
+    await choose('Previous page');await waitDialog('CHAIN OF CUSTODY / PAGE 1 OF 2');
+    await choose('Back to recorded documents');await waitDialog('RECORDED CASE DOCUMENTS');
+    await choose('Return to notebook');await waitDialog('CASE NOTEBOOK');
+    assert.deepEqual((await readState()).evidence,['file']);
+    assert.equal((await readState()).stage,1);
+    assert.equal(await caseCheckpoint(),beforeReview);
+    await choose('Close notebook');await waitDialog('');
+    info.checks.push('Recorded document review uses earned evidence, original pagination and returns to the notebook without changing the case checkpoint.');
     step='unlocked keyboard look and actual remap';
     await releaseLock();await waitActive();
     await holdLook('ArrowLeft','yaw',1);
