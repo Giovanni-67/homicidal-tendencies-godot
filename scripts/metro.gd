@@ -333,7 +333,7 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	audio.cancel_voice()
 	if title!="HOMICIDAL TENDENCIES": audio.cue("folder" if document else "menu")
 	if is_instance_valid(harry) and not title.begins_with("HARRY"):harry.dismiss()
-	visible_choices=choices.map(func(c): return c.label)
+	var recorded: bool = not document and audio.has_panel_recording(body)
 	visible_body=body
 	player.active = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -408,7 +408,13 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	var hover := modal_action_style(Color("2f4d4c"),Color("c6ac75"))
 	var pressed := modal_action_style(Color("122d2e"),Color("e0c687"))
 	var focus := modal_action_style(Color.TRANSPARENT,Color("ffe3a0"),true)
-	for choice in choices:
+	var panel_choices := choices.duplicate()
+	if recorded:
+		# Append after every original action: preserve ordering, initial focus
+		# and decision callbacks. Replay belongs only to this specific modal.
+		panel_choices.append(action("Replay recorded dialogue", replay_panel_dialogue.bind(modal)))
+	visible_choices=panel_choices.map(func(c): return c.label)
+	for choice in panel_choices:
 		var button := Button.new()
 		var primary := title_menu and column.get_child_count()==2
 		button.add_theme_stylebox_override("normal",modal_action_style(Color("c6ab75"),Color("e3cb96")) if primary else normal)
@@ -434,7 +440,13 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 		audio.speak_panel(body)
 		# Reserve the documented skip key for this recorded conversation,
 		# even after a clip completes or the player has already skipped it.
-		modal_speech_skip_reserved = audio.voice.playing or not audio.voice_queue.is_empty()
+		modal_speech_skip_reserved = recorded
+func replay_panel_dialogue(owner: PanelContainer) -> void:
+	# No redraw, decision callback, save or state mutation; keep the current
+	# focus and reuse the original authored queue, captions and speaker.
+	if not is_instance_valid(owner) or owner!=modal or not modal_speech_skip_reserved:return
+	audio.speak_panel(visible_body)
+
 func fit_panel(target: PanelContainer, column: VBoxContainer, begin_at_heading := false) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(target) or target != modal: return
