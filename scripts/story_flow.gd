@@ -1,5 +1,6 @@
 extends RefCounted
 const Lines = preload("res://scripts/voice_lines.gd")
+const ComparisonProgress = preload("res://scripts/comparison_progress.gd")
 # Coordinates the existing reader, dialogue and travel UI; holds no duplicate mission state.
 var host: Node
 var state: RefCounted
@@ -22,6 +23,8 @@ func available() -> bool:return state.available(host.state,host.wetland)
 func notebook() -> void:
 	var text="CONFIRMED RECORDS / ATTRIBUTED ACCOUNTS\n"
 	for id in state.evidence:text+="\n"+state.definition.documents[id].fact+"\n"
+	var comparison_label := "Compare signature, timings and accounts"
+	text+="\nCOMPARISON READINESS\n"+ComparisonProgress.description(comparison_label,state.comparison_progress())+"\n"
 	text+="\nDEXTER'S INTERPRETATIONS\n"
 	text+="The words 'no further contact' can refer to a vanished witness or to a safer contact arrangement. The omitted signature proves an incomplete record, not a killing.\n" if state.compared else "The omitted name, retained duplicate and two accounts need comparing. Intent remains unproven.\n"
 	if state.misjudged:text+="An earlier private assessment overstated the evidence. Harry challenged it; the assessment can be reconsidered before any interview.\n"
@@ -30,7 +33,7 @@ func notebook() -> void:
 	if not state.approach.is_empty():text+="Meeting arranged in Metro's southeast interview room: "+state.approach+" approach. Quinn is waiting beside the table.\n"
 	if not state.outcome.is_empty():text+="Decision: "+("put the signed statement on the record" if state.outcome=="record" else "retain the signed statement as private leverage")+".\nAfter the interview, speak to Batista at Metro, then Rita at home. Your personal notes close the evening.\n"
 	if state.ended:text+="\nFIRST STORY LOOP COMPLETE / "+ending_title()+"\nThe original custody correction and Mile Nine findings remain filed."
-	var choices=[choice("Compare signature, timings and accounts",compare_records)]
+	var choices=[choice(comparison_label,compare_records)]
 	if not state.outcome.is_empty():choices.append(choice("Review the evening's decision",reflection))
 	if not host.recorded_document_ids("story").is_empty():choices.append(choice("Review recorded documents",host.show_recorded_documents.bind("story")))
 	choices.append(choice("Close notebook",host.close_panel))

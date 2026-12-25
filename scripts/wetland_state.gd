@@ -1,5 +1,7 @@
 extends RefCounted
 const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
+const ComparisonProgress = preload("res://scripts/comparison_progress.gd")
+const COMPARISON_REQUIREMENTS := ["cooler_tag","survey_log"]
 const KEY := "homicidal-tendencies-godot.wetland.v1"
 var definition: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/wetland.json"))
 var evidence: Array[String]=[]
@@ -16,8 +18,11 @@ func collect(id: String) -> bool:
 	evidence.append(id);return true
 func lead_ready(case_state: RefCounted) -> bool:
 	return "field_lead" in evidence and case_state.has("file") and case_state.has("lab")
+func comparison_progress() -> Dictionary:
+	return ComparisonProgress.evaluate(evidence,COMPARISON_REQUIREMENTS,compared)
 func compare() -> bool:
-	if "cooler_tag" not in evidence or "survey_log" not in evidence:return false
+	var progress := comparison_progress()
+	if progress.collected!=progress.required:return false
 	compared=true;return true
 func conclude() -> bool:
 	if not compared or (premature and "screening" not in evidence):return false

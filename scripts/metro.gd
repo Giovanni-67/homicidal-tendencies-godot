@@ -1,6 +1,7 @@
 extends Node3D
 const Lines = preload("res://scripts/voice_lines.gd")
 const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
+const ComparisonProgress = preload("res://scripts/comparison_progress.gd")
 const HintGuidance = preload("res://scripts/hint_guidance.gd")
 var office: Node3D
 var location := "metro"
@@ -626,6 +627,11 @@ func show_notebook() -> void:
 			records.append(notebook_row(state.definition.statements[id].fact,id.to_upper()+" / ATTRIBUTED STATEMENT"))
 	if records.is_empty(): records.append(notebook_row("No evidence recorded."))
 	sections.append(notebook_section("CONFIRMED RECORDS / ATTRIBUTED STATEMENTS",records))
+	var comparison_actions = [["identifiers","Compare dispatch and intake"],["custody","Compare analysis and transport"],["access","Compare access, duty and witness"]]
+	var readiness: Array = []
+	for pair in comparison_actions:
+		readiness.append(notebook_row(ComparisonProgress.description(pair[1],state.comparison_progress(pair[0]))))
+	sections.append(notebook_section("COMPARISON READINESS",readiness))
 	var interpretations: Array = []
 	if "identifiers" in state.comparisons: interpretations.append(notebook_row("Same seal and time, different sample numbers and destinations. A typing error is possible; intentional relabelling is another hypothesis.","DISPATCH AND INTAKE"))
 	if "custody" in state.comparisons: interpretations.append(notebook_row("Analysis identifies the contents; transport records a sealed arrival. Neither alone proves intent.","ANALYSIS AND TRANSPORT"))
@@ -634,7 +640,7 @@ func show_notebook() -> void:
 	interpretations.append(notebook_row("An allegation is sent to Batista; an unsupported claim can damage trust."))
 	sections.append(notebook_section("CONTRADICTIONS / INTERPRETATIONS",interpretations))
 	var choices: Array=[]
-	for pair in [["identifiers","Compare dispatch and intake"],["custody","Compare analysis and transport"],["access","Compare access, duty and witness"]]:
+	for pair in comparison_actions:
 		choices.append(action(pair[1],record_comparison.bind(pair[0])))
 	if state.stage<4:
 		choices.append(action("Hypothesis: clerical error and authorized rerouting",conclude.bind("deduce_transfer")))
@@ -1375,13 +1381,15 @@ func show_wetland_notebook() -> void:
 		records.append(notebook_row(document.fact,document.title+" / "+document.date))
 	if records.is_empty(): records.append(notebook_row("No field evidence recorded."))
 	sections.append(notebook_section("CONFIRMED RECORDS / FIELD FOLLOW-UP",records))
+	var comparison_label := "Compare cooler tag and survey log"
+	sections.append(notebook_section("COMPARISON READINESS",[notebook_row(ComparisonProgress.description(comparison_label,wetland.comparison_progress()))]))
 	var interpretations: Array = []
 	if wetland.compared: interpretations.append(notebook_row("The protected R3/C9 tag and independent retrieval log identify the same container before the Q442 dispatch. Consider whether this supports a dumped sample or an unrelated survey container.","RECORDED COMPARISON"))
 	else: interpretations.append(notebook_row("The empty cooler is an unresolved lead. Match independent identifiers and dates before deciding."))
 	if wetland.premature: interpretations.append(notebook_row("Earlier dumping claim corrected after additional verification." if wetland.finding else "Your early dumping claim needs correction: obtain the screening note before revising the finding. Quinn will require verification of any further claim."))
 	if wetland.finding: interpretations.append(notebook_row("Supported interpretation recorded: the survey cooler does not establish removal of Q442. Return to Batista for the follow-up report."))
 	sections.append(notebook_section("INTERPRETATIONS / NOT AUTOMATIC FACTS",interpretations))
-	var choices=[action("Compare cooler tag and survey log",compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland)]
+	var choices=[action(comparison_label,compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland)]
 	if not recorded_document_ids("field").is_empty():choices.append(action("Review recorded documents",show_recorded_documents.bind("field")))
 	choices.append(action("Close notebook",close_panel))
 	if location!="swamp":choices.append(action("Original Missing Sample notebook",show_notebook))

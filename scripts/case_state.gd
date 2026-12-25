@@ -1,6 +1,8 @@
 extends RefCounted
 const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 const Lines = preload("res://scripts/voice_lines.gd")
+const ComparisonProgress = preload("res://scripts/comparison_progress.gd")
+const COMPARISON_REQUIREMENTS := {"identifiers":["file","sample"],"custody":["lab","transfer"],"access":["access","duty","doakes"]}
 const WEB_CASE_KEY := "homicidal-tendencies-godot.case.v2"
 var stage: int = 0
 var suspicion: int = 0
@@ -23,12 +25,11 @@ func refresh() -> void:
  for id in evidence:
   notes.append((definition.documents[id] if definition.documents.has(id) else definition.statements[id]).fact)
  if stage<4: stage=0 if evidence.is_empty() else 3 if supported() else 2 if evidence.size()>1 else 1
+func comparison_progress(id: String) -> Dictionary:
+ if not COMPARISON_REQUIREMENTS.has(id): return {}
+ return ComparisonProgress.evaluate(evidence,COMPARISON_REQUIREMENTS[id],id in comparisons)
 func compare(id: String) -> bool:
- var pairs := {"identifiers":["file","sample"],"custody":["lab","transfer"],"access":["access","duty","doakes"]}
- if not pairs.has(id): return false
- for clue in pairs[id]:
-  if not has(clue): return false
- if id in comparisons: return false
+ if not COMPARISON_REQUIREMENTS.has(id) or comparison_progress(id).status!="READY": return false
  comparisons.append(id)
  refresh()
  return true
