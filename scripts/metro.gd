@@ -534,7 +534,7 @@ func show_settings() -> void:
 	if active_dialog == "SETTINGS":
 		var current := get_viewport().gui_get_focus_owner()
 		if current is Button: previous_focus = current.text
-	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nAmbient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Audio: master / dialogue / music / environment / effects",show_audio_settings),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
+	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nVertical mouse look: %s / Ambient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off","Inverted" if settings.invert_mouse_y else "Normal",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Invert vertical mouse look",toggle_mouse_inversion),action("Toggle Harry hints",toggle_hints),action("Audio: master / dialogue / music / environment / effects",show_audio_settings),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
 	if not previous_focus.is_empty():
 		for control in modal.find_children("*","Button",true,false):
 			if control.text == previous_focus:
@@ -570,6 +570,10 @@ func cycle_text() -> void:
 	show_settings()
 func cycle_sensitivity() -> void:
 	settings.sensitivity = 0.5 if settings.sensitivity >= 2 else settings.sensitivity+0.5
+	save_settings()
+	show_settings()
+func toggle_mouse_inversion() -> void:
+	settings.invert_mouse_y = not settings.invert_mouse_y
 	save_settings()
 	show_settings()
 func toggle_hints() -> void:
