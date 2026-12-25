@@ -1,187 +1,31 @@
-# CODEX — PERMANENT DEVELOPMENT EFFICIENCY POLICY
-
-Apply these instructions to all future development of Dexter: Homicidal Tendencies.
-
-**My priority is maximum meaningful development progress per unit of AI usage, elapsed time, computation, and SSD storage.**
-
-The previous milestone required excessive repeated browser testing, profiling, debugging, screenshots, builds, and deployment cycles.
-
-I want a more efficient development process without sacrificing correctness or delivering broken features.
-
-## 1. Stop excessive testing loops
-
-Use risk-based testing.
-
-### During implementation
-
-Run only targeted tests relevant to the files or systems changed.
-
-Examples:
-- Character dialogue changes → dialogue tests.
-- Collision changes → collision tests.
-- Investigation changes → investigation tests.
-- UI changes → focused UI tests.
-- Audio changes → audio playback checks.
-
-Do not rerun the entire game after every small modification.
-
-### At milestone completion
-
-Perform one comprehensive verification pass covering:
-
-- Newly implemented features
-- Critical existing systems affected by the changes
-- Save compatibility
-- Browser functionality
-- Relevant performance regressions
-
-A failed test should trigger a focused diagnosis and retest.
-
-Only repeat the complete verification pass when a fix could materially affect multiple systems.
-
-Never remove necessary tests merely to reduce usage.
-
-## 2. Limit repeated browser automation
-
-Browser automation appears to be a major source of development overhead.
-
-During implementation:
-- Prefer fast native tests.
-- Use short, targeted browser checks.
-- Reuse existing test scripts.
-- Avoid reopening the entire investigation unnecessarily.
-- Avoid repeatedly replaying the same completed mission.
-
-For milestone acceptance, complete one primary browser playthrough and the additional distinct routes necessary to verify important branches.
-
-Do not repeat an already passing route unless relevant code has changed or a test result is unreliable.
-
-Use deterministic tests and appropriate waits instead of fragile fixed delays.
-
-## 3. Stop unnecessary repeated performance profiling
-
-Do not benchmark performance after every small code change.
-
-Profile only when:
-
-- A measurable performance regression appears.
-- A significant rendering or simulation system changes.
-- A milestone reaches its final verification stage.
-
-Record a reproducible baseline.
-
-When investigating a bottleneck, isolate likely causes before making changes.
-
-Do not repeatedly profile unrelated systems.
-
-Once performance meets the agreed target and no regression is observed, continue development.
-
-Do not spend extensive time chasing marginal FPS improvements unless they affect the player's experience.
-
-## 4. Reduce expensive asset and environment work
-
-Prefer existing assets and reusable systems.
-
-Do not repeatedly redesign completed environments.
-
-Use:
-- Modular geometry
-- Shared materials
-- Reusable character animations
-- Existing interaction components
-- Existing dialogue systems
-- Data-driven missions
-
-Find vetted lightweight assets for complex ordinary props when sourcing them is faster and safer than constructing them manually.
-
-Avoid unnecessary large downloads, new tools, engine installations, and duplicate assets.
-
-Maintain the existing storage policy.
-
-## 5. Build and deployment strategy
-
-Do not publish a new browser release after every small fix.
-
-During development:
-- Use local builds when necessary.
-- Run targeted native tests first.
-- Avoid repeated full exports.
-- Keep one current candidate build.
-
-At milestone completion:
-1. Finish the implementation.
-2. Run required tests.
-3. Produce the release candidate.
-4. Verify it.
-5. Publish once.
-6. Verify the published build.
-
-If a serious release-only issue appears, fix it and publish a corrected version.
-
-Do not unnecessarily create multiple releases for minor cosmetic issues.
-
-## 6. Avoid excessive investigation
-
-Before beginning a task:
-
-1. Identify the specific files and systems involved.
-2. Review relevant existing implementations.
-3. Choose a simple solution.
-4. Implement it.
-5. Test it appropriately.
-
-Do not repeatedly research decisions that have already been made.
-
-Do not search the internet unless new external information is required.
-
-Avoid speculative optimization and architectural rewrites.
-
-Prefer the simplest maintainable solution that satisfies the requirement.
-
-## 7. Keep development focused
-
-Work on the current milestone only.
-
-Do not expand scope unnecessarily.
-
-If you discover an unrelated minor issue, document it and continue.
-
-Fix unrelated issues immediately only when they create a serious security, data-loss, or progression problem.
-
-Do not spend significant time polishing features that are not necessary for the current milestone.
-
-## 8. Establish a test budget
-
-Before each milestone, determine:
-
-- Required native tests
-- Required browser tests
-- Critical regression tests
-- Performance verification needed
-- Release verification requirements
-
-Use this as a testing budget.
-
-If testing becomes unexpectedly expensive, identify why and reduce redundant work.
-
-This is not a fixed limit on tests. Critical defects must still be investigated and fixed.
-
-The objective is eliminating redundant verification, not eliminating meaningful verification.
-
-## 9. Minimize AI-agent usage
-
-Use concise reasoning and tool output.
-
-Avoid repeatedly reading unchanged files.
-
-Avoid large command outputs when a targeted query or summary is sufficient.
-
-Avoid creating enormous temporary logs or screenshots.
-
-Reuse previous verified findings when the relevant implementation has not changed.
-
-Do not repeatedly summarize the entire project's history.
-
-Use a short working plan and proceed.
-
-Prioritize actual code changes and useful verification over lengthy progress narration.
+# Dexter: Homicidal Tendencies — development rules
+Maximize meaningful progress per AI/time/compute/SSD cost without sacrificing correctness.
+## Scope and authorization
+- Work only on the current milestone and requested branch; preserve approved designs, saves, and unrelated edits.
+- Document unrelated minor issues; fix out-of-scope issues immediately only for serious security, data-loss, or progression blockers, within user authorization.
+- Keep substantial work on a development branch. Main/live merges, publication, access changes, destructive actions, and new scope require explicit user approval.
+- Before editing, identify affected files, read existing implementations and relevant docs, choose the simplest maintainable fix; no speculative optimization or rewrites. Do not search the internet unless new external information is required.
+## Verification budget
+- Set a risk-based budget before each milestone: targeted native, browser, critical regressions, save compatibility, performance and release checks. If tests become unexpectedly expensive, identify why and reduce redundancy; never cap critical-defect verification.
+- During implementation, run affected tests first (dialogue, collision, investigation, UI, audio, etc.); never weaken or skip necessary checks.
+- Prefer fast native tests and existing short browser harnesses with deterministic conditions/waits; avoid repeated completed-mission replays and fragile fixed delays.
+- On failure, diagnose and retest the affected flow; repeat an entire passing suite only for materially cross-system changes or unreliable results.
+- At milestone completion, run one comprehensive pass covering new features, affected critical systems, save compatibility, browser and relevant performance; primary playthrough plus distinct important branches.
+- Profile only for measurable regressions, significant rendering/simulation changes, or final verification; record reproducible baseline, isolate causes, stop when target is met; no marginal FPS churn.
+- Reuse prior verified findings only when relevant code is unchanged; distinguish actual earned browser playthroughs from seeded/render-only tests.
+## Storage and asset hard stops
+- Hard stop: Import only vetted, properly licensed selected asset data with source/creator/license/size/SHA-256 recorded, bounded format and safe reference review; verify before import.
+- Hard stop: Never execute downloaded scripts/installers or import unknown executables/unsafe archive content, actor scans, or reference-photo textures. Reuse approved assets.
+- Hard stop: No unnecessary large downloads, tools/engine installs or duplicate assets; keep full game under 50 GB, compressed browser slice under 500 MB, cast under 45 MB and cast textures at 1K maximum.
+- Prefer modular geometry, shared materials, existing animation/interaction/dialogue systems and data-driven missions; don't redesign finished environments repeatedly.
+- Find vetted lightweight individual ordinary props when better than custom modeling; never copy engine trees. Record source/import/build/tool/free-space deltas; prefer project under 5 GB.
+## Build and release
+- Use Godot 4.7.2 Compatibility/GDScript, existing web templates and Playwright; keep one local candidate, export only when necessary.
+- At milestone completion: implementation, required tests, candidate build and verification, authorized single publication, published verification.
+- Correct and republish only for serious release-only defects; don't issue repeated cosmetic releases.
+- Preserve source and prior builds; verify actual Git, CI and deployment separately; keep private preview separate from live.
+## Canonical references and efficiency
+- Current scope/gates: docs/ROADMAP.md; storage/design: docs/DESIGN.md; source and licenses: assets/CREDITS.md, docs/REFERENCE-CAST.md, docs/PROP-QUALITY.md, manifests.
+- Verification: python -B tools/verify_project.py targeted --plan, then targeted --godot PATH; milestone: python -B tools/verify_project.py release --godot PATH (if needed --export-web --browser smoke or --browser campaign). CI uses this entry point; opt in to .githooks/pre-commit per clone. See docs/PLAYTEST-HANDOFF.md; publication requires separate approval.
+- Use concise plans, reasoning and tool output; don't reread unchanged files, create giant temporary logs/screenshots, or repeat project history.
+- Prioritize tested code over narration; record concrete evidence, limits and remaining risks.

@@ -42,10 +42,10 @@ Open [http://127.0.0.1:8910/](http://127.0.0.1:8910/) in a desktop browser. Do n
 
 ## Run or export on Windows
 
-From the repo root, use the standard Godot editor to import `project.godot` and press F5. The existing PowerShell build script imports, runs native suites and asset checks, and optionally exports Web if its matching template is already installed. It requires an existing Python installation.
+From the repo root, use the standard Godot editor to import `project.godot` and press F5. Use the shared verification entry point with existing Python and Godot. It runs the native, UID and asset checks before optionally exporting Web if its matching template is already installed. Build-Web.ps1 remains a compatibility wrapper.
 
 ```powershell
-.\Build-Web.ps1 -Godot 'C:\path\to\Godot_console.exe' -ExportWeb
+python -B tools/verify_project.py release --godot 'C:\path\to\Godot_console.exe' --export-web
 python -m http.server 8910 --bind 127.0.0.1 --directory exports/web
 ```
 
@@ -60,6 +60,8 @@ To erase the case deliberately, use **Start a fresh investigation** at the main 
 Progress and settings stay on the current browser/device; a new browser, private session, different preview URL or cleared site data may not contain previous progress. Do not clear storage just to test a newer version. If storage fails, the game reports session-only progress. Save/resume is part of the release test.
 
 ## Release checks
+
+During development, use `python -B tools/verify_project.py targeted --plan` to see the selected checks, then run `targeted --godot PATH`. At a milestone use `python -B tools/verify_project.py release --godot PATH`; optionally add `--export-web --browser smoke` or `--browser campaign` to build a fresh local candidate and exercise the required route. Select a real Python executable if the Windows alias is unavailable. The entry point is used by CI, and never publishes. If using the optional per-clone pre-commit check, set GODOT and DEXTER_PYTHON if necessary, then `git config --local core.hooksPath .githooks`; do not overwrite existing unrelated hooks. The hook fails rather than silently testing mixed staged/unstaged source. Native tests use a new temporary Godot user-data root per verification run and fail before gameplay tests if the engine does not honor it. Windows isolation is verified; Linux/macOS overrides are intended but require their own validation. The temporary test root is cleaned after the run; export retains the existing environment to find approved templates.
 
 Use the existing Playwright installation (or set `PLAYWRIGHT_MODULE_PATH` to that installation) rather than adding another dependency tree. For an already installed alternate browser revision, also set `PLAYWRIGHT_BROWSERS_PATH` to the corresponding existing browser directory; the module and browser revision must match. With a current export already generated:
 
