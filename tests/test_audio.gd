@@ -73,6 +73,16 @@ func verify() -> void:
 	check(director.voice_id=="dexter" and not speaker.speaking,"Switching speakers releases gesture")
 	director.next_voice()
 	check(director.voice_id=="quinn" and speaker.speaking,"Return to Quinn")
+	# Replay restarts every approved paragraph, preserving speaker ordering
+	# and subtitles even with the existing Dialogue channel muted.
+	var replay_button: Button=game.modal.get_child(0).get_child(0).get_child(2)
+	check(replay_button.text=="Replay recorded dialogue","A voiced panel without decisions still offers replay")
+	var previous_dialogue_volume: float=game.settings.dialogue_volume
+	game.settings.dialogue_volume=0;director.apply_settings()
+	replay_button.pressed.emit()
+	check(director.voice_id=="quinn" and director.voice_queue.size()==2 and director.voice_queue[0].speaker=="dexter" and director.voice_queue[1].speaker=="quinn","Replay restores the entire ordered interview queue")
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Dialogue")) and director.voice_caption.begins_with("Quinn: "),"Muted replay retains captions without unmuting the Dialogue channel")
+	game.settings.dialogue_volume=previous_dialogue_volume;director.apply_settings()
 	director.tick(2,false,false,false,true)
 	check(director.music.playing and director.duck<0,"Interview music is lowered under speech")
 	game.close_panel()

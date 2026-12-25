@@ -205,14 +205,23 @@ func next_background() -> void:
 		begin_captions(line)
 		return
 
-func speak_panel(body: String, speaker: String = "") -> void:
+func panel_recordings(body: String, speaker: String = "") -> Array:
 	# Match complete authored paragraphs only, never instructions, menu labels,
 	# relationship summaries or text interpolated from the player's save.
-	cancel_voice()
+	var available: Array = []
 	for paragraph in body.split("\n",false):
 		var line: Dictionary = manifest.get(paragraph.strip_edges(),{})
 		if not line.is_empty() and (speaker.is_empty() or line.speaker == speaker):
-			voice_queue.append(line)
+			if ResourceLoader.exists("res://assets/audio/voices/"+line.file, "AudioStream"):
+				available.append(line)
+	return available
+
+func has_panel_recording(body: String) -> bool:
+	return not panel_recordings(body).is_empty()
+
+func speak_panel(body: String, speaker: String = "") -> void:
+	cancel_voice()
+	voice_queue = panel_recordings(body, speaker)
 	if not voice_queue.is_empty(): next_voice()
 
 func speak(speaker: String, text: String) -> void:

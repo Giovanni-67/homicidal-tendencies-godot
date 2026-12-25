@@ -305,6 +305,17 @@ func verify() -> void:
 	game.show_panel("RECORDED CONVERSATION",preload("res://scripts/voice_lines.gd").text("batista_hello"),[game.action("Continue conversation",func():selected[0]+=1)])
 	for i in range(3):await process_frame
 	check(game.audio.voice.playing,"Recorded conversation starts speech")
+	check(game.visible_choices.count("Replay recorded dialogue")==1,"Voiced conversation exposes one replay action")
+	check(game.visible_choices==["Continue conversation","Replay recorded dialogue"],"Replay is appended without reordering existing choices")
+	var recorded_modal: PanelContainer=game.modal
+	var original_action: Button=game.modal.get_child(0).get_child(0).get_child(2)
+	var replay_action: Button=game.modal.get_child(0).get_child(0).get_child(3)
+	check(root.gui_get_focus_owner()==original_action,"Original decision retains initial keyboard focus")
+	var original_dialogue: String=game.visible_body
+	var progress_before:=JSON.stringify([game.state.stage, game.state.evidence, game.state.comparisons, game.state.trust, game.state.accused, game.state.corrected, game.story.record(), game.wetland.record(), game.forensics.record(), game.relationships.record()])
+	var saved_before: Dictionary={}
+	for path in ["user://case.json","user://story.json","user://wetland.json","user://forensics.json","user://relationships.json"]:
+		saved_before[path]=FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else null
 	await press_physical_key(KEY_SPACE)
 	check(not game.audio.voice.playing and selected[0]==0,"First Space skips speech without choosing")
 	await press_physical_key(KEY_SPACE)
@@ -316,12 +327,49 @@ func verify() -> void:
 	Input.flush_buffered_events()
 	await process_frame
 	check(selected[0]==0,"Held Space repeat cannot choose recorded dialogue")
+	var held_release:=held_repeat.duplicate() as InputEventKey
+	held_release.pressed=false
+	held_release.echo=false
+	Input.parse_input_event(held_release)
+	Input.flush_buffered_events()
+	await process_frame
+	await press_physical_key(KEY_TAB)
+	check(root.gui_get_focus_owner()==replay_action,"Tab reaches replay without firing the original choice")
+	await press_physical_key(KEY_ENTER)
+	check(game.audio.voice.playing and game.audio.voice_id=="batista" and game.audio.voice_caption.begins_with("Batista: ") and selected[0]==0,"Replay after skip restores the recorded speaker and caption without selecting a choice")
+	check(game.modal==recorded_modal and game.visible_body==original_dialogue and root.gui_get_focus_owner()==replay_action,"Replay does not rebuild the modal, change body, or shift focus")
+	# Let the actual imported clip finish naturally rather than simulating a
+	# finished callback; it must still be replayable after its caption clears.
+	var deadline:=Time.get_ticks_msec()+15000
+	while game.audio.voice.playing and Time.get_ticks_msec()<deadline:
+		await create_timer(.05).timeout
+	check(not game.audio.voice.playing and game.audio.voice_queue.is_empty() and game.audio.voice_caption.is_empty(),"Replayed recording naturally completes")
+	await press_physical_key(KEY_SPACE)
+	check(not game.audio.voice.playing and selected[0]==0,"Space after natural completion cannot activate the focused replay or decision")
+	await press_physical_key(KEY_ENTER)
+	check(game.audio.voice.playing and game.audio.voice_id=="batista" and selected[0]==0,"Enter replays the same recording after natural completion")
+	await press_physical_key(KEY_SPACE)
+	check(not game.audio.voice.playing and selected[0]==0,"Space skips replay without selecting any action")
+	check(progress_before==JSON.stringify([game.state.stage, game.state.evidence, game.state.comparisons, game.state.trust, game.state.accused, game.state.corrected, game.story.record(), game.wetland.record(), game.forensics.record(), game.relationships.record()]),"Replaying does not alter any investigation or colleague-rapport records")
+	for path in saved_before:
+		check(saved_before[path]==(FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else null),"Replay does not write "+path)
+	original_action.grab_focus()
 	await press_physical_key(KEY_ENTER)
 	check(selected[0]==1,"Enter still activates the focused voiced-dialogue choice")
 	game.show_panel("ORDINARY MENU","No speech in this menu.",[game.action("Continue",func():selected[0]+=1)])
+	check(not ("Replay recorded dialogue" in game.visible_choices),"Unvoiced panel has no replay action")
+	game.replay_panel_dialogue(recorded_modal)
+	check(not game.audio.voice.playing,"A stale replay callback cannot affect a different modal")
 	for i in range(3):await process_frame
 	await press_physical_key(KEY_SPACE)
 	check(selected[0]==2,"Space retains standard activation in unvoiced menus")
+	var invalid_recording: String="Test fixture: missing imported recording"
+	game.audio.manifest[invalid_recording]={"text":invalid_recording,"speaker":"batista","file":"not-a-real-clip.ogg"}
+	game.show_panel("UNAVAILABLE RECORDING",invalid_recording,[game.action("Continue",func():pass)])
+	check(not ("Replay recorded dialogue" in game.visible_choices) and not game.audio.voice.playing and not game.modal_speech_skip_reserved,"Invalid recording never creates a replay action or reserves Space")
+	game.audio.manifest.erase(invalid_recording)
+	game.show_panel("RECORDED DOCUMENT",original_dialogue,[game.action("Continue",func():pass)],true)
+	check(not ("Replay recorded dialogue" in game.visible_choices) and not game.audio.voice.playing,"A document reader stays silent even when text equals a recorded paragraph")
 	game.audio.cancel_voice()
 	game.queue_free()
 	await process_frame
