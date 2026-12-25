@@ -26,6 +26,7 @@ var search_distance := 0.0
 var failed_interactions := 0
 var hint_tier := 0
 var document_id := "file"
+var document_review_source := ""
 var page := 0
 var browser_elapsed := 0.0
 var active_dialog := ""
@@ -643,6 +644,7 @@ func show_notebook() -> void:
 		choices.append(action("R3 laboratory comparisons",open_forensics.bind("report")))
 	if not reset_save_failures.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(reset_storage_notice().strip_edges())]))
 	elif not save_warning.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(save_warning)]))
+	if not recorded_document_ids("case").is_empty():choices.append(action("Review recorded documents",show_recorded_documents.bind("case")))
 	choices.append(action("Close notebook",close_panel))
 	show_notebook_panel("CASE NOTEBOOK",sections,choices)
 func record_comparison(id: String) -> void:
@@ -659,7 +661,47 @@ func conclude(choice: String) -> void:
 	if choice=="deduce_voss":
 		show_panel("ALLEGATION RECORDED",Lines.text("batista_allegation"),[action("Review notebook",show_notebook)])
 	else: show_panel("SUPPORTED FINDING","The linked records support a clerical error and authorized rerouting. Take your finding to Batista. Any outstanding allegation still requires a correction.",[action("Review notebook",show_notebook)])
+func recorded_document_ids(source: String) -> Array[String]:
+	var record: RefCounted
+	match source:
+		"case": record=state
+		"field": record=wetland
+		"story": record=story
+		_: return []
+	var ids: Array[String]=[]
+	for id in record.evidence:
+		if record.definition.documents.has(id):ids.append(id)
+	return ids
+func show_recorded_documents(source: String) -> void:
+	var title: String
+	var record: RefCounted
+	var return_to_notebook: Callable
+	match source:
+		"case":
+			title="RECORDED CASE DOCUMENTS";record=state;return_to_notebook=show_notebook
+		"field":
+			title="RECORDED FIELD DOCUMENTS";record=wetland;return_to_notebook=show_wetland_notebook
+		"story":
+			title="RECORDED STORY DOCUMENTS";record=story;return_to_notebook=story_flow.notebook
+		_: return
+	document_review_source=""
+	var choices: Array=[]
+	var entries: Array[String]=["Read-only copies of records already collected. Review the original pages without recording evidence again."]
+	for id in recorded_document_ids(source):
+		var doc: Dictionary=record.definition.documents[id]
+		entries.append("%s / %s / %d page%s" % [doc.title,doc.date,doc.pages.size(),"" if doc.pages.size()==1 else "s"])
+		choices.append(action("Review "+doc.title,review_recorded_document.bind(source,id)))
+	choices.append(action("Return to notebook",return_to_notebook))
+	show_panel(title,"\n\n".join(entries),choices,true)
+func review_recorded_document(source: String, id: String) -> void:
+	# A notebook review must never disclose or collect a record not yet earned.
+	if not id in recorded_document_ids(source):return
+	document_review_source=source
+	document_id=id
+	page=0
+	show_document()
 func open_document(id: String) -> void:
+	document_review_source=""
 	document_id=id
 	page=0
 	show_document()
@@ -668,8 +710,10 @@ func show_document() -> void:
 	var choices: Array=[]
 	if page>0: choices.append(action("Previous page",document_page.bind(-1)))
 	if page<doc.pages.size()-1: choices.append(action("Next page",document_page.bind(1)))
-	choices.append(action("Record document and close",finish_document))
+	if document_review_source.is_empty():choices.append(action("Record document and close",finish_document))
+	else:choices.append(action("Back to recorded documents",show_recorded_documents.bind(document_review_source)))
 	var body: String = doc.date+"\n"+doc.department+"\n\n"+doc.pages[page]
+	if not document_review_source.is_empty():body="RECORDED COPY / REVIEW ONLY\n\n"+body
 	if story.definition.documents.has(document_id): body = story_flow.with_save_warning(body)
 	show_panel(doc.title+" / PAGE %d OF %d" % [page+1,doc.pages.size()],body,choices,true)
 func document_page(direction: int) -> void:
@@ -678,6 +722,9 @@ func document_page(direction: int) -> void:
 	page=clampi(page+direction,0,doc.pages.size()-1)
 	show_document()
 func finish_document() -> void:
+	if not document_review_source.is_empty():
+		show_recorded_documents(document_review_source)
+		return
 	# Recording requires examining every page, rather than acquiring unseen facts.
 	var doc: Dictionary=document_definition()
 	if page<doc.pages.size()-1:
@@ -1324,7 +1371,9 @@ func show_wetland_notebook() -> void:
 	if wetland.premature: interpretations.append(notebook_row("Earlier dumping claim corrected after additional verification." if wetland.finding else "Your early dumping claim needs correction: obtain the screening note before revising the finding. Quinn will require verification of any further claim."))
 	if wetland.finding: interpretations.append(notebook_row("Supported interpretation recorded: the survey cooler does not establish removal of Q442. Return to Batista for the follow-up report."))
 	sections.append(notebook_section("INTERPRETATIONS / NOT AUTOMATIC FACTS",interpretations))
-	var choices=[action("Compare cooler tag and survey log",compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland),action("Close notebook",close_panel)]
+	var choices=[action("Compare cooler tag and survey log",compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland)]
+	if not recorded_document_ids("field").is_empty():choices.append(action("Review recorded documents",show_recorded_documents.bind("field")))
+	choices.append(action("Close notebook",close_panel))
 	if location!="swamp":choices.append(action("Original Missing Sample notebook",show_notebook))
 	if not reset_save_failures.is_empty():sections.append(notebook_section("LOCAL RECORD",[notebook_row(reset_storage_notice().strip_edges())]))
 	show_notebook_panel("MILE NINE / NOTEBOOK",sections,choices)
