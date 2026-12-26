@@ -60,11 +60,28 @@ func _initialize() -> void:
 	roundtrip(fresh,"user://finale-compared-test.json")
 	check(not fresh.choose_route("other") and fresh.choose_route("official") and fresh.beat==1,"Official route commits after explicit comparison")
 	check(not fresh.choose_route("dark") and not fresh.collect("account") and not fresh.set_cinematic("fade") and not fresh.choose_symbol("circle") and not fresh.board_boat() and not fresh.reflect("accept") and not fresh.finish(),"Committed official route cannot switch, perform dark steps, or skip phases")
-	check(fresh.submit_official() and fresh.beat==4 and fresh.ending=="" and not fresh.submit_official(),"Official submission is explicit and does not finish automatically")
+	var legacy_pending: Dictionary=fresh.record()
+	legacy_pending.beat=4 # Exact old v0.16 submission record.
+	var legacy_finished: Dictionary=legacy_pending.duplicate(true)
+	legacy_finished.beat=5
+	legacy_finished.ending="official"
+	check(not fresh.has_method("testify_official") or not fresh.testify_official(),"Testimony cannot occur before referral")
+	check(fresh.submit_official() and fresh.beat==2 and fresh.ending=="" and not fresh.submit_official(),"Official filing opens durable courtroom testimony")
+	roundtrip(fresh,"user://finale-official-testimony-test.json")
+	if not fresh.has_method("testify_official") or not fresh.has_method("acknowledge_court"):
+		check(false,"Courtroom transition methods must exist")
+		quit(1)
+		return
+	check(not fresh.acknowledge_court() and not fresh.finish() and fresh.testify_official() and fresh.beat==3 and not fresh.testify_official(),"Testimony advances exactly once to fictional court outcome")
+	roundtrip(fresh,"user://finale-official-outcome-test.json")
+	check(not fresh.finish() and fresh.acknowledge_court() and fresh.beat==4 and not fresh.acknowledge_court(),"Court acknowledgment opens prior aftermath without auto-finishing")
 	roundtrip(fresh,"user://finale-official-pending-test.json")
 	check(fresh.finish() and fresh.beat==5 and fresh.ending=="official" and not fresh.finish(),"Official ending files exactly once")
 	roundtrip(fresh,"user://finale-official-test.json")
-	for invalid in [["beat",2],["cinematic","fade"],["puzzle_step",1],["mistakes",4],["reflection","distance"],["harbor_boarded",true],["ending","dark"],["started",false],["compared",false],["evidence",["referral","referral","account"]],["route","other"],["version",true]]:
+	for legacy in [legacy_pending,legacy_finished]:
+		var loaded=Finale.new()
+		check(loaded.restore(legacy) and loaded.record()==legacy,"Legacy official beat 4/5 restored unchanged without forced replay")
+	for invalid in [["beat",0],["cinematic","fade"],["puzzle_step",1],["mistakes",4],["reflection","distance"],["harbor_boarded",true],["ending","dark"],["started",false],["compared",false],["evidence",["referral","referral","account"]],["route","other"],["version",true]]:
 		reject(fresh,invalid[0],invalid[1])
 	var missing: Dictionary=fresh.record();missing.erase("ending")
 	check(not fresh.restore(missing),"Missing required checkpoint field rejected")
@@ -77,7 +94,7 @@ func _initialize() -> void:
 		observe(dark,false)
 		for id in ["account","ledger","referral"]:check(dark.collect(id),"Evidence permits alternate acquisition order: "+id)
 		check(dark.compare() and dark.choose_route("dark"),"Dark route is explicitly chosen")
-		check(not dark.submit_official() and dark.puzzle_prompt()=="" and not dark.choose_symbol("circle") and not dark.board_boat() and not dark.reflect("distance"),"Post-route challenge is impossible; ordinary arrival waits for cinematic")
+		check(not dark.submit_official() and not dark.testify_official() and not dark.acknowledge_court() and dark.puzzle_prompt()=="" and not dark.choose_symbol("circle") and not dark.board_boat() and not dark.reflect("distance"),"Post-route challenge is impossible; ordinary arrival waits for cinematic")
 		check(not dark.set_cinematic("unknown") and dark.set_cinematic(cinematic) and dark.beat==3 and not dark.set_cinematic(cinematic),"Cinematic alternative commits exactly once without observation or evasion after route")
 		check(not dark.choose_symbol("circle") and not dark.reflect("distance") and not dark.finish(),"Dark route requires ordinary harbor arrival before reflection")
 		roundtrip(dark,"user://finale-dark-before-arrival-test.json")
