@@ -105,5 +105,10 @@ func verify()->void:
 	check(not game.persist_calibration() and FileAccess.get_file_as_string(path)=="{unreadable","Optional corrupted file preserved")
 	game.confirmed_fresh_records();check(game.write_case_snapshot() and game.calibration.evidence.is_empty(),"Explicit fresh case clears optional record")
 	loaded=State.new();check(loaded.load_from(path) and loaded.evidence.is_empty() and not loaded.filed,"Fresh reset persisted optional blank state")
-	game.free();await process_frame
+	game.close_panel(false)
+	game.audio.cancel_voice()
+	game.queue_free()
+	await process_frame
+	await process_frame
+	await create_timer(0.1).timeout
 	print("OPTIONAL CALIBRATION REVIEW: %d failures"%failures);quit(1 if failures else 0)
