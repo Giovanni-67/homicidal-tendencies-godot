@@ -32,6 +32,15 @@ func _ready() -> void:
 	surface("CourtFloor",Vector3(13,.12,13),Vector3(0,-.06,0),floor_mat)
 	surface("CourtCeiling",Vector3(13,.12,13),Vector3(0,4.2,0),ceiling)
 	surface("CourtRear",Vector3(13,4.2,.20),Vector3(0,2.1,-6.4),cream)
+	# The outcome reverse angle sees the gallery wall; complete the enclosure.
+	surface("CourtFront",Vector3(13,4.2,.20),Vector3(0,2.1,6.4),cream)
+	surface("FrontPaneling",Vector3(12.6,1.15,.13),Vector3(0,.575,6.25),oak)
+	surface("FrontChairRail",Vector3(12.7,.12,.18),Vector3(0,1.15,6.16),dark_oak)
+	surface("FrontCrown",Vector3(12.6,.15,.18),Vector3(0,4.05,6.16),dark_oak)
+	for i in range(4):
+		surface("FrontTrim%d"%i,Vector3(.15,2.9,.13),Vector3(-4.8+float(i)*3.2,2.6,6.23),dark_oak)
+	surface("FrontDoor",Vector3(1.20,2.4,.17),Vector3(0,1.2,6.12),dark_oak)
+	surface("FrontDoorInset",Vector3(.85,1.8,.055),Vector3(0,1.25,6.01),oak)
 	for side in [-1,1]:
 		surface("CourtSide%d"%side,Vector3(.20,4.2,13),Vector3(side*6.4,2.1,0),cream)
 		surface("SideWainscot%d"%side,Vector3(.12,1.15,12.6),Vector3(side*6.23,.575,0),oak)
@@ -104,6 +113,7 @@ func _ready() -> void:
 	court_sign("CourtroomPlaque","HEARING ROOM",Vector3(2.4,2.56,-6.10))
 	person("RespondentAttorney",Vector3(.62,.37,2.00),Color("424b51"),Color("b79a82"),true)
 	person("Mercer",Vector3(1.55,.37,2.00),Color("677a76"),Color("9d8878"),true)
+	outcome_officer()
 	surface("GalleryBarrier",Vector3(10.5,.10,.16),Vector3(0,1.02,3.05),dark_oak)
 	for i in range(7):
 		if i==3:continue
@@ -126,8 +136,10 @@ func _ready() -> void:
 	luminaire("JudgeFill",Vector3(.65,3.25,-4.0),Color("e9d9bf"),.95,8)
 	luminaire("GalleryFill",Vector3(-3.0,3.0,4.0),Color("dfd9cf"),.62,12)
 	luminaire("WindowFill",Vector3(5.7,3.1,-.2),Color("c2dce6"),.83,10)
-	view("CourtroomCamera",Vector3(-4.1,2.60,6.1),Vector3(-.1,1.55,-2.9),Color("6a6259"),Color("d6cbbb"))
-	view("WitnessCamera",Vector3(.8,2.05,1.67),Vector3(1.95,1.45,-1.80),Color("6a6259"),Color("d6cbbb"))
+	var overview:=view("CourtroomCamera",Vector3(-4.1,2.60,6.1),Vector3(-.1,1.55,-2.9),Color("6a6259"),Color("d6cbbb"))
+	overview.set_cull_mask_value(2,false)
+	# The second camera names the official narrative beat; its subject is Mercer.
+	view("WitnessCamera",Vector3(.40,2.05,-.25),Vector3(3.35,1.12,2.30),Color("6a6259"),Color("d6cbbb"))
 
 func counsel_table(id: String, at: Vector3) -> void:
 	surface(id+"Top",Vector3(2.35,.12,.94),at+Vector3(0,.77,0),oak)
@@ -187,3 +199,22 @@ func gallery_actor(id: String, identity: String, at: Vector3) -> void:
 	actor.setup_identity(identity)
 	actor.seat_for_review()
 	actor.set_activity("Idle")
+func outcome_officer() -> void:
+	# Neutral uniformed court extra visible only in the custody-decision view.
+	# No equipment, physical contact, animation, or arrest mechanics.
+	var at:=Vector3(2.82,.72,2.00)
+	person("CourtOfficer",at,Color("314955"),Color("ac907c"),false)
+	var garment:=tone(Color("314955"))
+	var shoe:=tone(Color("282d30"))
+	var skin:=tone(Color("ac907c"))
+	var ball:=SphereMesh.new();ball.radius=.5;ball.height=1.0
+	for side in [-1,1]:
+		shape("CourtOfficerLeg%d"%side,ball,at+Vector3(side*.12,-.28,0),garment,Vector3(.22,.80,.23))
+		shape("CourtOfficerShoe%d"%side,ball,Vector3(at.x+side*.12,.10,at.z-.05),shoe,Vector3(.23,.20,.36))
+		shape("CourtOfficerHand%d"%side,ball,at+Vector3(side*.26,.19,-.13),skin,Vector3(.11,.16,.12))
+	surface("CourtOfficerCollar",Vector3(.18,.045,.035),at+Vector3(0,.66,-.14),shoe)
+	surface("CourtOfficerAccent",Vector3(.095,.04,.025),at+Vector3(.09,.53,-.15),brass)
+	for child in get_children():
+		if child is MeshInstance3D and str(child.name).begins_with("CourtOfficer"):
+			child.layers=2
+			child.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
