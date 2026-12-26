@@ -691,7 +691,11 @@ func show_notebook() -> void:
 		choices.append(action("File allegation: Voss deliberately diverted the sample",conclude.bind("deduce_voss")))
 	if not wetland.evidence.is_empty():choices.append(action("Mile Nine field follow-up",show_wetland_notebook))
 	if story_flow.available():choices.append(action("The Second Signature",story_flow.notebook))
-	if not forensics.findings.is_empty():
+	if state.stage<5 and "control_slide" in forensics.findings:
+		var calibration: Array = [notebook_row(forensics.FACTS["control_slide"],"RECORDED REFERENCE OBSERVATION")]
+		if not forensic_warning.is_empty():calibration.append(notebook_row("SESSION ONLY / storage write failed"))
+		sections.append(notebook_section("LABORATORY CALIBRATION",calibration))
+	elif state.stage==5 and not forensics.findings.is_empty():
 		var lab: Array = []
 		for id in forensics.findings: lab.append(notebook_row(forensics.FACTS[id],"RECORDED OBSERVATION"))
 		lab.append(notebook_row("Interpretations: "+("\n".join(forensics.comparisons.map(func(id):return forensics.CONNECTIONS[id])) if not forensics.comparisons.is_empty() else "not yet connected")))
