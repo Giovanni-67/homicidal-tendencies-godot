@@ -59,6 +59,30 @@ func verify() -> void:
 	var home=load("res://scripts/apartment.gd").new();root.add_child(home)
 	await physics_frame;await physics_frame
 	for node_name in ["LivingSofa","LivingMediaCabinet","DiningTable"]:check(home.get_node_or_null(node_name)!=null,"Apartment has a purposeful "+node_name)
+	var floor_lamp:=home.get_node_or_null("lampRoundFloor") as Node3D
+	check(floor_lamp!=null and floor_lamp.get_meta("prop_size").y>1.5 and floor_lamp.get_meta("prop_size").y<1.8,"Living floor lamp is proportionate and clears the ceiling")
+	if floor_lamp!=null:
+		var shades:=0
+		var shade_low:=Vector3.INF;var shade_high:=-Vector3.INF
+		for visual in floor_lamp.find_children("*","MeshInstance3D",true,false):
+			for index in range(visual.mesh.get_surface_count()):
+				var original:Material=visual.mesh.surface_get_material(index)
+				var finish:=visual.get_active_material(index) as StandardMaterial3D
+				if original.resource_name.to_lower()=="lamp":
+					shades+=1
+					check(finish!=null and finish.emission_enabled and finish.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED,"Only the original shade receives warm opaque emission")
+					var arrays:Array=visual.mesh.surface_get_arrays(index)
+					for vertex_index in arrays[Mesh.ARRAY_INDEX]:
+						var point:Vector3=visual.to_global(arrays[Mesh.ARRAY_VERTEX][vertex_index]);shade_low=shade_low.min(point);shade_high=shade_high.max(point)
+				else:check(finish!=null and not finish.emission_enabled,"Lamp stem and base remain non-emissive")
+		check(shades==1 and shade_high.y<1.8 and shade_low.y>1.2,"Actual imported lamp shade is clear of ceiling and floor")
+		var shade_center:Vector3=(shade_low+shade_high)*.5
+		var nearby:=0
+		for light in home.find_children("*","OmniLight3D",true,false):
+			if Vector2(light.position.x-floor_lamp.position.x,light.position.z-floor_lamp.position.z).length()<.02:
+				nearby+=1
+				check(light.global_position.distance_to(shade_center)<.06 and not light.shadow_enabled,"Existing practical light is centered in the real shade without a shadow pass")
+		check(nearby==1,"No duplicate practical light")
 	check(get_nodes_in_group("reviewed_interior").size()>=18,"Apartment uses the reviewed textured furniture collection across residential zones")
 	for node_name in ["LivingSofa","LivingMediaCabinet","loungeChair","tableCoffee"]:
 		check(home.get_node(node_name).get_meta("prop_source").begins_with("res://assets/props/interiors/"),"Hero furniture retains its reviewed PBR source")
