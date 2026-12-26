@@ -506,6 +506,7 @@ func show_main_menu() -> void:
 		if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
 	else:
 		choices.push_front(action("Retry loading investigation",retry_loading_checkpoint))
+	choices.append(action("How to investigate",show_investigation_guide))
 	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings."+checkpoint_read_notice()+reset_storage_notice(),choices)
 func show_cast_lineup() -> void:
 	close_panel(false)
@@ -540,6 +541,22 @@ func show_about() -> void:
 	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten stylized characters share a CC0 human asset family. Dialogue uses original scripts and stock Kokoro voices. Space skips speech. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\n%s" % controls_summary(),[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
 func controls_summary() -> String:
 	return "%s/%s/%s/%s move / mouse or %s look / %s inspect / %s crouch / %s,%s peek / %s camera / %s notebook / %s hints / Esc pause\nIn readers: Page Up / Page Down / Home / End scroll." % [settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right"),keyboard_look_keys(),settings.key_label("interact"),settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right"),settings.key_label("camera"),settings.key_label("notebook"),settings.key_label("hint")]
+func investigation_guide_text() -> String:
+	var movement := "/".join([settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right")])
+	var hint_control := "[%s] Ask Dad for optional guidance." % settings.key_label("hint") if settings.hints_enabled else "Harry's optional guidance is off; enable it in Settings if you want it."
+	var sections := [
+		"GET YOUR BEARINGS\n%s move. Click the game for mouse look, or use %s. [%s] changes camera." % [movement,keyboard_look_keys(),settings.key_label("camera")],
+		"BUILD YOUR RECORD\nAim at a desk, item or colleague until the interaction prompt appears. [%s] inspects or talks. Read each page and use the final record action to keep the evidence. In conversation, choose a relevant question or statement when offered." % settings.key_label("interact"),
+		"COMPARE BEFORE DECIDING\n[%s] opens the notebook. It separates records from interpretations. Compare the collected sources, propose a finding, and follow the case objective to file it. An unsupported claim is not the end: examine the missing sources and use the correction options when available." % settings.key_label("notebook"),
+		"WHEN YOU NEED DIRECTION\nFollow the current objective at the top of the screen. Pause's Location directory describes visible landmarks. "+hint_control+" Use marked exits and travel briefings to move between locations when the investigation permits.",
+		"FIELD AND READER CONTROLS\n[%s] crouch / [%s], [%s] peek. Esc pauses or returns to the previous menu; Tab moves between actions and Enter selects. Page Up / Page Down / Home / End scroll readers. Space skips speech. The Replay recorded dialogue action repeats recorded lines without advancing a choice." % [settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right")],
+		"KEEP YOUR PROGRESS\nSettings and investigation records stay on this browser or device. Read any storage warnings. Continue the existing case from the title; starting fresh replaces its records only after confirmation."
+	]
+	return "\n\n".join(sections)
+func show_investigation_guide() -> void:
+	# An optional, silent reader; it never advances the investigation.
+	show_panel("HOW TO INVESTIGATE",investigation_guide_text(),[action("Back to pause" if playing else "Back to title",show_pause if playing else show_main_menu)],true)
+
 func keyboard_look_keys() -> String:
 	return "/".join([settings.key_label("look_left"),settings.key_label("look_right"),settings.key_label("look_up"),settings.key_label("look_down")])
 func show_asset_credits() -> void:
@@ -632,6 +649,7 @@ func show_pause() -> void:
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
 	if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
 	choices.append(action("Location directory",show_location_directory))
+	choices.append(action("How to investigate",show_investigation_guide))
 	show_panel("PAUSED", ("Your investigation and exercise records remain on this device." if reset_save_failures.is_empty() and social_warning.is_empty() else "Local checkpoint warning:")+reset_storage_notice()+"\n"+social_warning,choices)
 # Orientation describes public, physically authored landmarks, never current
 # objectives, evidence positions, patrol behavior or any investigation findings.
@@ -1061,6 +1079,9 @@ func _input(event: InputEvent) -> void:
 				"LOCATION DIRECTORY": show_pause()
 				"AUDIO SETTINGS", "KEYBINDINGS": show_settings()
 				"SWAP CONTROLS?": show_bindings("Change cancelled.",bindings_page)
+				"HOW TO INVESTIGATE":
+					if playing: show_pause()
+					else: show_main_menu()
 				"SETTINGS":
 					if playing: show_pause()
 					else: show_main_menu()
@@ -1103,6 +1124,24 @@ func story_objective() -> String:
 	if "quinn_account" not in story.evidence:return "Speak with Quinn about the callback."
 	return "Return home to listen to the answering machine."
 
+func original_case_objective(home: bool = false) -> String:
+	# A premature trip home should not erase the active custody or field task.
+	if state.stage==5:
+		if wetland.finding and not wetland.completed:
+			return "Return to Miami Metro to file the field follow-up with Batista." if home else "File the field follow-up with Batista."
+		if wetland.lead_ready(state):
+			return "Return to Miami Metro to review the Mile Nine travel briefing." if home else "Review the Mile Nine travel briefing."
+		return "Return to Miami Metro to read the field-origin record on the laboratory bench." if home else "Read the field-origin record on the laboratory bench."
+	if state.accused and not state.corrected:
+		return "Return to Miami Metro to revisit the evidence for your correction." if home else "Revisit the record before closing the case."
+	if state.stage==4:
+		return "Return to Miami Metro to submit your supported finding." if home else "Submit your supported finding."
+	if state.stage==3:
+		return "Review your comparisons in the notebook, then return to Miami Metro." if home else "Review your comparisons in the notebook."
+	if state.stage==0:
+		return "Return to Miami Metro to begin with the case file." if home else "Begin with the case file."
+	return "Return to Miami Metro to gather records and compare them in the notebook." if home else "Gather records and compare them in the notebook."
+
 func mission_status() -> String:
 	# Read the existing checkpoints; this display never changes the active
 	# objective, reveals uncollected records or selects an interpretation.
@@ -1123,21 +1162,13 @@ func mission_status() -> String:
 	elif location=="apartment":
 		title="DEXTER'S APARTMENT"
 		if story.available(state,wetland):objective=story_objective()
-		else:objective="Review personal notes or return to Miami Metro."
+		else:objective=original_case_objective(true)
 	elif story.available(state,wetland):
 		title="MIAMI METRO / THE SECOND SIGNATURE"
 		objective=story_objective()
-	elif state.stage==5:
-		title="MIAMI METRO / THE MISSING SAMPLE FILED"
-		if wetland.finding and not wetland.completed:objective="File the field follow-up with Batista."
-		elif wetland.lead_ready(state):objective="Review the Mile Nine travel briefing."
-		else:objective="Read the field-origin record on the laboratory bench."
-	elif state.accused and not state.corrected:
-		objective="Revisit the record before closing the case."
-	elif state.stage==4:objective="Submit your supported finding."
-	elif state.stage==3:objective="Review your comparisons in the notebook."
-	elif state.stage==0:objective="Begin with the case file."
-	else:objective="Gather records and compare them in the notebook."
+	else:
+		if state.stage==5:title="MIAMI METRO / THE MISSING SAMPLE FILED"
+		objective=original_case_objective()
 	if webkit_compatibility_mode:controls+="\nLook: "+keyboard_look_keys()+" / click game for mouse"
 	return title+"\n"+objective+"\n"+controls
 

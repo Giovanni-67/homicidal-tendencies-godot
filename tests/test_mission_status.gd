@@ -31,17 +31,26 @@ func verify() -> void:
 	check("Begin with the case file." in game.mission_status(),"Fresh case has its starting objective")
 	check("[N] Notebook" in game.mission_status(),"Status respects remapped notebook control")
 	check(not ("SECOND SIGNATURE" in game.mission_status()),"Future case remains undisclosed")
+	game.location="apartment"
+	check("Return to Miami Metro" in game.mission_status() and "case file" in game.mission_status(),"Going home early retains the unfinished first-case objective")
+	game.location="metro"
 	game.state.stage=3
 	check("Review your comparisons" in game.mission_status(),"Supported records prompt a notebook review")
 	game.state.stage=4
 	check("Submit your supported finding." in game.mission_status(),"A finding prompts submission")
 	game.state.accused=true
 	check("Revisit the record" in game.mission_status(),"Unresolved correction takes priority over submission")
+	game.location="apartment"
+	check("Return to Miami Metro" in game.mission_status() and "correction" in game.mission_status(),"Home status retains the unresolved correction")
+	game.location="metro"
 	game.state.corrected=true
 	check("Submit your supported finding." in game.mission_status(),"Corrected record allows return to submission prompt")
 	game.state.stage=5
 	check("THE MISSING SAMPLE FILED" in game.mission_status(),"Resume reflects the closed case")
 	check("field-origin record" in game.mission_status(),"Missing field supplement has a physical destination")
+	game.location="apartment"
+	check("Return to Miami Metro" in game.mission_status() and "field-origin record" in game.mission_status(),"Early trip home does not conceal the next field lead")
+	game.location="metro"
 	check(game.current_hint_topic()=="field","Closed custody report must route Harry to unfinished field follow-up, not restart guidance")
 	var Lines=preload("res://scripts/voice_lines.gd")
 	var first_field: Dictionary=game.next_hint_panel()
@@ -50,6 +59,9 @@ func verify() -> void:
 	check("travel briefing" in game.next_hint_panel().body and game.hint_tier==2,"Escalating field hint remains capped")
 	game.state.collect("file");game.state.collect("lab");game.wetland.collect("field_lead")
 	check("travel briefing" in game.next_hint_panel().body and game.hint_tier==1,"A new lead resets the hint sequence")
+	game.location="apartment"
+	check("Return to Miami Metro" in game.mission_status() and "Mile Nine travel briefing" in game.mission_status(),"Home status retains the already available travel objective")
+	game.location="metro"
 	game.location="swamp"
 	check(game.current_hint_topic()=="swamp","Field hints never expose the later story")
 	check(game.next_hint_panel().body==Lines.text("harry_marsh_1"),"Entering the field retains the approved first recorded hint")
@@ -72,6 +84,9 @@ func verify() -> void:
 	check(not ("Harry" in game.mission_status()),"Disabled hints have no visible shortcut")
 	game.location="metro"
 	check("File the field follow-up" in game.mission_status(),"Returned field case prompts filing")
+	game.location="apartment"
+	check("Return to Miami Metro" in game.mission_status() and "Batista" in game.mission_status(),"Returning home early preserves the unfinished field report objective")
+	game.location="metro"
 	check(game.current_hint_topic()=="field","Returning from field with an unfiled finding still routes Harry to the follow-up")
 	check("Batista" in game.next_hint_panel().body and not ("fresh case" in game.next_hint_panel().body),"The pending report stays available in Harry's guidance")
 	game.wetland.completed=true

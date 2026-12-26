@@ -284,7 +284,7 @@ func cancel_voice() -> void:
 	release_speaker()
 
 func menu_paused() -> bool:
-	return not host.playing or host.active_dialog in ["PAUSED","SETTINGS","AUDIO SETTINGS","HOMICIDAL TENDENCIES","KEYBINDINGS","PRESS A KEY","ASSET CREDITS","ABOUT THE PREVIEW"]
+	return not host.playing or host.active_dialog in ["PAUSED","SETTINGS","AUDIO SETTINGS","HOMICIDAL TENDENCIES","KEYBINDINGS","PRESS A KEY","ASSET CREDITS","ABOUT THE PREVIEW","HOW TO INVESTIGATE"]
 
 func tick(delta: float, active: bool, moving: bool, crouched: bool, tense: bool) -> void:
 	cue_cooldown = maxf(0,cue_cooldown-delta)
