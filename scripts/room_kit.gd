@@ -514,6 +514,8 @@ func mounted_sign(id: String, title: String, lines: String, pos: Vector3, size: 
 	mesh.size=Vector3(size.x,size.y,.045);frame.mesh=mesh
 	var face:=material(Color("304951") if lines.is_empty() else Color("d5d3c6"));face.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	frame.material_override=face;holder.add_child(frame)
+	var header_height:=minf(.23,maxf(.18,size.y*.30))
+	var header_center:=minf(size.y*.3,(size.y-header_height)*.5-.012)
 	for heading in [true,false]:
 		var text:=title if heading else lines
 		if text.is_empty():continue
@@ -521,11 +523,11 @@ func mounted_sign(id: String, title: String, lines: String, pos: Vector3, size: 
 		label.font_size=56 if heading else 40
 		label.pixel_size=.002;label.modulate=Color("e4e6d9") if heading else Color("172e37")
 		label.outline_size=0;label.shaded=false
-		label.position=Vector3(0,size.y*.3 if heading and not lines.is_empty() else -.1 if not heading else 0,.03)
+		label.position=Vector3(0,header_center if heading and not lines.is_empty() else -.1 if not heading else 0,.03)
 		holder.add_child(label)
 	if not lines.is_empty():
 		var header:=material(Color("304951"));header.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		var header_pane:=door_detail(holder,Vector3(0,size.y*.3,.025),Vector3(size.x-.06,minf(.23,size.y*.30),.004),header,"SignHeader")
+		var header_pane:=door_detail(holder,Vector3(0,header_center,.025),Vector3(size.x-.06,header_height,.004),header,"SignHeader")
 		header_pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
 func fan(pos: Vector3) -> void:
