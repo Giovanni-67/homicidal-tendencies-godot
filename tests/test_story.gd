@@ -165,10 +165,10 @@ func press_action(game: Node, label: String) -> void:
 
 func completion_snapshot(game: Node) -> Dictionary:
 	var records := {}
-	for name in ["case.json","wetland.json","story.json","social.json","relationships.json","forensics.json","controls.cfg"]:
+	for name in ["case.json","wetland.json","story.json","social.json","relationships.json","forensics.json","finale.json","controls.cfg"]:
 		var path: String="user://"+name
 		records[name]=[FileAccess.file_exists(path),FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()]
-	return {"files":records,"state":JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion,game.wetland.record(),game.story.record(),game.social.record(),game.relationships.record(),game.forensics.record()]),"settings":game.settings._config().encode_to_text()}
+	return {"files":records,"state":JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion,game.wetland.record(),game.story.record(),game.finale.record(),game.social.record(),game.relationships.record(),game.forensics.record()]),"settings":game.settings._config().encode_to_text()}
 
 func verify_completion_title(game: Node) -> void:
 	# This is an isolated, valid state fixture; earned browser routes remain a
@@ -190,7 +190,7 @@ func verify_completion_title(game: Node) -> void:
 		check(game.wetland.compare() and game.wetland.conclude(),"Valid filed field follow-up fixture")
 		game.wetland.completed=true
 		game.show_main_menu()
-		check("THE SECOND SIGNATURE / FOLLOW-UP" in game.visible_body and game.visible_choices[0]=="Continue case" and not ("Review ending" in game.visible_choices),"Both prerequisites unlock the still-unfinished final stage")
+		check("THE SECOND SIGNATURE / FOLLOW-UP" in game.visible_body and game.visible_choices[0]=="Continue case" and not ("Review Second Signature ending" in game.visible_choices),"Both prerequisites unlock the still-unfinished final stage")
 		for id in ["callback","trace_review","voicemail","quinn_account"]:game.story.collect(id)
 		check(game.story.compare() and game.story.review(true) and game.story.prepare("witnessed" if outcome=="record" else "private"),"Valid story preparation fixture")
 		check(game.story.advance() and game.story.advance() and game.story.decide(outcome),"Valid chosen ending fixture")
@@ -200,35 +200,36 @@ func verify_completion_title(game: Node) -> void:
 		# fixture, just as it would after an actual private decision.
 		await physics_frame
 		await physics_frame
-		check(game.visible_choices[0]=="Continue case" and not ("Review ending" in game.visible_choices),"Choosing an outcome and speaking to characters alone does not mean the ending is complete")
+		check(game.visible_choices[0]=="Continue case" and not ("Review Second Signature ending" in game.visible_choices),"Choosing an outcome and speaking to characters alone does not mean the ending is complete")
 		check(game.write_case_snapshot(),"Persist valid pre-epilogue fixture")
 		game.playing=true
 		game.story_flow.reflection()
 		var ending: String="ON THE RECORD" if outcome=="record" else "A PRIVATE DEBT"
-		check(game.story.ended and game.active_dialog=="EPILOGUE / "+ending and "INVESTIGATION COMPLETE" in game.visible_body,"Earned epilogue explicitly names completion and the chosen ending")
-		check(game.visible_choices.slice(0,3)==["Close the notebook for tonight","Review story evidence","Return to title"],"Epilogue keeps previous actions and adds a distinct exit")
+		check(game.story.ended and game.active_dialog=="EPILOGUE / "+ending and "CHAPTER THREE COMPLETE" in game.visible_body,"Earned epilogue explicitly names completion and the chosen ending")
+		check(game.visible_choices.slice(0,4)==["Close the notebook for tonight","Review story evidence","Return to title","Continue The Last Ledger"],"Epilogue keeps previous actions and adds a distinct exit")
 		var before:=completion_snapshot(game)
 		press_action(game,"Return to title")
 		check(game.active_dialog=="HOMICIDAL TENDENCIES" and not game.playing and not game.player.active,"Returning to title exits gameplay without resetting the case")
-		check("INVESTIGATION COMPLETE" in game.visible_body and ending in game.visible_body and "The Missing Sample: filed" in game.visible_body and "Mile Nine: filed" in game.visible_body and "The Second Signature: complete" in game.visible_body,"Completed title explicitly names chosen ending and all three authored stages")
-		check(game.visible_choices.slice(0,2)==["Revisit completed investigation","Review ending"],"Completed title distinguishes read-only ending review from gameplay")
+		check("CHAPTER THREE COMPLETE" in game.visible_body and ending in game.visible_body and "The Missing Sample: filed" in game.visible_body and "Mile Nine: filed" in game.visible_body and ("The Second Signature: "+ending) in game.visible_body and "The Last Ledger: available" in game.visible_body,"Completed title explicitly names chosen ending and all three authored stages")
+		check(game.visible_choices.slice(0,3)==["Begin The Last Ledger","Revisit prior investigation","Review Second Signature ending"],"Completed title distinguishes read-only ending review from gameplay")
 		for i in range(3):await process_frame
 		var heading: Label=game.modal.get_child(0).get_child(0).get_child(0)
 		check(heading.get_theme_font_size("font_size")==57 and game.modal.size.y<=700,"Completed title retains 150 percent reader scaling and bounded height")
 		var focus:=root.gui_get_focus_owner()
-		check(focus is Button and focus.text=="Revisit completed investigation","Title first focus is the non-destructive revisit action")
+		check(focus is Button and focus.text=="Begin The Last Ledger","Title first focus is the separate finale entry")
+		await press_key(KEY_TAB)
 		await press_key(KEY_TAB)
 		focus=root.gui_get_focus_owner()
-		check(focus is Button and focus.text=="Review ending","Ending review is accessible by keyboard")
+		check(focus is Button and focus.text=="Review Second Signature ending","Ending review is accessible by keyboard")
 		await press_key(KEY_ENTER)
 		check(game.active_dialog=="EPILOGUE / "+ending and not game.playing and not game.player.active and game.visible_choices[0]=="Back to title" and not ("Review story evidence" in game.visible_choices),"Title review is a read-only non-gameplay epilogue")
 		check(completion_snapshot(game)==before,"Title review preserves all six saved records, live state and controls")
 		await press_key(KEY_ESCAPE)
 		check(game.active_dialog=="HOMICIDAL TENDENCIES" and not game.playing and completion_snapshot(game)==before,"Escape returns to completed title without state mutation")
-		press_action(game,"Review ending")
+		press_action(game,"Review Second Signature ending")
 		press_action(game,"Back to title")
 		check(game.active_dialog=="HOMICIDAL TENDENCIES" and completion_snapshot(game)==before,"Explicit back action is also read-only")
-		press_action(game,"Revisit completed investigation")
+		press_action(game,"Revisit prior investigation")
 		check(game.playing and game.player.active and game.story.ended and completion_snapshot(game)==before,"Revisiting resumes free exploration, never a new case")
 		game.show_main_menu()
 		press_action(game,"Start a fresh investigation")
@@ -237,12 +238,12 @@ func verify_completion_title(game: Node) -> void:
 		check(completion_snapshot(game)==before,"Cancelling a fresh run preserves the completed case")
 		game.checkpoint_read_failures.append("story (unreadable)")
 		game.show_main_menu()
-		check("INVESTIGATION CHECKPOINT UNAVAILABLE" in game.visible_body and not ("INVESTIGATION COMPLETE" in game.visible_body) and not ("Review ending" in game.visible_choices) and game.visible_choices[0]=="Retry loading investigation","Unreadable records do not disclose a false completed state")
+		check("INVESTIGATION CHECKPOINT UNAVAILABLE" in game.visible_body and not ("CHAPTER THREE COMPLETE" in game.visible_body) and not ("Review Second Signature ending" in game.visible_choices) and game.visible_choices[0]=="Retry loading investigation","Unreadable records do not disclose a false completed state")
 		game.checkpoint_read_failures.clear()
 		game.reset_save_failures.append("story")
 		game.show_main_menu()
 		check("SAVE NOT CONFIRMED" in game.visible_body and "Retry saving current investigation" in game.visible_choices,"Completed session with failed storage shows explicit retry and warning")
-		press_action(game,"Review ending")
+		press_action(game,"Review Second Signature ending")
 		check("SAVE NOT CONFIRMED" in game.visible_body and not ("are saved on this browser/device" in game.visible_body) and completion_snapshot(game)==before,"Title review never falsely declares failed storage saved or retries it")
 		press_action(game,"Back to title")
 		game.reset_save_failures.clear()
