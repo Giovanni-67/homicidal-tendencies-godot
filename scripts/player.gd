@@ -111,7 +111,13 @@ func _physics_process(delta: float) -> void:
 	for i in range(get_slide_collision_count()):
 		var collision:=get_slide_collision(i)
 		if collision.get_normal().y<.7:set_meta("last_blocker",str(collision.get_collider().get_path())+" "+str(collision.get_normal()))
-	cast.set_motion(wish.length() > 0.05)
+	# Drive the visible walk cycle from actual collision-resolved travel, not
+	# the requested input. Tiny contact recovery must not restart walking;
+	# genuine diagonal wall slides and crouch motion still animate.
+	var travelled := get_position_delta()
+	var travel_speed := Vector2(travelled.x,travelled.z).length()/maxf(delta,.0001)
+	var walk_threshold := .05 if cast.moving else .10
+	cast.set_motion(wish.length()>.05 and travel_speed>walk_threshold)
 	var target_lean := 0.0
 	if active: target_lean = (float(Input.is_action_pressed("peek_right")) - float(Input.is_action_pressed("peek_left"))) * 0.36
 	var peeking := absf(target_lean)>.01
