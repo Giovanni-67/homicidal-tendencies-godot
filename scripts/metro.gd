@@ -497,17 +497,43 @@ func close_panel(resume_game: bool = true) -> void:
 		# WebKit must be allowed to resume without automatic pointer capture.
 		# A real click in the gameplay canvas remains the explicit retry.
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if webkit_compatibility_mode else Input.MOUSE_MODE_CAPTURED
+func campaign_completed() -> bool:
+	# A valid final story record alone does not prove all other records loaded.
+	return checkpoint_read_failures.is_empty() and story.available(state,wetland) and story.ended
+
+func campaign_title_body() -> String:
+	var opening := "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts."
+	if not checkpoint_read_failures.is_empty():
+		opening = "INVESTIGATION CHECKPOINT UNAVAILABLE\n\nYour existing records must be loaded before progress can be displayed."
+	elif campaign_completed():
+		opening = "INVESTIGATION COMPLETE\n\nThe Missing Sample: filed\nMile Nine: filed\nThe Second Signature: complete\nEnding: "+story_flow.ending_title()
+		if not reset_save_failures.is_empty():opening+="\nSAVE NOT CONFIRMED - current session only."
+		opening+="\n\nRevisit the completed investigation or review your ending. Starting fresh requires confirmation."
+	elif story.available(state,wetland):
+		opening = "THE SECOND SIGNATURE / FOLLOW-UP\n\nThe Missing Sample and Mile Nine are filed. The final investigation remains open."
+	elif state.stage==5:
+		opening = "MILE NINE / FIELD FOLLOW-UP\n\nThe Missing Sample is filed. The field follow-up remains open."
+	return opening+"\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings."
+
+func review_completed_ending() -> void:
+	if not campaign_completed():show_main_menu();return
+	playing=false
+	story_flow.show_completed_ending(true)
+
 func show_main_menu() -> void:
 	playing = false
 	var choices=[action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart)]
 	if checkpoint_read_failures.is_empty():
-		choices.push_front(action("Continue case" if state.stage > 0 else "Begin case",start_case))
+		if campaign_completed():
+			choices.push_front(action("Review ending",review_completed_ending))
+			choices.push_front(action("Revisit completed investigation",start_case))
+		else:choices.push_front(action("Continue case" if state.stage > 0 else "Begin case",start_case))
 		choices.append(action("Archive stealth exercise",exercise_brief))
 		if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
 	else:
 		choices.push_front(action("Retry loading investigation",retry_loading_checkpoint))
 	choices.append(action("How to investigate",show_investigation_guide))
-	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings."+checkpoint_read_notice()+reset_storage_notice(),choices)
+	show_panel("HOMICIDAL TENDENCIES", campaign_title_body()+checkpoint_read_notice()+reset_storage_notice(),choices)
 func show_cast_lineup() -> void:
 	close_panel(false)
 	player.active = false
@@ -1090,6 +1116,9 @@ func _input(event: InputEvent) -> void:
 					if playing: show_pause()
 					else: show_main_menu()
 				"ASSET CREDITS": show_about()
+				"EPILOGUE / ON THE RECORD", "EPILOGUE / A PRIVATE DEBT":
+					if playing:show_pause()
+					else:show_main_menu()
 				"ABOUT THE PREVIEW", "REOPEN THE CASE?", "ARCHIVE STEALTH EXERCISE": show_main_menu()
 				_:
 					if playing: show_pause()
