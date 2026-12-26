@@ -485,6 +485,7 @@ func scroll_modal_reader(event: InputEventKey) -> bool:
 func close_panel(resume_game: bool = true) -> void:
 	# Fixed-camera chapters and title-only review cannot resume legacy
 	# movement by closing a modal. Resume the authored checkpoint or title.
+	if resume_game and finale_flow.courtroom_review>0:finale_flow.end_courtroom_review();return
 	if resume_game and finale_review_from_title:show_main_menu();return
 	if resume_game and is_instance_valid(finale_stage):finale_flow.resume();return
 	modal_speech_skip_reserved = false
@@ -551,6 +552,7 @@ func review_completed_ending() -> void:
 
 func start_finale() -> void:
 	if not chapter_three_completed() or campaign_completed() or transitioning:show_main_menu();return
+	finale_flow.courtroom_review=0
 	leave_finale_scene()
 	finale_mode=true
 	finale_review_from_title=false
@@ -564,9 +566,19 @@ func start_finale() -> void:
 	finale_flow.open_reference()
 
 func finale_scene_for_checkpoint() -> String:
-	if not chapter_three_completed() or not finale_mode or finale.route!="dark":return ""
-	if finale.beat==1:return "dark_room"
-	if finale.beat==3:return "boat" if finale.harbor_boarded else "harbor"
+	if not chapter_three_completed():return ""
+	# A completed official ending may inspect the courtroom again without
+	# changing the persisted beat, route, location or earlier records.
+	if finale_flow.courtroom_review>0:
+		if finale_flow.courtroom_review not in [1,2] or not (finale_mode or finale_review_from_title) or not campaign_completed() or finale.route!="official":return ""
+		return "courtroom" if finale_flow.courtroom_review==1 else "courtroom_outcome"
+	if not finale_mode:return ""
+	if finale.route=="official":
+		if finale.beat==2:return "courtroom"
+		if finale.beat==3:return "courtroom_outcome"
+	elif finale.route=="dark":
+		if finale.beat==1:return "dark_room"
+		if finale.beat==3:return "boat" if finale.harbor_boarded else "harbor"
 	return ""
 
 func enter_finale_scene(kind: String) -> void:
@@ -574,6 +586,7 @@ func enter_finale_scene(kind: String) -> void:
 	# Scenic stages are intentionally separate from the four legacy
 	# locations. Keep a single scene and retain the old world/player state.
 	var same_harbor := kind in ["harbor","boat"] and finale_scene_kind in ["harbor","boat"]
+	var same_courtroom := kind in ["courtroom","courtroom_outcome"] and finale_scene_kind in ["courtroom","courtroom_outcome"]
 	if not is_instance_valid(finale_stage):
 		finale_saved_controls={"player_physics":player.is_physics_processing(),"player_visible":player.visible,"office_visible":office.visible,"office_process":office.process_mode}
 		player.active=false
@@ -583,12 +596,15 @@ func enter_finale_scene(kind: String) -> void:
 		office.process_mode=Node.PROCESS_MODE_DISABLED
 		if is_instance_valid(observer):observer.enabled=false
 		if is_instance_valid(routines):routines.enabled=false
-	elif finale_scene_kind!=kind and not same_harbor:
+	elif finale_scene_kind!=kind and not (same_harbor or same_courtroom):
 		remove_child(finale_stage)
 		finale_stage.queue_free()
 		finale_stage=null
 	if not is_instance_valid(finale_stage):
-		finale_stage=preload("res://scripts/finale_scene.gd").new() if kind=="dark_room" else preload("res://scripts/harbor_epilogue_scene.gd").new()
+		match kind:
+			"dark_room":finale_stage=preload("res://scripts/finale_scene.gd").new()
+			"courtroom","courtroom_outcome":finale_stage=preload("res://scripts/courtroom_scene.gd").new()
+			_:finale_stage=preload("res://scripts/harbor_epilogue_scene.gd").new()
 		finale_stage.name="LastLedgerStage"
 		# Scene cameras aim at their local-origin subject during _ready. Move
 		# the entire built tableau together, after those camera poses exist.
@@ -597,7 +613,7 @@ func enter_finale_scene(kind: String) -> void:
 	finale_scene_kind=kind
 	player.active=false
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-	var camera_name: String="FinaleCamera" if kind=="dark_room" else "BoatCamera" if kind=="boat" else "HarborCamera"
+	var camera_name: String={"dark_room":"FinaleCamera","harbor":"HarborCamera","boat":"BoatCamera","courtroom":"CourtroomCamera","courtroom_outcome":"WitnessCamera"}[kind]
 	finale_stage.get_node(camera_name).make_current()
 
 func leave_finale_scene() -> void:
@@ -621,6 +637,7 @@ func show_main_menu() -> void:
 	playing = false
 	finale_mode=false
 	finale_review_from_title=false
+	finale_flow.courtroom_review=0
 	leave_finale_scene()
 	var choices=[action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart)]
 	if checkpoint_read_failures.is_empty():
@@ -661,6 +678,7 @@ func start_case() -> void:
 	if not checkpoint_read_failures.is_empty():show_main_menu();return
 	finale_mode=false
 	finale_review_from_title=false
+	finale_flow.courtroom_review=0
 	leave_finale_scene()
 	playing = true
 	if wetland.location=="swamp" and wetland.lead_ready(state) and location!="swamp":change_location("swamp")
@@ -780,6 +798,7 @@ func reset_bindings() -> void:
 	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.",bindings_page)
 func show_pause() -> void:
 	if is_instance_valid(finale_stage):
+		if finale_flow.courtroom_review>0:finale_flow.resume();return
 		var scenic_choices=[action("Resume",finale_flow.resume),action("Settings",show_settings),action("Main menu",show_main_menu)]
 		if not reset_save_failures.is_empty():scenic_choices.append(action("Retry saving current investigation",retry_case_snapshot))
 		show_panel("PAUSED","The Last Ledger remains at the current cinematic checkpoint."+reset_storage_notice(),scenic_choices)
@@ -1236,6 +1255,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.physical_keycode == KEY_ESCAPE:
+			if finale_flow.courtroom_review>0:finale_flow.end_courtroom_review();get_viewport().set_input_as_handled();return
 			if finale_review_from_title:show_main_menu();get_viewport().set_input_as_handled();return
 			match active_dialog:
 				"PAUSED": close_panel()
