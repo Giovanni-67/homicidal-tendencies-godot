@@ -39,6 +39,8 @@ var blink_phase:=0.0
 var blink_weight:=0.0
 const BLINK_DURATION:=.195
 var review_paper: MeshInstance3D
+var station_review_display: Node3D
+var station_review_blend := 0.0
 static var review_form_mesh: ArrayMesh
 static var matthews_suit_map: Texture2D
 static var matthews_suit_map_attempted := false
@@ -404,6 +406,11 @@ static func quiet_weight_shift(time: float,phase: float) -> float:
 	if seconds<7.9:return -.8*smoothstep(6.0,7.9,seconds)
 	if seconds<10.1:return -.8
 	return -.8*(1.0-smoothstep(10.1,12.2,seconds))
+static func station_review_weight(time: float) -> float:
+	# Read the paper first; dwell on the actual workstation display briefly,
+	# then return to the document. The endpoints are continuous.
+	var phase := fposmod(time,12.0)
+	return smoothstep(5.0,5.8,phase)*(1.0-smoothstep(7.8,8.6,phase))
 func apply_pose(elapsed: float) -> void:
 	if skeleton == null: return
 	# Additive pose offsets run only at the staggered sample rate.
@@ -414,6 +421,8 @@ func apply_pose(elapsed: float) -> void:
 			rotate_pose(side+"Leg",Vector3.RIGHT,1.51 if seated else 2.12*crouch_amount)
 			if not seated: rotate_pose(side+"Foot",Vector3.RIGHT,-crouch_amount)
 	var reading := activity == "Review" and is_instance_valid(review_paper)
+	var reviewing_display := seated and reading and is_instance_valid(station_review_display) and not moving and not speaking and not is_instance_valid(look_target) and not is_instance_valid(attention_target)
+	station_review_blend=lerpf(station_review_blend,station_review_weight(pose_clock) if reviewing_display else 0.0,1.0-exp(-elapsed*5.0)) if seated and reading else 0.0
 	# Character posture fades away during walk, crouch and document handling
 	# so authored movement, feet and paper alignment remain authoritative.
 	var posture_target := 1.0 if not moving and not seated and activity!="Review" and crouch_amount<.01 else 0.0
@@ -445,8 +454,13 @@ func apply_pose(elapsed: float) -> void:
 		var head := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin)) if bone_ids.has("Head") else Vector3(0,1.6,0)
 		var ray := toward-head
 		var residual_limit := .32 if has_meta("routine_controlled") else 1.03
-		turn = clampf(atan2(ray.x,ray.z),-residual_limit,residual_limit)
-		pitch = clampf(atan2(-ray.y,maxf(.25,Vector2(ray.x,ray.z).length()))*.60,-.32,.32)
+		var target_yaw := atan2(ray.x,ray.z)
+		# At a fixed station a person can't track someone directly behind
+		# without moving their feet. Ease the head back to neutral beyond an
+		# over-the-shoulder glance; avoid snapping between +/- limits at pi.
+		var rear_visibility := 1.0-smoothstep(deg_to_rad(100.0),deg_to_rad(165.0),absf(target_yaw))
+		turn = clampf(target_yaw,-residual_limit,residual_limit)*rear_visibility
+		pitch = clampf(atan2(-ray.y,maxf(.25,Vector2(ray.x,ray.z).length()))*.60,-.32,.32)*rear_visibility
 	speaking_turn = lerpf(speaking_turn,turn,1.0-exp(-elapsed*6.0))
 	gaze_pitch = lerpf(gaze_pitch,pitch,1.0-exp(-elapsed*5.0))
 	if absf(speaking_turn)>.001:
@@ -466,11 +480,14 @@ func apply_pose(elapsed: float) -> void:
 	var time_in_line := pose_clock-speech_started_at
 	var beat := fposmod(time_in_line,gesture_interval)
 	var beat_strength := sin(PI*clampf(beat/.85,0.0,1.0))
+	# Long lines alternate the first explanatory gesture, a head-only
+	# acknowledgment, and a smaller arm emphasis. Identity still owns
+	# timing, intensity and preferred arm; no speech content is inferred.
+	var beat_kind := maxi(0,floori(time_in_line/gesture_interval))%3
 	if emphasis>.001:
-		# Short affirmative nod, then a return to a steady eye-line.
-		rotate_pose("Head",Vector3.RIGHT,.065*emphasis*beat_strength)
-		if not reading and not moving:
-			rotate_pose(gesture_side+"ForeArm",Vector3.RIGHT,-.14*emphasis*beat_strength)
+		rotate_pose("Head",Vector3.RIGHT,(.085 if beat_kind==1 else .065)*emphasis*beat_strength)
+		if beat_kind!=1 and not reading and not moving and crouch_amount<.01:
+			rotate_pose(gesture_side+"ForeArm",Vector3.RIGHT,(-.10 if beat_kind==2 else -.14)*emphasis*beat_strength)
 			rotate_pose("Head",Vector3.FORWARD,.025*emphasis*beat_strength)
 	elif not moving and not reading:
 		if activity=="Talk":
@@ -502,7 +519,15 @@ func apply_pose(elapsed: float) -> void:
 			var head := to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin))
 			var to_sheet := review_paper.position-head
 			var downward := atan2(-to_sheet.y,Vector2(to_sheet.x,to_sheet.z).length())
-			var reading_pitch := lerpf(clampf(downward*.65,.10,.52),gaze_pitch,maxf(attention_blend,speech_blend))
+			var page_pitch := clampf(downward*.65,.10,.52)
+			if is_instance_valid(station_review_display) and station_review_blend>.001:
+				var to_display := to_local(station_review_display.global_position)-head
+				# A real display must be within comfortable forward view. No
+				# arbitrary target or fake keyboard movement is inferred.
+				if to_display.z>.3 and to_display.length()<2.0:
+					var display_pitch := clampf(atan2(-to_display.y,Vector2(to_display.x,to_display.z).length())*.65,-.20,.52)
+					page_pitch=lerpf(page_pitch,display_pitch,station_review_blend)
+			var reading_pitch := lerpf(page_pitch,gaze_pitch,maxf(attention_blend,speech_blend))
 			var neck_share := .28 if bone_ids.has("Neck") else 0.0
 			rotate_pose("Neck",Vector3.RIGHT,reading_pitch*neck_share)
 			rotate_pose("Head",Vector3.RIGHT,reading_pitch*(1.0-neck_share))

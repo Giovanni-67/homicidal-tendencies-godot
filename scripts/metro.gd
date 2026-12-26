@@ -1,6 +1,8 @@
 extends Node3D
 const Lines = preload("res://scripts/voice_lines.gd")
 const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
+const ComparisonProgress = preload("res://scripts/comparison_progress.gd")
+const HintGuidance = preload("res://scripts/hint_guidance.gd")
 var office: Node3D
 var location := "metro"
 var cast_review: Node3D
@@ -25,7 +27,9 @@ var stalled := 0.0
 var search_distance := 0.0
 var failed_interactions := 0
 var hint_tier := 0
+var hint_progress_key := ""
 var document_id := "file"
+var document_review_source := ""
 var page := 0
 var browser_elapsed := 0.0
 var active_dialog := ""
@@ -330,7 +334,7 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	audio.cancel_voice()
 	if title!="HOMICIDAL TENDENCIES": audio.cue("folder" if document else "menu")
 	if is_instance_valid(harry) and not title.begins_with("HARRY"):harry.dismiss()
-	visible_choices=choices.map(func(c): return c.label)
+	var recorded: bool = not document and audio.has_panel_recording(body)
 	visible_body=body
 	player.active = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -405,7 +409,13 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 	var hover := modal_action_style(Color("2f4d4c"),Color("c6ac75"))
 	var pressed := modal_action_style(Color("122d2e"),Color("e0c687"))
 	var focus := modal_action_style(Color.TRANSPARENT,Color("ffe3a0"),true)
-	for choice in choices:
+	var panel_choices := choices.duplicate()
+	if recorded:
+		# Append after every original action: preserve ordering, initial focus
+		# and decision callbacks. Replay belongs only to this specific modal.
+		panel_choices.append(action("Replay recorded dialogue", replay_panel_dialogue.bind(modal)))
+	visible_choices=panel_choices.map(func(c): return c.label)
+	for choice in panel_choices:
 		var button := Button.new()
 		var primary := title_menu and column.get_child_count()==2
 		button.add_theme_stylebox_override("normal",modal_action_style(Color("c6ab75"),Color("e3cb96")) if primary else normal)
@@ -431,7 +441,13 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 		audio.speak_panel(body)
 		# Reserve the documented skip key for this recorded conversation,
 		# even after a clip completes or the player has already skipped it.
-		modal_speech_skip_reserved = audio.voice.playing or not audio.voice_queue.is_empty()
+		modal_speech_skip_reserved = recorded
+func replay_panel_dialogue(owner: PanelContainer) -> void:
+	# No redraw, decision callback, save or state mutation; keep the current
+	# focus and reuse the original authored queue, captions and speaker.
+	if not is_instance_valid(owner) or owner!=modal or not modal_speech_skip_reserved:return
+	audio.speak_panel(visible_body)
+
 func fit_panel(target: PanelContainer, column: VBoxContainer, begin_at_heading := false) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(target) or target != modal: return
@@ -534,7 +550,7 @@ func show_settings() -> void:
 	if active_dialog == "SETTINGS":
 		var current := get_viewport().gui_get_focus_owner()
 		if current is Button: previous_focus = current.text
-	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nAmbient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Toggle Harry hints",toggle_hints),action("Audio: master / dialogue / music / environment / effects",show_audio_settings),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
+	show_panel("SETTINGS", "Progress and controls stay on this browser/device.\nText: %d%% / Sensitivity: %.1f / Harry hints: %s\nVertical mouse look: %s / Ambient volume: %d%%\n%s" % [settings.text_scale*100,settings.sensitivity,"On" if settings.hints_enabled else "Off","Inverted" if settings.invert_mouse_y else "Normal",settings.ambient_volume*100,settings.load_warning],[action("Change keybindings",show_bindings),action("Text size: cycle 100-150%",cycle_text),action("Mouse sensitivity: cycle",cycle_sensitivity),action("Invert vertical mouse look",toggle_mouse_inversion),action("Toggle Harry hints",toggle_hints),action("Audio: master / dialogue / music / environment / effects",show_audio_settings),action("Ambient volume: cycle mute / 25 / 50 / 75 / 100%",cycle_volume),action("Back",show_pause if playing else show_main_menu)])
 	if not previous_focus.is_empty():
 		for control in modal.find_children("*","Button",true,false):
 			if control.text == previous_focus:
@@ -572,17 +588,23 @@ func cycle_sensitivity() -> void:
 	settings.sensitivity = 0.5 if settings.sensitivity >= 2 else settings.sensitivity+0.5
 	save_settings()
 	show_settings()
+func toggle_mouse_inversion() -> void:
+	settings.invert_mouse_y = not settings.invert_mouse_y
+	save_settings()
+	show_settings()
 func toggle_hints() -> void:
 	settings.hints_enabled = not settings.hints_enabled
 	save_settings()
 	show_settings()
-func show_bindings(message: String = "Select a control, then press a key. Esc cancels. Conflicting keys are rejected.", page_index: int = 0) -> void:
+func binding_name(binding: String) -> String:
+	var names := {"forward":"Move forward","back":"Move backward","left":"Move left","right":"Move right","interact":"Inspect / interact","crouch":"Crouch","peek_left":"Peek left","peek_right":"Peek right","camera":"First / third person","notebook":"Notebook","hint":"Ask Dad","look_left":"Turn left","look_right":"Turn right","look_up":"Look up","look_down":"Look down"}
+	return names.get(binding,binding)
+func show_bindings(message: String = "Select a control, then press a key. Esc cancels. Assigned keys can be swapped after confirmation.", page_index: int = 0) -> void:
 	var choices: Array = []
 	bindings_page = clampi(page_index,0,2)
-	var names := {"forward":"Move forward","back":"Move backward","left":"Move left","right":"Move right","interact":"Inspect / interact","crouch":"Crouch","peek_left":"Peek left","peek_right":"Peek right","camera":"First / third person","notebook":"Notebook","hint":"Ask Dad","look_left":"Turn left","look_right":"Turn right","look_up":"Look up","look_down":"Look down"}
 	var pages := [["forward","back","left","right","interact","crouch"],["peek_left","peek_right","camera","notebook","hint"],["look_left","look_right","look_up","look_down"]]
 	for binding in pages[bindings_page]:
-		choices.append(action(names[binding]+": "+settings.key_label(binding),capture_binding.bind(binding)))
+		choices.append(action(binding_name(binding)+": "+settings.key_label(binding),capture_binding.bind(binding)))
 	if bindings_page < pages.size()-1:choices.append(action("More controls",show_bindings.bind(message,bindings_page+1)))
 	if bindings_page > 0:choices.append(action("Previous controls",show_bindings.bind(message,bindings_page-1)))
 	choices.append(action("Reset controls",reset_bindings))
@@ -591,14 +613,44 @@ func show_bindings(message: String = "Select a control, then press a key. Esc ca
 	modal.position.y = 20
 func capture_binding(binding: String) -> void:
 	pending_binding = binding
-	show_panel("PRESS A KEY", "Changing: "+binding+"\nEsc cancels. Duplicate bindings and system shortcuts are unavailable.",[])
+	show_panel("PRESS A KEY", "Changing: "+binding_name(binding)+"\nEsc cancels. An assigned key can be swapped after confirmation. System shortcuts are unavailable.",[])
+func choose_binding(target: String, key: int) -> void:
+	var other: String = settings.binding_owner(key)
+	if not other.is_empty() and other!=target:
+		var current_key: String = settings.key_label(target)
+		var selected_key: String = settings.key_label(other)
+		show_panel("SWAP CONTROLS?", "%s already uses %s. Confirm both changes:\n%s: %s to %s\n%s: %s to %s" % [binding_name(other),selected_key,binding_name(target),current_key,selected_key,binding_name(other),selected_key,current_key],[action("Cancel",show_bindings.bind("Change cancelled.",bindings_page)),action("Swap keys",confirm_binding_swap.bind(target,key,other,bindings_page))])
+	else:
+		show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is reserved or could not be saved.",bindings_page)
+func confirm_binding_swap(target: String, key: int, other: String, page_index: int) -> void:
+	var saved: bool = settings.binding_owner(key)==other and settings.swap_binding(target,key)
+	show_bindings("Both controls saved on this device." if saved else "Controls could not be swapped; previous controls kept.",page_index)
 func reset_bindings() -> void:
 	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.",bindings_page)
 func show_pause() -> void:
 	var choices=[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)]
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
 	if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
+	choices.append(action("Location directory",show_location_directory))
 	show_panel("PAUSED", ("Your investigation and exercise records remain on this device." if reset_save_failures.is_empty() and social_warning.is_empty() else "Local checkpoint warning:")+reset_storage_notice()+"\n"+social_warning,choices)
+# Orientation describes public, physically authored landmarks, never current
+# objectives, evidence positions, patrol behavior or any investigation findings.
+func location_directory_text(area: String) -> String:
+	match area:
+		"metro":
+			return "MIAMI METRO / HOMICIDE\n\nRECEPTION\nThe wood-fronted counter borders the open bullpen.\n\nBULLPEN\nCentral workstations and dark desk dividers. Follow the glass fronts to the signed rooms.\n\nFORENSICS / RECORDS\nBlue cabinets and silver stools behind the lab's glass divider.\n\nCOMMAND OFFICES\nMATTHEWS / COMMAND, LUNDY / FEDERAL REVIEW and CASE COORDINATION line the outer office wall.\n\nINTERVIEW / 01\nThe enclosed room beside reception, through the marked door.\n\nTRAVEL\nEXIT / APARTMENT and FIELD TRAVEL placards sit along the wall near reception. Access remains subject to the investigation."
+		"apartment":
+			return "DEXTER'S APARTMENT\n\nENTRY\nThe door near the writing desk returns to Miami Metro.\n\nLIVING AREA\nThe white open shelf divider, seating and shuttered windows form the lounge.\n\nDINING / KITCHEN\nThe round dining table sits near the open kitchen.\n\nBEDROOM\nThe bedroom is beyond the interior partition, reached through the open connection."
+		"swamp":
+			return "MILE NINE\n\nBOARDWALK\nThe raised planks and rails mark the service landing.\n\nWEST PATH OPEN / EAST BANK CLOSED\nThe directional signs mark the site's access boundaries.\n\nRETURN / MIAMI METRO\nThe return marker is at the service landing behind the arrival point."
+		"archive":
+			return "ARCHIVE EXERCISE\n\nPUBLIC INTAKE\nThe intake desk is in the public area by the entrance.\n\nRESTRICTED ARCHIVE\nThe painted floor boundary separates the controlled area. Follow the exercise briefing.\n\nRETURN\nUse the intake or Return to Miami Metro from Pause."
+		_:
+			return "No directory is available for this location."
+func show_location_directory() -> void:
+	# Use the existing document reader (large text, keyboard scroll and focus),
+	# with a single way back to Pause. Reading cannot travel or record evidence.
+	show_panel("LOCATION DIRECTORY",location_directory_text(location),[action("Back to pause",show_pause)],true)
 func show_notebook() -> void:
 	if forensic_context:hint_tier=0
 	forensic_context=false
@@ -619,6 +671,11 @@ func show_notebook() -> void:
 			records.append(notebook_row(state.definition.statements[id].fact,id.to_upper()+" / ATTRIBUTED STATEMENT"))
 	if records.is_empty(): records.append(notebook_row("No evidence recorded."))
 	sections.append(notebook_section("CONFIRMED RECORDS / ATTRIBUTED STATEMENTS",records))
+	var comparison_actions = [["identifiers","Compare dispatch and intake"],["custody","Compare analysis and transport"],["access","Compare access, duty and witness"]]
+	var readiness: Array = []
+	for pair in comparison_actions:
+		readiness.append(notebook_row(ComparisonProgress.description(pair[1],state.comparison_progress(pair[0]))))
+	sections.append(notebook_section("COMPARISON READINESS",readiness))
 	var interpretations: Array = []
 	if "identifiers" in state.comparisons: interpretations.append(notebook_row("Same seal and time, different sample numbers and destinations. A typing error is possible; intentional relabelling is another hypothesis.","DISPATCH AND INTAKE"))
 	if "custody" in state.comparisons: interpretations.append(notebook_row("Analysis identifies the contents; transport records a sealed arrival. Neither alone proves intent.","ANALYSIS AND TRANSPORT"))
@@ -627,7 +684,7 @@ func show_notebook() -> void:
 	interpretations.append(notebook_row("An allegation is sent to Batista; an unsupported claim can damage trust."))
 	sections.append(notebook_section("CONTRADICTIONS / INTERPRETATIONS",interpretations))
 	var choices: Array=[]
-	for pair in [["identifiers","Compare dispatch and intake"],["custody","Compare analysis and transport"],["access","Compare access, duty and witness"]]:
+	for pair in comparison_actions:
 		choices.append(action(pair[1],record_comparison.bind(pair[0])))
 	if state.stage<4:
 		choices.append(action("Hypothesis: clerical error and authorized rerouting",conclude.bind("deduce_transfer")))
@@ -643,6 +700,7 @@ func show_notebook() -> void:
 		choices.append(action("R3 laboratory comparisons",open_forensics.bind("report")))
 	if not reset_save_failures.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(reset_storage_notice().strip_edges())]))
 	elif not save_warning.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(save_warning)]))
+	if not recorded_document_ids("case").is_empty():choices.append(action("Review recorded documents",show_recorded_documents.bind("case")))
 	choices.append(action("Close notebook",close_panel))
 	show_notebook_panel("CASE NOTEBOOK",sections,choices)
 func record_comparison(id: String) -> void:
@@ -659,7 +717,47 @@ func conclude(choice: String) -> void:
 	if choice=="deduce_voss":
 		show_panel("ALLEGATION RECORDED",Lines.text("batista_allegation"),[action("Review notebook",show_notebook)])
 	else: show_panel("SUPPORTED FINDING","The linked records support a clerical error and authorized rerouting. Take your finding to Batista. Any outstanding allegation still requires a correction.",[action("Review notebook",show_notebook)])
+func recorded_document_ids(source: String) -> Array[String]:
+	var record: RefCounted
+	match source:
+		"case": record=state
+		"field": record=wetland
+		"story": record=story
+		_: return []
+	var ids: Array[String]=[]
+	for id in record.evidence:
+		if record.definition.documents.has(id):ids.append(id)
+	return ids
+func show_recorded_documents(source: String) -> void:
+	var title: String
+	var record: RefCounted
+	var return_to_notebook: Callable
+	match source:
+		"case":
+			title="RECORDED CASE DOCUMENTS";record=state;return_to_notebook=show_notebook
+		"field":
+			title="RECORDED FIELD DOCUMENTS";record=wetland;return_to_notebook=show_wetland_notebook
+		"story":
+			title="RECORDED STORY DOCUMENTS";record=story;return_to_notebook=story_flow.notebook
+		_: return
+	document_review_source=""
+	var choices: Array=[]
+	var entries: Array[String]=["Read-only copies of records already collected. Review the original pages without recording evidence again."]
+	for id in recorded_document_ids(source):
+		var doc: Dictionary=record.definition.documents[id]
+		entries.append("%s / %s / %d page%s" % [doc.title,doc.date,doc.pages.size(),"" if doc.pages.size()==1 else "s"])
+		choices.append(action("Review "+doc.title,review_recorded_document.bind(source,id)))
+	choices.append(action("Return to notebook",return_to_notebook))
+	show_panel(title,"\n\n".join(entries),choices,true)
+func review_recorded_document(source: String, id: String) -> void:
+	# A notebook review must never disclose or collect a record not yet earned.
+	if not id in recorded_document_ids(source):return
+	document_review_source=source
+	document_id=id
+	page=0
+	show_document()
 func open_document(id: String) -> void:
+	document_review_source=""
 	document_id=id
 	page=0
 	show_document()
@@ -668,8 +766,10 @@ func show_document() -> void:
 	var choices: Array=[]
 	if page>0: choices.append(action("Previous page",document_page.bind(-1)))
 	if page<doc.pages.size()-1: choices.append(action("Next page",document_page.bind(1)))
-	choices.append(action("Record document and close",finish_document))
+	if document_review_source.is_empty():choices.append(action("Record document and close",finish_document))
+	else:choices.append(action("Back to recorded documents",show_recorded_documents.bind(document_review_source)))
 	var body: String = doc.date+"\n"+doc.department+"\n\n"+doc.pages[page]
+	if not document_review_source.is_empty():body="RECORDED COPY / REVIEW ONLY\n\n"+body
 	if story.definition.documents.has(document_id): body = story_flow.with_save_warning(body)
 	show_panel(doc.title+" / PAGE %d OF %d" % [page+1,doc.pages.size()],body,choices,true)
 func document_page(direction: int) -> void:
@@ -678,6 +778,9 @@ func document_page(direction: int) -> void:
 	page=clampi(page+direction,0,doc.pages.size()-1)
 	show_document()
 func finish_document() -> void:
+	if not document_review_source.is_empty():
+		show_recorded_documents(document_review_source)
+		return
 	# Recording requires examining every page, rather than acquiring unseen facts.
 	var doc: Dictionary=document_definition()
 	if page<doc.pages.size()-1:
@@ -891,24 +994,28 @@ func current_hint_topic() -> String:
 	if location=="swamp":return "swamp"
 	if location=="archive":return "archive"
 	if story.available(state,wetland):return "story"
+	if state.stage==5 and not wetland.completed:return "field"
 	return "case"
+
+func next_hint_panel() -> Dictionary:
+	var topic := current_hint_topic()
+	var key := HintGuidance.progress_key(self, topic)
+	# Asking repeatedly within one task reveals more, but actual progress
+	# or a different context starts a new hint sequence.
+	if key != hint_progress_key:
+		hint_tier=0
+		hint_progress_key=key
+	var panel := HintGuidance.content(self, topic, hint_tier)
+	if topic!="archive":hint_tier=mini(hint_tier+1,2)
+	return panel
 
 func show_hint() -> void:
 	if not settings.hints_enabled: notify("Harry hints are disabled in Settings.");return
 	if is_instance_valid(harry):remove_child(harry);harry.queue_free()
 	harry=preload("res://scripts/harry_memory.gd").new();add_child(harry)
 	if not harry.appear(player):remove_child(harry);harry.queue_free();harry=null;notify("Step into a clear space for Harry to appear. His guidance is still available.")
-	var topic:=current_hint_topic()
-	if topic=="forensics":
-		show_panel("HARRY / LABORATORY LIMITS",forensics.hint(hint_tier),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if topic=="story":
-		show_panel("HARRY / THE SECOND SIGNATURE",story_flow.hint(hint_tier)+"\n\nNext: "+story_objective(),[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if topic=="swamp":
-		var hints=[Lines.text("harry_marsh_1"),Lines.text("harry_marsh_2"),Lines.text("harry_marsh_3")]
-		show_panel("HARRY / MARSH REVIEW",hints[hint_tier],[action("Thanks, Dad",close_panel)]);hint_tier=mini(2,hint_tier+1);return
-	if topic=="archive":show_panel("HARRY / COVER",Lines.text("harry_cover"),[action("Thanks, Dad",close_panel)]);return
-	show_panel("HARRY MORGAN / MEMORY",state.hint(hint_tier),[action("Thanks, Dad",close_panel)])
-	hint_tier = mini(hint_tier+1,2)
+	var panel := next_hint_panel()
+	show_panel(panel.title,panel.body,[action("Thanks, Dad",close_panel)])
 func notify(message: String) -> void:
 	toast.text = message
 	position_toast()
@@ -942,7 +1049,7 @@ func _input(event: InputEvent) -> void:
 			pending_binding = ""
 			if key == KEY_ESCAPE: show_bindings("Change cancelled.",bindings_page)
 			elif event.ctrl_pressed or event.alt_pressed or event.meta_pressed: show_bindings("System shortcuts cannot be assigned.",bindings_page)
-			else: show_bindings("Control saved on this device." if settings.rebind(target,key) else "Key is used, reserved, or could not be saved.",bindings_page)
+			else: choose_binding(target,key)
 			get_viewport().set_input_as_handled()
 			return
 		if scroll_modal_reader(event):
@@ -951,7 +1058,9 @@ func _input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_ESCAPE:
 			match active_dialog:
 				"PAUSED": close_panel()
+				"LOCATION DIRECTORY": show_pause()
 				"AUDIO SETTINGS", "KEYBINDINGS": show_settings()
+				"SWAP CONTROLS?": show_bindings("Change cancelled.",bindings_page)
 				"SETTINGS":
 					if playing: show_pause()
 					else: show_main_menu()
@@ -1318,13 +1427,17 @@ func show_wetland_notebook() -> void:
 		records.append(notebook_row(document.fact,document.title+" / "+document.date))
 	if records.is_empty(): records.append(notebook_row("No field evidence recorded."))
 	sections.append(notebook_section("CONFIRMED RECORDS / FIELD FOLLOW-UP",records))
+	var comparison_label := "Compare cooler tag and survey log"
+	sections.append(notebook_section("COMPARISON READINESS",[notebook_row(ComparisonProgress.description(comparison_label,wetland.comparison_progress()))]))
 	var interpretations: Array = []
 	if wetland.compared: interpretations.append(notebook_row("The protected R3/C9 tag and independent retrieval log identify the same container before the Q442 dispatch. Consider whether this supports a dumped sample or an unrelated survey container.","RECORDED COMPARISON"))
 	else: interpretations.append(notebook_row("The empty cooler is an unresolved lead. Match independent identifiers and dates before deciding."))
 	if wetland.premature: interpretations.append(notebook_row("Earlier dumping claim corrected after additional verification." if wetland.finding else "Your early dumping claim needs correction: obtain the screening note before revising the finding. Quinn will require verification of any further claim."))
 	if wetland.finding: interpretations.append(notebook_row("Supported interpretation recorded: the survey cooler does not establish removal of Q442. Return to Batista for the follow-up report."))
 	sections.append(notebook_section("INTERPRETATIONS / NOT AUTOMATIC FACTS",interpretations))
-	var choices=[action("Compare cooler tag and survey log",compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland),action("Close notebook",close_panel)]
+	var choices=[action(comparison_label,compare_wetland),action("Finding: unrelated survey container",conclude_wetland),action("Claim: Q442 was dumped here",premature_wetland)]
+	if not recorded_document_ids("field").is_empty():choices.append(action("Review recorded documents",show_recorded_documents.bind("field")))
+	choices.append(action("Close notebook",close_panel))
 	if location!="swamp":choices.append(action("Original Missing Sample notebook",show_notebook))
 	if not reset_save_failures.is_empty():sections.append(notebook_section("LOCAL RECORD",[notebook_row(reset_storage_notice().strip_edges())]))
 	show_notebook_panel("MILE NINE / NOTEBOOK",sections,choices)

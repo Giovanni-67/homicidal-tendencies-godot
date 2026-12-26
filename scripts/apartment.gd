@@ -157,9 +157,9 @@ func _ready() -> void:
 		var upper_size: Vector3=upper.get_meta("prop_size")
 		upper.scale.y=.65/upper_size.y;upper.scale.z=.34/upper_size.z;prop_collision(upper)
 	kitchen_splashback()
-	# Breakfast preparation occupies the free counter without covering the sink or stove.
-	furnishing("books",Vector3(8.55,.95,4.65),.24,-PI/2)
-	interior("potted_plant_04",Vector3(8.65,.95,4.17),.19)
+	# Keep the work surfaces recognizably domestic without obstructing the sink or stove.
+	kitchen_counter_details()
+	interior("potted_plant_04",Vector3(8.65,.94,4.17),.19)
 	wall_clock(Vector3(8.88,2.6,5.8),-PI/2)
 	box(Vector3(4,1.5,-3.08),Vector3(.12,3,7.96),wall,true)
 	# A compact double bed with a textile cover, headboard and usable bedside tables.
@@ -356,6 +356,44 @@ func dress_divider() -> void:
 	ceramic.roughness=.35
 	for form in [[-.12,.11,.23],[.105,.075,.32]]:
 		cylinder(Vector3(form[0],2.0325+form[2]*.5,.6),form[1],form[2],ceramic)
+
+func kitchen_counter_details() -> void:
+	# An ordinary breakfast setup gives the existing coffee machine and prep
+	# counter a purpose. All objects sit on the existing .94m worktops.
+	var board:=box(Vector3(8.53,.952,4.65),Vector3(.30,.024,.32),Surfaces.surface("oak",Color("b28e61")))
+	board.name="KitchenPrepBoard"
+	var ceramic:=material(Color("e2ded0"))
+	ceramic.roughness=.38
+	var mug:=cylinder(Vector3(8.37,.985,2.9),.05,.09,ceramic)
+	mug.name="KitchenCoffeeMug"
+	var coffee:=material(Color("50352a"))
+	coffee.roughness=.78
+	var coffee_surface:=cylinder(Vector3(8.37,1.031,2.9),.041,.002,coffee)
+	coffee_surface.name="KitchenCoffeeSurface"
+	var handle:=MeshInstance3D.new()
+	var ring:=TorusMesh.new()
+	ring.inner_radius=.023
+	ring.outer_radius=.037
+	ring.rings=12
+	ring.ring_segments=8
+	handle.name="KitchenMugHandle"
+	handle.mesh=ring
+	handle.material_override=ceramic
+	handle.rotation.z=PI/2
+	handle.position=Vector3(8.37,.986,2.955)
+	add_child(handle)
+	# Low-profile task-light fittings give depth to the three upper cupboards.
+	# The lenses are emissive surfaces only; no additional shadow/light passes.
+	var housing:=material(Color("bcbba7"))
+	var lens:=material(Color("eee4c4"),true)
+	lens.emission_energy_multiplier=.35
+	for z in [1.3,2.5,4.5]:
+		var strip:=box(Vector3(8.62,1.685,z),Vector3(.075,.025,.86),housing)
+		strip.add_to_group("kitchen_task_housing")
+		strip.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var diffuser:=box(Vector3(8.62,1.666,z),Vector3(.057,.012,.80),lens)
+		diffuser.add_to_group("kitchen_task_lens")
+		diffuser.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func kitchen_splashback() -> void:
 	# A single tiled plane spans the back of the counter up to the cupboards.

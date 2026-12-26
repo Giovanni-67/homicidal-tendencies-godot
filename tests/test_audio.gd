@@ -53,6 +53,16 @@ func verify() -> void:
 	game.settings.hints_enabled=true
 	game.show_hint()
 	check(director.voice_id=="harry" and director.voice.playing and director.voice_actor==game.harry.actor,"Harry appears and speaks a recorded hint")
+	# A newly applicable text-only hint must not retain the prior recorded
+	# line, caption, speaker pose, or skip reservation.
+	var original_case_stage: int=game.state.stage
+	game.state.stage=5
+	game.show_hint()
+	check(game.active_dialog=="HARRY / FIELD FOLLOW-UP" and not ("fresh case" in game.visible_body),"Actual Harry panel follows the active unfinished field case")
+	check(not director.voice.playing and director.voice_caption.is_empty() and director.voice_queue.is_empty() and not game.modal_speech_skip_reserved,"Text-only field guidance cancels stale voice and skip reservation")
+	game.state.stage=original_case_stage
+	game.show_hint()
+	check(director.voice_id=="harry" and director.voice.playing,"Recorded guidance resumes when the original context becomes applicable")
 	game.show_pause()
 	check(director.voice_caption.is_empty() and not director.voice.playing,"Pause clears speech")
 	game.close_panel()
@@ -63,6 +73,16 @@ func verify() -> void:
 	check(director.voice_id=="dexter" and not speaker.speaking,"Switching speakers releases gesture")
 	director.next_voice()
 	check(director.voice_id=="quinn" and speaker.speaking,"Return to Quinn")
+	# Replay restarts every approved paragraph, preserving speaker ordering
+	# and subtitles even with the existing Dialogue channel muted.
+	var replay_button: Button=game.modal.get_child(0).get_child(0).get_child(2)
+	check(replay_button.text=="Replay recorded dialogue","A voiced panel without decisions still offers replay")
+	var previous_dialogue_volume: float=game.settings.dialogue_volume
+	game.settings.dialogue_volume=0;director.apply_settings()
+	replay_button.pressed.emit()
+	check(director.voice_id=="quinn" and director.voice_queue.size()==2 and director.voice_queue[0].speaker=="dexter" and director.voice_queue[1].speaker=="quinn","Replay restores the entire ordered interview queue")
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Dialogue")) and director.voice_caption.begins_with("Quinn: "),"Muted replay retains captions without unmuting the Dialogue channel")
+	game.settings.dialogue_volume=previous_dialogue_volume;director.apply_settings()
 	director.tick(2,false,false,false,true)
 	check(director.music.playing and director.duck<0,"Interview music is lowered under speech")
 	game.close_panel()

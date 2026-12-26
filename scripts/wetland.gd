@@ -104,6 +104,7 @@ void fragment(){
 		for z in [7,10,13]:
 			box(Vector3(x,.38,z),Vector3(.12,.75,.12),rail_wood,true)
 		box(Vector3(x,.7,10),Vector3(.08,.08,6),rail_wood,true)
+	boardwalk_wayfinding(rail_wood)
 	# Modelled CC0 palms/shrub/grass meshes are instanced in batches; no alpha cards.
 	var rng:=RandomNumberGenerator.new();rng.seed=9016
 	var trees: Array[Transform3D]=[];var bushes: Array[Transform3D]=[];var grasses: Array[Transform3D]=[]
@@ -254,6 +255,24 @@ func add_bank_margins() -> void:
 	var finish:=material(Color.WHITE);finish.vertex_color_use_as_albedo=true
 	banks.material_override=finish;banks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(banks)
+
+func boardwalk_wayfinding(rail_finish: Material) -> void:
+	# The marsh entrance text is behind the arrival checkpoint. Put its same
+	# access information ahead of the player, on the existing end-of-rail posts.
+	# The two panels extend away from the walkway, never into the clear route.
+	for spec in [[-1.0,"WestPathMarker","← WEST PATH","OPEN"],[1.0,"EastBankMarker","EAST BANK →","CLOSED"]]:
+		var side: float=spec[0]
+		var upright:=box(Vector3(side*1.15,1.0,7),Vector3(.105,.50,.105),rail_finish)
+		upright.name=spec[1]+"Mount"
+		upright.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sign:=mounted_sign(spec[1],spec[2],spec[3],Vector3(side*1.70,1.05,7.0725),Vector2(1.12,.40))
+		sign.add_to_group("field_wayfinding")
+		var backing:=sign.get_child(0) as MeshInstance3D
+		backing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if side>0.0:
+			# The original closed-bank notice is ochre. Keep its physical
+			# caution cue while retaining explicit text for color independence.
+			backing.material_override.albedo_color=Color("c58e3e")
 
 func cover(pos: Vector3, size: Vector3) -> void:
 	# Simple conservative interior volume, aligned with the opaque modelled shrub.

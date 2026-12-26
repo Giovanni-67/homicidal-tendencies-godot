@@ -154,13 +154,59 @@ exports.runContinuity=async({p,state,npc,pick,out})=>{
   assert.equal(after.dialog,completedHint.dialog,'Space after completed speech must not choose an action');
   assert.deepEqual(after.choices,completedHint.choices);
  }
- await pick('Thanks, Dad');
+ const replayLabel='Replay recorded dialogue';
+ const savedRecords=()=>p.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')).map(k=>[k,localStorage.getItem(k)])));
+ const assertSamePanel=async before=>{
+  const after=await state();
+  assert.equal(after.dialog,before.dialog);assert.equal(after.body,before.body);
+  assert.deepEqual(after.choices,before.choices);
+  for(const key of ['stage','evidence','comparisons','trust','social','relationships','story','wetland','forensics'])assert.deepEqual(after[key],before[key],`Replay changes ${key}`);
+ };
+ const leaveReplay=async label=>{
+  const choices=(await state()).choices;
+  const replayIndex=choices.indexOf(replayLabel),target=choices.indexOf(label);
+  assert(replayIndex>=0&&target>=0&&replayIndex>target);
+  // Replay intentionally retains its actual keyboard focus, unlike a modal redraw.
+  for(let i=replayIndex;i>target;i--)await p.keyboard.press('Shift+Tab');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>!JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).dialog);
+ };
+ const stopReplay=async before=>{
+  await p.keyboard.press('Space');
+  await p.waitForFunction(()=>!JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).audio.voice);
+  assert.equal((await state()).audio.caption,'');await assertSamePanel(before);
+ };
+ assert(completedHint.choices.includes(replayLabel),'Completed recorded guidance offers replay');
+ const hintSave=await savedRecords();
+ await pick(replayLabel);
+ const hintReplay=await collect('Harry replay');
+ assert.equal(hintReplay.initial.speaker,hint.initial.speaker);
+ assert.equal(hintReplay.initial.caption,hint.initial.caption);
+ await assertSamePanel(completedHint);
+ // The replay button keeps focus. Restart by Enter, skip with Space, then
+ // replay once more after skip. It must never choose an adjacent action.
+ await p.keyboard.press('Enter');await waitVoice();await stopReplay(completedHint);
+ await p.keyboard.press('Enter');await waitVoice();await stopReplay(completedHint);
+ assert.deepEqual(await savedRecords(),hintSave,'Replay must not write any progress record');
+ await leaveReplay('Thanks, Dad');
  await npc('batista');
  const coworker=await collect('Batista');
  assert.equal(coworker.initial.speaker,'batista');
  const completedCoworker=await state();
  await p.keyboard.press('Space');await p.waitForTimeout(180);
  assert.equal((await state()).dialog,completedCoworker.dialog,'Finished NPC dialogue keeps its action selection on Space');
- await pick('End conversation');
- await fs.writeFile(path.join(out,'dialogue-continuity.json'),JSON.stringify({hint,coworker},null,2));
+ assert(completedCoworker.choices.includes(replayLabel),'Completed NPC dialogue offers replay');
+ const coworkerSave=await savedRecords();
+ await pick(replayLabel);await waitVoice();
+ const replayedCoworker=await state();
+ assert.equal(replayedCoworker.audio.speaker,coworker.initial.speaker);
+ assert.equal(replayedCoworker.audio.caption,coworker.initial.caption);
+ await stopReplay(completedCoworker);
+ assert.deepEqual(await savedRecords(),coworkerSave,'Replaying a coworker cannot change durable investigation data');
+ await leaveReplay('End conversation');
+ await p.keyboard.press('Escape');
+ try{await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).dialog==='PAUSED',null,{timeout:2000});}
+ catch{await p.keyboard.press('Escape');await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).dialog==='PAUSED');}
+ assert(!(await state()).choices.includes(replayLabel),'Unvoiced Pause must not offer replay');
+ await fs.writeFile(path.join(out,'dialogue-continuity.json'),JSON.stringify({hint,coworker,hintReplay,replayAfterSkip:true,coworkerReplay:true,unvoicedPanelExcluded:true},null,2));
 };

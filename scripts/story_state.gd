@@ -1,5 +1,6 @@
 extends RefCounted
 const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
+const ComparisonProgress = preload("res://scripts/comparison_progress.gd")
 const KEY := "homicidal-tendencies-godot.story.v1"
 var definition: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/story.json"))
 var evidence: Array[String]=[]
@@ -19,8 +20,11 @@ func collect(id: String) -> bool:
 	if not definition.documents.has(id) or id in evidence:return false
 	if id!="callback" and "callback" not in evidence:return false
 	evidence.append(id);return true
+func comparison_progress() -> Dictionary:
+	return ComparisonProgress.evaluate(evidence,definition.documents.keys(),compared)
 func compare() -> bool:
-	if evidence.size()!=definition.documents.size():return false
+	var progress := comparison_progress()
+	if progress.collected!=progress.required:return false
 	compared=true;return true
 func review(correct: bool) -> bool:
 	if not compared or not approach.is_empty() or not outcome.is_empty():return false

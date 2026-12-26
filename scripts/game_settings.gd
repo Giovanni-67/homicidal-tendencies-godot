@@ -12,6 +12,7 @@ const LOOK_FALLBACK_KEYS := [KEY_U,KEY_O,KEY_I,KEY_K,KEY_L,KEY_Y,KEY_P,KEY_M,KEY
 var bindings: Dictionary = DEFAULTS.duplicate()
 var text_scale: float = 1.0
 var sensitivity: float = 1.0
+var invert_mouse_y: bool = false
 var hints_enabled: bool = true
 var ambient_volume: float = .65
 var master_volume: float = .8
@@ -55,6 +56,13 @@ func _load_config(cfg: ConfigFile) -> void:
 	if (scale_value is float or scale_value is int) and is_finite(scale_value): text_scale = clampf(scale_value, 1.0, 1.5)
 	var sens_value = cfg.get_value("settings", "sensitivity", 1.0)
 	if (sens_value is float or sens_value is int) and is_finite(sens_value): sensitivity = clampf(sens_value, 0.3, 2.0)
+	# This additive preference is absent in older checkpoints. Default to
+	# the original mouse direction while retaining every other preference.
+	var inversion_value = cfg.get_value("settings", "invert_mouse_y", false)
+	if inversion_value is bool: invert_mouse_y = inversion_value
+	else:
+		invert_mouse_y = false
+		load_warning = "Invalid saved settings; defaults restored where needed."
 	var hints_value = cfg.get_value("settings", "hints", true)
 	if hints_value is bool: hints_enabled = hints_value
 	else: load_warning = "Invalid saved settings; defaults restored where needed."
@@ -65,6 +73,9 @@ func _load_config(cfg: ConfigFile) -> void:
 func _valid_mirror(cfg: ConfigFile) -> bool:
 	if _read_bindings(cfg,true).is_empty(): return false
 	if not cfg.has_section_key("settings","hints") or not cfg.get_value("settings","hints") is bool: return false
+	# Legacy complete mirrors are valid without the new field; reject a
+	# malformed value if supplied, rather than shadowing a valid config.
+	if cfg.has_section_key("settings","invert_mouse_y") and not cfg.get_value("settings","invert_mouse_y") is bool: return false
 	for field in ["text_scale","sensitivity"] + LEVELS:
 		if not cfg.has_section_key("settings",field): return false
 		var value = cfg.get_value("settings",field)
@@ -145,6 +156,7 @@ func _config() -> ConfigFile:
 	for action in bindings: cfg.set_value("bindings", action, bindings[action])
 	cfg.set_value("settings", "text_scale", text_scale)
 	cfg.set_value("settings", "sensitivity", sensitivity)
+	cfg.set_value("settings", "invert_mouse_y", invert_mouse_y)
 	cfg.set_value("settings", "hints", hints_enabled)
 	for channel in LEVELS: cfg.set_value("settings",channel,get(channel))
 	return cfg
@@ -167,10 +179,29 @@ func save() -> bool:
 	var ok := CheckpointIO.write_config(path,cfg)
 	if ok: load_warning = ""
 	return ok
+func binding_owner(key: int) -> String:
+	for action in DEFAULTS:
+		if bindings.get(action)==key: return action
+	return ""
+
 func rebind(action: String, key: int) -> bool:
 	if not DEFAULTS.has(action): return false
 	var proposed := bindings.duplicate()
 	proposed[action] = key
+	return _commit_bindings(proposed)
+
+func swap_binding(action: String, key: int) -> bool:
+	# This is only called after explicit confirmation of an occupied key.
+	# Never turn a stale or invalid swap into a different rebind.
+	if not DEFAULTS.has(action): return false
+	var other := binding_owner(key)
+	if other.is_empty() or other==action: return false
+	var proposed := bindings.duplicate()
+	proposed[other] = bindings[action]
+	proposed[action] = key
+	return _commit_bindings(proposed)
+
+func _commit_bindings(proposed: Dictionary) -> bool:
 	if not _valid(proposed): return false
 	var previous := bindings
 	bindings = proposed

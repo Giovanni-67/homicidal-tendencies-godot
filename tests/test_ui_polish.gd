@@ -29,6 +29,88 @@ func press_physical_key(code: Key) -> void:
 	Input.parse_input_event(release)
 	Input.flush_buffered_events()
 	await process_frame
+func choose(game: Node, label: String) -> void:
+	var column: VBoxContainer = game.modal.get_child(0).get_child(0)
+	for button in column.get_children():
+		if button is Button and button.text == label:
+			button.pressed.emit()
+			return
+	check(false,"Expected visible action: "+label)
+func verify_location_directory(game: Node) -> void:
+	# The verifier isolates user://. Seed actual checkpoint bytes before opening
+	# the optional reader, so a mistaken navigation or write fails this check.
+	check(game.write_case_snapshot(),"Directory test fixture saves all six investigation records")
+	var paths:=["case.json","wetland.json","social.json","story.json","relationships.json","forensics.json","controls.cfg"]
+	var before: Dictionary={}
+	for file in paths:
+		var path: String="user://"+file
+		before[path]=[FileAccess.file_exists(path),FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()]
+	var location_before: String=game.location
+	var position_before: Vector3=game.player.position
+	var office_before: Node3D=game.office
+	var bindings_before: Dictionary=game.settings.bindings.duplicate(true)
+	var case_before: String=JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion])
+	var records_before: String=JSON.stringify([game.wetland.record(),game.social.record(),game.story.record(),game.relationships.record(),game.forensics.record()])
+	var scale_before: float=game.settings.text_scale
+	game.settings.text_scale=1.5
+	game.playing=true
+	game.show_pause()
+	check("Location directory" in game.visible_choices,"Pause offers an optional location directory")
+	if not ("Location directory" in game.visible_choices):
+		game.settings.text_scale=scale_before
+		game.playing=false
+		return
+	check(game.visible_choices.slice(0,4)==["Resume","Settings","Notebook","Main menu"],"Existing Pause actions keep their original order")
+	for i in game.visible_choices.find("Location directory"):
+		await press_physical_key(KEY_TAB)
+	var focused:=root.gui_get_focus_owner()
+	check(focused is Button and focused.text=="Location directory","Directory is reachable using the existing keyboard focus order")
+	await press_physical_key(KEY_ENTER)
+	for i in range(4):await process_frame
+	check(game.active_dialog=="LOCATION DIRECTORY" and not game.player.active,"Directory opens a paused read-only reader")
+	check(game.visible_choices==["Back to pause"],"No navigation, travel or collection actions in the directory")
+	check(not game.audio.voice.playing and game.audio.voice_queue.is_empty(),"Directory contains no recorded dialogue")
+	check("MIAMI METRO" in game.visible_body and "FORENSICS / RECORDS" in game.visible_body and "INTERVIEW / 01" in game.visible_body,"Current Metro orientation reflects visible signs")
+	for secret in ["CHAIN OF CUSTODY","Sample B-17","SURVEY RETRIEVAL LOG","THE SECOND SIGNATURE","DEXTER'S APARTMENT","RESTRICTED ARCHIVE"]:
+		check(not (secret in game.visible_body),"Directory has no hidden evidence or other locations: "+secret)
+	for node_name in ["ReceptionIdentity","ForensicsLabel","OfficeLabel0","OfficeLabel4","OfficeLabel9","InterviewIdentity","ExitIdentity","FieldTravelIdentity"]:
+		var sign: Node3D=game.office.get_node_or_null(node_name)
+		check(sign!=null and String(sign.get_meta("title","")) in game.visible_body,"Metro directory matches authored landmark signage: "+node_name)
+	var reader: ScrollContainer=game.modal.get_child(0)
+	var column: VBoxContainer=reader.get_child(0)
+	check(reader.scroll_vertical==0 and column.size.x<=reader.size.x+1.0,"Directory starts at the heading and fits at 150 percent")
+	var text: Label=column.get_child(1)
+	check(text.get_theme_font_size("font_size")==30,"Directory body respects 150 percent text size")
+	if reader.get_v_scroll_bar().max_value>reader.get_v_scroll_bar().page:
+		await press_physical_key(KEY_PAGEDOWN)
+		check(reader.scroll_vertical>0,"Page Down scrolls the directory without selecting an action")
+		await press_physical_key(KEY_HOME)
+		check(reader.scroll_vertical==0,"Home restores the directory heading")
+	await press_physical_key(KEY_ESCAPE)
+	check(game.active_dialog=="PAUSED" and not game.player.active,"Escape returns to Pause, not active gameplay")
+	check(game.location==location_before and game.office==office_before and game.player.position.is_equal_approx(position_before),"Opening and closing the directory never travels or moves the player")
+	for i in game.visible_choices.find("Location directory"):
+		await press_physical_key(KEY_TAB)
+	await press_physical_key(KEY_ENTER)
+	check(game.active_dialog=="LOCATION DIRECTORY","Directory can be reopened without a progression requirement")
+	await press_physical_key(KEY_ENTER)
+	check(game.active_dialog=="PAUSED" and not game.player.active,"The directory Back action also returns to Pause")
+	await press_physical_key(KEY_ENTER)
+	check(game.active_dialog.is_empty() and game.player.active,"Resume remains the default Pause action after directory review")
+	game.show_pause()
+	for path in before:
+		var exists:=FileAccess.file_exists(path)
+		check(before[path][0]==exists and before[path][1]==(FileAccess.get_file_as_bytes(path) if exists else PackedByteArray()),"Read-only directory preserves checkpoint bytes: "+path)
+	check(game.settings.bindings==bindings_before,"Directory adds no binding")
+	check(case_before==JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion]) and records_before==JSON.stringify([game.wetland.record(),game.social.record(),game.story.record(),game.relationships.record(),game.forensics.record()]),"Read-only directory preserves all in-memory investigation records")
+	if game.has_method("location_directory_text"):
+		for spec in [["apartment","DEXTER'S APARTMENT","KITCHEN","MIAMI METRO / HOMICIDE"],["swamp","MILE NINE","WEST PATH OPEN","FORENSICS / RECORDS"],["archive","ARCHIVE EXERCISE","PUBLIC INTAKE","WEST PATH OPEN"]]:
+			var area_text: String=game.call("location_directory_text",spec[0])
+			check(spec[1] in area_text and spec[2] in area_text and not (spec[3] in area_text),"Each directory only describes its current authored area: "+spec[0])
+	else:check(false,"Directory has a current-area text source")
+	game.settings.text_scale=scale_before
+	game.playing=false
+
 func verify() -> void:
 	var game = load("res://scenes/metro.tscn").instantiate()
 	root.add_child(game)
@@ -53,6 +135,18 @@ func verify() -> void:
 	var focused := root.gui_get_focus_owner()
 	check(focused is Button and focused.text.begins_with("Text size"),"Settings redraw keeps the selected option")
 	check(is_instance_valid(game.modal_scrim) and game.modal_scrim.z_index < game.modal.z_index,"Menus dim the scene behind the reader")
+	var inversion_button: Button
+	for item in game.modal.find_children("*","Button",true,false):
+		if item.text=="Invert vertical mouse look": inversion_button=item;break
+	check(is_instance_valid(inversion_button) and "Vertical mouse look: Normal" in game.visible_body,"Settings expose vertical mouse inversion with current state")
+	if is_instance_valid(inversion_button):
+		inversion_button.grab_focus()
+		inversion_button.pressed.emit()
+		check(game.settings.get("invert_mouse_y")==true and "Vertical mouse look: Inverted" in game.visible_body,"Settings button activates inversion and displays the new state")
+		var inversion_focus:=root.gui_get_focus_owner()
+		check(inversion_focus is Button and inversion_focus.text=="Invert vertical mouse look","Inversion toggle keeps keyboard focus")
+		if inversion_focus is Button: inversion_focus.pressed.emit()
+		check(game.settings.get("invert_mouse_y")==false,"Inversion toggle restores normal mouse look")
 	var scrim: ColorRect = game.modal_scrim
 	game.show_audio_settings()
 	check(game.modal_scrim == scrim,"Menu-to-menu transitions reuse one backdrop")
@@ -78,6 +172,41 @@ func verify() -> void:
 	game.settings.bindings["look_right"]=KEY_L
 	check("L" in game.keyboard_look_keys() and game.keyboard_look_keys() in game.controls_summary(),"Help advertises current remapped look key, not hardcoded arrows")
 	game.settings.bindings["look_right"]=initial_key
+
+	# Occupied physical keys can be exchanged without a temporary spare key.
+	game.show_bindings("Movement controls",0)
+	var before_swap: Dictionary=game.settings.bindings.duplicate()
+	game.capture_binding("forward")
+	game._input(input_key(KEY_UP))
+	check(game.active_dialog=="SWAP CONTROLS?" and "Move forward" in game.visible_body and "Look up" in game.visible_body,"Occupied look key offers a clear, deliberate movement-key swap")
+	check(game.settings.bindings==before_swap,"Opening swap confirmation does not mutate controls")
+	if game.active_dialog=="SWAP CONTROLS?":
+		var safe_focus:=root.gui_get_focus_owner()
+		check(safe_focus is Button and safe_focus.text=="Cancel","Cancel is the default swap confirmation focus")
+		game._input(escape_key())
+		check(game.active_dialog=="KEYBINDINGS" and game.bindings_page==0 and game.settings.bindings==before_swap,"Esc cancels swap on the current controls page")
+		game.capture_binding("forward")
+		game._input(input_key(KEY_UP))
+		var cancel: Button
+		for item in game.modal.find_children("*","Button",true,false):
+			if item.text=="Cancel":cancel=item;break
+		check(is_instance_valid(cancel),"Cancel action is available")
+		if is_instance_valid(cancel):cancel.pressed.emit()
+		check(game.active_dialog=="KEYBINDINGS" and game.settings.bindings==before_swap,"Cancel button keeps both controls")
+		game.capture_binding("forward")
+		game._input(input_key(KEY_UP))
+		var confirm: Button
+		for item in game.modal.find_children("*","Button",true,false):
+			if item.text=="Swap keys":confirm=item;break
+		check(is_instance_valid(confirm),"Confirm swap button is available")
+		if is_instance_valid(confirm):
+			confirm.pressed.emit()
+			check(game.active_dialog=="KEYBINDINGS" and game.bindings_page==0,"Confirmed swap returns to the same controls page")
+			check(game.settings.bindings.forward==KEY_UP and game.settings.bindings.look_up==KEY_W,"Confirmed swap exchanges both physical controls")
+			check(game.settings._valid(game.settings.bindings),"Confirmed swap preserves unique keybindings")
+	game.settings.bindings=before_swap
+	game.settings.apply()
+	check(game.settings.save(),"Restore original test controls after swap")
 
 	# Classify on actual WebKit token, not Apple or Safari alone: Chromium UA
 	# strings include both AppleWebKit and Safari too.
@@ -147,36 +276,123 @@ func verify() -> void:
 	game._input(input_key(KEY_HOME))
 	check(scroll.scroll_vertical == 0,"Home returns to the heading")
 	check(game.active_dialog == "RECORD","Reading shortcuts leave the document open")
+	await verify_location_directory(game)
 	# Render temporary records without writing the player's durable case.
 	var initial_case: RefCounted = game.state
 	var initial_field: RefCounted = game.wetland
 	var initial_lab: RefCounted = game.forensics
+	var initial_story: RefCounted = game.story
+	var initial_story_flow: RefCounted = game.story_flow
 	game.state = preload("res://scripts/case_state.gd").new()
 	game.wetland = preload("res://scripts/wetland_state.gd").new()
 	game.forensics = preload("res://scripts/forensic_state.gd").new()
+	game.story = preload("res://scripts/story_state.gd").new()
+	game.story_flow = preload("res://scripts/story_flow.gd").new(game,game.story)
+	game.show_notebook()
+	check(not ("Review recorded documents" in game.visible_choices),"No review action before original evidence is collected")
+	check("Compare dispatch and intake / MISSING (0 of 2 records)" in game.visible_body and "Compare analysis and transport / MISSING (0 of 2 records)" in game.visible_body and "Compare access, duty and witness / MISSING (0 of 3 records)" in game.visible_body,"Fresh case comparison readiness identifies only missing counts")
+	check(not game.state.advance("deduce_transfer"),"Displaying missing readiness cannot allow a premature finding")
 	game.state.collect("file")
 	game.state.collect("debra")
 	game.show_notebook()
 	for i in range(5): await process_frame
 	var notebook_column: VBoxContainer = game.modal.get_child(0).get_child(0)
 	var notebook_body: VBoxContainer = notebook_column.get_child(1)
-	check(notebook_body.get_child_count() == 4,"Notebook groups status, evidence and interpretations")
+	check(notebook_body.get_child_count() == 5,"Notebook groups status, evidence, comparison readiness and interpretations")
 	check("CHAIN OF CUSTODY" in game.visible_body and "DEBRA / ATTRIBUTED STATEMENT" in game.visible_body,"Collected sources are clearly attributed")
 	check(not ("INTAKE RECEIPT" in game.visible_body) and not ("Same seal and time" in game.visible_body),"Unrecorded sources and comparisons remain undisclosed")
+	check("Compare dispatch and intake / MISSING (1 of 2 records)" in game.visible_body,"One collected dispatch record reports partial readiness")
 	check(game.visible_choices.slice(0,3) == ["Compare dispatch and intake","Compare analysis and transport","Compare access, duty and witness"],"Notebook action order is unchanged")
 	check(root.gui_get_focus_owner() == notebook_column.get_child(2),"First notebook action remains keyboard accessible")
 	check(notebook_column.size.x <= game.modal.get_child(0).size.x+1.0 and game.modal.get_child(0).scroll_vertical==0,"Structured notebook opens at the heading and fits at 150 percent text")
+	# Original file pages should be reviewable from recorded evidence without
+	# granting unrecorded documents or recording the same evidence again.
+	check("Review recorded documents" in game.visible_choices,"Notebook exposes original collected documents for review")
+	if "Review recorded documents" in game.visible_choices:
+		var evidence_before: String = JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion])
+		var field_before: String = JSON.stringify(game.wetland.record())
+		var story_before: String = JSON.stringify(game.story.record())
+		choose(game,"Review recorded documents")
+		check(game.active_dialog=="RECORDED CASE DOCUMENTS","Document index opens for the original case")
+		check("CHAIN OF CUSTODY" in game.visible_body and not ("INTAKE RECEIPT" in game.visible_body) and not ("DEBRA" in game.visible_body),"Only recorded original documents appear in the index")
+		check(game.visible_choices == ["Review CHAIN OF CUSTODY","Return to notebook"],"An unrecorded document or attributed statement has no review action")
+		choose(game,"Review CHAIN OF CUSTODY")
+		check("PAGE 1 OF 2" in game.active_dialog and "Sample B-17" in game.visible_body,"Review opens the first original page")
+		check(not ("Record document and close" in game.visible_choices),"Review is explicitly read-only")
+		choose(game,"Next page")
+		check("PAGE 2 OF 2" in game.active_dialog and "Dispatch carbon" in game.visible_body,"Review reaches the original second page")
+		choose(game,"Previous page")
+		check("PAGE 1 OF 2" in game.active_dialog,"Original pages can be revisited")
+		choose(game,"Back to recorded documents")
+		choose(game,"Return to notebook")
+		game.review_recorded_document("case","sample")
+		check(game.active_dialog=="CASE NOTEBOOK" and not ("INTAKE RECEIPT" in game.visible_body),"Direct review request cannot expose an uncollected original")
+		check(game.active_dialog=="CASE NOTEBOOK","Review returns to the originating notebook")
+		check(JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.state.suspicion])==evidence_before and JSON.stringify(game.wetland.record())==field_before and JSON.stringify(game.story.record())==story_before,"Review leaves all investigation records unchanged")
+	game.open_document("sample")
+	check("Record document and close" in game.visible_choices and not ("RECORDED COPY" in game.visible_body) and not game.state.has("sample"),"Physical document opening remains the only collection route")
 	game.state.collect("sample")
+	var case_readiness_snapshot: String = JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons])
+	game.show_notebook()
+	check("Compare dispatch and intake / READY (2 of 2 records)" in game.visible_body and not ("Same seal and time" in game.visible_body),"Complete prerequisites mark ready without unlocking the unrecorded interpretation")
+	check(JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons])==case_readiness_snapshot and not game.state.advance("deduce_transfer"),"Viewing ready status does not advance the case")
 	game.state.compare("identifiers")
 	game.show_notebook()
+	check("Compare dispatch and intake / RECORDED (2 of 2 records)" in game.visible_body,"Explicit comparison flips its readiness to recorded")
 	check("INTAKE RECEIPT" in game.visible_body and "DISPATCH AND INTAKE" in game.visible_body and "Same seal and time" in game.visible_body,"Recorded comparison and source become visible only after collection")
+	game.show_wetland_notebook()
+	check("Compare cooler tag and survey log / MISSING (0 of 2 records)" in game.visible_body,"Fresh field notebook shows missing readiness")
 	game.wetland.collect("field_lead")
 	game.show_wetland_notebook()
+	check("Compare cooler tag and survey log / MISSING (0 of 2 records)" in game.visible_body,"Unrelated field record cannot falsely increase prerequisite count")
 	check("FIELD ORIGIN SUPPLEMENT" in game.visible_body and not ("SURVEY RETRIEVAL LOG" in game.visible_body),"Field notebook shows only recorded source titles")
-	check(game.visible_choices[0]=="Compare cooler tag and survey log" and game.visible_choices[3]=="Close notebook","Field notebook keeps original actions")
+	check(game.visible_choices.slice(0,5)==["Compare cooler tag and survey log","Finding: unrelated survey container","Claim: Q442 was dumped here","Review recorded documents","Close notebook"],"Field notebook preserves decision order and exposes review before closing")
+	var field_snapshot: String = JSON.stringify(game.wetland.record())
+	choose(game,"Review recorded documents")
+	check(game.active_dialog=="RECORDED FIELD DOCUMENTS" and "FIELD ORIGIN SUPPLEMENT" in game.visible_body and not ("SURVEY RETRIEVAL LOG" in game.visible_body),"Field index is independently evidence-gated")
+	choose(game,"Review FIELD ORIGIN SUPPLEMENT")
+	check("RECORDED COPY / REVIEW ONLY" in game.visible_body,"Field record uses the same read-only reader")
+	choose(game,"Back to recorded documents")
+	choose(game,"Return to notebook")
+	check(game.active_dialog=="MILE NINE / NOTEBOOK" and JSON.stringify(game.wetland.record())==field_snapshot,"Field review returns to field notebook without mutation")
+	game.wetland.collect("cooler_tag")
+	game.show_wetland_notebook()
+	check("Compare cooler tag and survey log / MISSING (1 of 2 records)" in game.visible_body and not game.wetland.conclude(),"Partial field readiness cannot support a finding")
+	game.wetland.collect("survey_log")
+	var field_readiness_snapshot: String = JSON.stringify(game.wetland.record())
+	game.show_wetland_notebook()
+	check("Compare cooler tag and survey log / READY (2 of 2 records)" in game.visible_body and not ("RECORDED COMPARISON" in game.visible_body),"Complete field prerequisites are ready without showing unrecorded interpretation")
+	check(JSON.stringify(game.wetland.record())==field_readiness_snapshot and not game.wetland.conclude(),"Displaying field readiness does not mark a comparison or finding")
+	game.wetland.compare()
+	game.show_wetland_notebook()
+	check("Compare cooler tag and survey log / RECORDED (2 of 2 records)" in game.visible_body,"Explicit field comparison records its readiness")
+	game.story_flow.notebook()
+	check("Compare signature, timings and accounts / MISSING (0 of 4 records)" in game.visible_body,"Fresh story notebook shows missing readiness")
+	game.story.collect("callback")
+	game.story_flow.notebook()
+	check("Compare signature, timings and accounts / MISSING (1 of 4 records)" in game.visible_body and not game.story.review(true),"Partial story readiness cannot support personal assessment")
+	var story_snapshot: String = JSON.stringify(game.story.record())
+	choose(game,"Review recorded documents")
+	check(game.active_dialog=="RECORDED STORY DOCUMENTS" and game.visible_choices.size()==2,"Story index only lists the collected callback")
+	var callback_title: String=game.story.definition.documents["callback"].title
+	choose(game,"Review "+callback_title)
+	check("RECORDED COPY / REVIEW ONLY" in game.visible_body,"Story record uses the same read-only reader")
+	choose(game,"Back to recorded documents")
+	choose(game,"Return to notebook")
+	check(game.active_dialog=="THE SECOND SIGNATURE / NOTEBOOK" and JSON.stringify(game.story.record())==story_snapshot,"Story review returns to story notebook without mutation")
+	for id in ["trace_review","voicemail","quinn_account"]:game.story.collect(id)
+	var story_readiness_snapshot: String = JSON.stringify(game.story.record())
+	game.story_flow.notebook()
+	check("Compare signature, timings and accounts / READY (4 of 4 records)" in game.visible_body and not game.story.compared,"Complete story prerequisites are ready without recording their interpretation")
+	check(JSON.stringify(game.story.record())==story_readiness_snapshot and not game.story.review(true),"Displaying story readiness does not change state or allow premature assessment")
+	game.story.compare()
+	game.story_flow.notebook()
+	check("Compare signature, timings and accounts / RECORDED (4 of 4 records)" in game.visible_body,"Explicit story comparison records its readiness")
 	game.state = initial_case
 	game.wetland = initial_field
 	game.forensics = initial_lab
+	game.story = initial_story
+	game.story_flow = initial_story_flow
 	game.state.stage = 0
 	game.start_case()
 	check("[F] Inspect" in game.toast.text and "[N] Notebook" in game.toast.text,"First lead uses rebound keys")
@@ -198,6 +414,17 @@ func verify() -> void:
 	game.show_panel("RECORDED CONVERSATION",preload("res://scripts/voice_lines.gd").text("batista_hello"),[game.action("Continue conversation",func():selected[0]+=1)])
 	for i in range(3):await process_frame
 	check(game.audio.voice.playing,"Recorded conversation starts speech")
+	check(game.visible_choices.count("Replay recorded dialogue")==1,"Voiced conversation exposes one replay action")
+	check(game.visible_choices==["Continue conversation","Replay recorded dialogue"],"Replay is appended without reordering existing choices")
+	var recorded_modal: PanelContainer=game.modal
+	var original_action: Button=game.modal.get_child(0).get_child(0).get_child(2)
+	var replay_action: Button=game.modal.get_child(0).get_child(0).get_child(3)
+	check(root.gui_get_focus_owner()==original_action,"Original decision retains initial keyboard focus")
+	var original_dialogue: String=game.visible_body
+	var progress_before:=JSON.stringify([game.state.stage, game.state.evidence, game.state.comparisons, game.state.trust, game.state.accused, game.state.corrected, game.story.record(), game.wetland.record(), game.forensics.record(), game.relationships.record()])
+	var saved_before: Dictionary={}
+	for path in ["user://case.json","user://story.json","user://wetland.json","user://forensics.json","user://relationships.json"]:
+		saved_before[path]=FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else null
 	await press_physical_key(KEY_SPACE)
 	check(not game.audio.voice.playing and selected[0]==0,"First Space skips speech without choosing")
 	await press_physical_key(KEY_SPACE)
@@ -209,12 +436,49 @@ func verify() -> void:
 	Input.flush_buffered_events()
 	await process_frame
 	check(selected[0]==0,"Held Space repeat cannot choose recorded dialogue")
+	var held_release:=held_repeat.duplicate() as InputEventKey
+	held_release.pressed=false
+	held_release.echo=false
+	Input.parse_input_event(held_release)
+	Input.flush_buffered_events()
+	await process_frame
+	await press_physical_key(KEY_TAB)
+	check(root.gui_get_focus_owner()==replay_action,"Tab reaches replay without firing the original choice")
+	await press_physical_key(KEY_ENTER)
+	check(game.audio.voice.playing and game.audio.voice_id=="batista" and game.audio.voice_caption.begins_with("Batista: ") and selected[0]==0,"Replay after skip restores the recorded speaker and caption without selecting a choice")
+	check(game.modal==recorded_modal and game.visible_body==original_dialogue and root.gui_get_focus_owner()==replay_action,"Replay does not rebuild the modal, change body, or shift focus")
+	# Let the actual imported clip finish naturally rather than simulating a
+	# finished callback; it must still be replayable after its caption clears.
+	var deadline:=Time.get_ticks_msec()+15000
+	while game.audio.voice.playing and Time.get_ticks_msec()<deadline:
+		await create_timer(.05).timeout
+	check(not game.audio.voice.playing and game.audio.voice_queue.is_empty() and game.audio.voice_caption.is_empty(),"Replayed recording naturally completes")
+	await press_physical_key(KEY_SPACE)
+	check(not game.audio.voice.playing and selected[0]==0,"Space after natural completion cannot activate the focused replay or decision")
+	await press_physical_key(KEY_ENTER)
+	check(game.audio.voice.playing and game.audio.voice_id=="batista" and selected[0]==0,"Enter replays the same recording after natural completion")
+	await press_physical_key(KEY_SPACE)
+	check(not game.audio.voice.playing and selected[0]==0,"Space skips replay without selecting any action")
+	check(progress_before==JSON.stringify([game.state.stage, game.state.evidence, game.state.comparisons, game.state.trust, game.state.accused, game.state.corrected, game.story.record(), game.wetland.record(), game.forensics.record(), game.relationships.record()]),"Replaying does not alter any investigation or colleague-rapport records")
+	for path in saved_before:
+		check(saved_before[path]==(FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else null),"Replay does not write "+path)
+	original_action.grab_focus()
 	await press_physical_key(KEY_ENTER)
 	check(selected[0]==1,"Enter still activates the focused voiced-dialogue choice")
 	game.show_panel("ORDINARY MENU","No speech in this menu.",[game.action("Continue",func():selected[0]+=1)])
+	check(not ("Replay recorded dialogue" in game.visible_choices),"Unvoiced panel has no replay action")
+	game.replay_panel_dialogue(recorded_modal)
+	check(not game.audio.voice.playing,"A stale replay callback cannot affect a different modal")
 	for i in range(3):await process_frame
 	await press_physical_key(KEY_SPACE)
 	check(selected[0]==2,"Space retains standard activation in unvoiced menus")
+	var invalid_recording: String="Test fixture: missing imported recording"
+	game.audio.manifest[invalid_recording]={"text":invalid_recording,"speaker":"batista","file":"not-a-real-clip.ogg"}
+	game.show_panel("UNAVAILABLE RECORDING",invalid_recording,[game.action("Continue",func():pass)])
+	check(not ("Replay recorded dialogue" in game.visible_choices) and not game.audio.voice.playing and not game.modal_speech_skip_reserved,"Invalid recording never creates a replay action or reserves Space")
+	game.audio.manifest.erase(invalid_recording)
+	game.show_panel("RECORDED DOCUMENT",original_dialogue,[game.action("Continue",func():pass)],true)
+	check(not ("Replay recorded dialogue" in game.visible_choices) and not game.audio.voice.playing,"A document reader stays silent even when text equals a recorded paragraph")
 	game.audio.cancel_voice()
 	game.queue_free()
 	await process_frame
