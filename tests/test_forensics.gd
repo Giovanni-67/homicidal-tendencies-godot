@@ -3,6 +3,10 @@ const State=preload("res://scripts/forensic_state.gd")
 var failures:=0
 func check(ok: bool, why: String) -> void:
 	if not ok:push_error(why);failures+=1
+func reader_text(node: Node) -> String:
+	var text: String = node.text if node is Label else ""
+	for child in node.get_children():text+="\n"+reader_text(child)
+	return text
 func _initialize() -> void:call_deferred("verify")
 func case_fingerprint(s: RefCounted) -> Array:
 	return [s.stage,s.trust,s.accused,s.corrected,s.evidence.duplicate(),s.comparisons.duplicate(),s.notes.duplicate()]
@@ -46,11 +50,45 @@ func verify() -> void:
 	var preserved=[case_fingerprint(game.state),game.story.record().duplicate(true),game.wetland.record().duplicate(true)]
 	var initial_stage: int=game.state.stage
 	var initial_scale: float=game.settings.text_scale
+	# The documented pre-report mode is reference calibration only. Opening
+	# any physical workstation route must not reveal retained R3 evidence.
+	game.state.stage=0
+	game.open_forensics("scope");await process_frame
+	var locked=game.forensic_screen
+	check(locked.slide_id=="control" and locked.widgets.slides.is_item_disabled(0),"Pre-report microscope offers reference calibration only")
+	locked.switch_slide("r3")
+	check(locked.slide_id=="control","Programmatic slide selection cannot bypass calibration-only mode")
+	check(locked.widgets.object.disabled and locked.widgets.photos.disabled and locked.widgets.report.disabled and locked.widgets.harry.disabled,"Pre-report R3 navigation and hint controls remain unavailable")
+	locked.select("object");await process_frame
+	check(locked.viewport==null and not locked.widgets.has("record_label") and not ("C9 FIELD DUPLICATE" in reader_text(locked.content)),"Direct packet route must not render retained label or active controls before the report")
+	locked.select("photos");await process_frame
+	check(locked.photo_views.is_empty() and not locked.widgets.has("record_photos"),"Direct photo route must not load withheld case images before the report")
+	locked.select("report");await process_frame
+	check(not locked.widgets.has("submit_blood") and not locked.widgets.has("submit_survey") and not locked.widgets.has("compare_provenance"),"Locked report must not expose answer choices or comparison actions")
+	# A previously inconsistent checkpoint or direct callback must not allow
+	# a hidden decision even if all optional findings happened to be present.
+	var protected_record=State.new()
+	for id in State.FACTS:protected_record.add(id)
+	var protected_before: Dictionary=protected_record.record().duplicate(true)
+	locked.record=protected_record
+	locked.compare("morphology");locked.compare("provenance");locked.submit("survey");locked.submit("blood")
+	check(protected_record.record()==protected_before,"Pre-report callbacks cannot record comparisons or report decisions even with all findings present")
+	locked.record=game.forensics
+	locked.select("records");await process_frame
+	var register := reader_text(locked.content)
+	check(not ("C9" in register) and not ("Q442" in register) and not ("sediment" in register.to_lower()) and locked.widgets.has("original_lab") and locked.widgets.has("lab_notes"),"Pre-report register hides withheld identifiers while preserving physical laboratory reader and notebook")
+	game.close_forensics(false)
+	var saved_findings: Array = game.forensics.findings.duplicate()
+	if not ("control_slide" in game.forensics.findings):game.forensics.add("control_slide")
+	game.show_notebook()
+	check("LABORATORY CALIBRATION" in game.visible_body and not ("LABORATORY ADDENDUM / R3" in game.visible_body) and not ("R3 laboratory comparisons" in game.visible_choices),"Earned calibration remains visible without activating the withheld addendum")
+	game.forensics.findings.assign(saved_findings)
+	game.close_panel(false)
 	game.state.stage=5
 	game.open_forensics("scope");await process_frame
-	game.state.stage=initial_stage
 	check(not game.player.active and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"Workbench releases movement and mouse capture")
 	check(game.forensic_screen.widgets.has("focus") and game.forensic_screen.widgets.has("magnification"),"Microscope has actual focus and power controls")
+	check(not game.forensic_screen.widgets.object.disabled and not game.forensic_screen.widgets.photos.disabled and not game.forensic_screen.widgets.report.disabled and not game.forensic_screen.widgets.harry.disabled and not game.forensic_screen.widgets.slides.is_item_disabled(0),"Filing the original report unlocks all existing addendum interactions")
 	var screen=game.forensic_screen
 	screen.switch_slide("r3");screen.widgets.focus.value=61
 	screen.switch_slide("control");screen.widgets.focus.value=24
@@ -125,9 +163,10 @@ func verify() -> void:
 	var findings_before: Array=game.forensics.findings.duplicate()
 	screen.record_photos()
 	check(game.forensics.findings==findings_before and screen.message.text.begins_with("Enlarge both"),"Recording without detail mode explains the unavailable action without altering evidence")
-	game.state.stage=initial_stage
 	game.forensic_warning="storage write failed";game.forensic_screen.select("report");await process_frame
 	check(game.forensic_screen.message.text.contains("SESSION ONLY") and game.forensic_screen.widgets.has("retry_save"),"Storage failure is not presented as a durably filed report and offers retry")
+	game.state.stage=initial_stage;game.forensic_screen.select("records");await process_frame
+	check(game.forensic_screen.message.text.contains("SESSION ONLY") and game.forensic_screen.widgets.has("retry_save"),"A failed calibration checkpoint can be retried from the pre-report register without unlocking the report")
 	game.forensic_warning=""
 	game.close_forensics(false);await process_frame
 	check(game.forensic_screen==null,"Closing workbench cleans up the inspection scene")

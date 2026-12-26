@@ -149,18 +149,19 @@ func build() -> void:
 	var title:=label("MIAMI METRO  |  TRACE LABORATORY",bar,26);title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var close_button:=button("close","Close workstation [Esc]",bar,host.close_forensics)
 	reserve_action_width(close_button,["Close workstation [Esc]"])
-	label("R3 / retained residue addendum     •     Local workstation record     •     Fictional forensic exercises",shell,17)
+	label("R3 / retained residue addendum     •     Local workstation record     •     Fictional forensic exercises" if eligible() else "Reference calibration     •     Local workstation record     •     Fictional forensic exercises",shell,17)
 	body=BoxContainer.new();body.size_flags_vertical=Control.SIZE_EXPAND_FILL;body.add_theme_constant_override("separation",18);shell.add_child(body)
 	nav=BoxContainer.new();nav.vertical=true;nav.custom_minimum_size.x=190;body.add_child(nav)
 	for entry in [["scope","Microscope"],["object","Examine packet"],["photos","Compare photographs"],["records","Case records"],["report","Comparisons / report"]]:
-		button(entry[0],entry[1],nav,select.bind(entry[0]))
-	button("harry","Ask Dad about R3",nav,ask_dad)
+		button(entry[0],entry[1],nav,select.bind(entry[0]),eligible() or entry[0] in ["scope","records"])
+	button("harry","Ask Dad about R3",nav,ask_dad,eligible())
 	var scroll:=ScrollContainer.new();scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;body.add_child(scroll)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus=true
 	content=VBoxContainer.new();content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;content.add_theme_constant_override("separation",12);scroll.add_child(content)
 	message=label("",shell,18);message.custom_minimum_size.y=58
 	if tab=="scope":microscope()
+	elif not eligible() and tab!="records":retained_locked_view()
 	elif tab=="object":object_view()
 	elif tab=="photos":photographs()
 	elif tab=="records":records_view()
@@ -173,12 +174,23 @@ func build() -> void:
 func select(page: String) -> void:
 	tab=page;build();host.sync_browser("FORENSICS / "+tab.to_upper())
 func eligible() -> bool:return host.state.stage==5
+func retained_locked_view() -> void:
+	# Physical entry points can request a locked tab. Never instantiate its
+	# labels, images, interpretation choices or 3D inspection scene early.
+	label("RETAINED MATERIAL / ACCESS PENDING",content,24)
+	label("This examination opens after the Missing Sample report. The reference slide is available for calibration.",content)
+	message.text="Examination not yet available."
+	pre_report_storage_notice()
+func pre_report_storage_notice() -> void:
+	if host.forensic_warning.is_empty():return
+	message.text="SESSION ONLY / laboratory observations not durably saved. "+host.forensic_warning
+	button("retry_save","Retry laboratory checkpoint",content,func():host.persist_forensics();select(tab))
 func microscope() -> void:
 	label("OPTICAL BENCH / RETAINED SLIDES",content,24)
 	var row:=split(content,20)
 	scope=preload("res://scripts/forensic_image.gd").new();scope.custom_minimum_size=Vector2(400,330);scope.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(scope)
 	var controls:=VBoxContainer.new();controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(controls)
-	var slides:=OptionButton.new();slides.add_item("R3 • retained residue");slides.add_item("T-19 • packing reference")
+	var slides:=OptionButton.new();slides.add_item("R3 • retained residue" if eligible() else "Retained slide • available after report");slides.add_item("T-19 • packing reference")
 	slides.selected=0 if slide_id=="r3" else 1
 	slides.set_item_disabled(0,not eligible());slides.item_selected.connect(func(i):switch_slide("r3" if i==0 else "control"))
 	option_style(slides);controls.add_child(slides);widgets.slides=slides
@@ -194,10 +206,12 @@ func microscope() -> void:
 	option_style(observations);controls.add_child(observations);widgets.observation=observations
 	button("record_slide","Record optical observation",controls,record_slide)
 	label("Observe edges and internal markings. Focus each slide independently; magnification alone cannot make a blurred field legible.",content)
-	if not eligible():message.text="R3 is retained for follow-up after the Missing Sample report. The reference slide is available for calibration now."
+	if not eligible():
+		message.text="The retained slide becomes available after the Missing Sample report. The reference slide is available for calibration now."
+		pre_report_storage_notice()
 	update_scope()
 func switch_slide(next: String) -> void:
-	if next==slide_id:return
+	if next not in ["r3","control"] or (next=="r3" and not eligible()) or next==slide_id:return
 	slide_focus[slide_id]=focus_value;slide_id=next;focus_value=slide_focus[slide_id]
 	message.text=""
 	widgets.focus.set_value_no_signal(focus_value*100)
@@ -280,6 +294,7 @@ func photographs() -> void:
 	label("Authored fictional case photographs. Shared packaging markings are a comparison point; a photograph cannot identify the person who handled it.",content,18)
 	refresh_photo_mode()
 func toggle_photo_view() -> void:
+	if not eligible() or photo_views.is_empty():return
 	photo_zoom=not photo_zoom;refresh_photo_mode()
 	host.sync_browser("FORENSICS / PHOTOS")
 func refresh_photo_mode() -> void:
@@ -304,6 +319,12 @@ func record_photos() -> void:
 	refresh_photo_status()
 func records_view() -> void:
 	label("CASE REGISTER / READ-ONLY ORIGINALS",content,24)
+	if not eligible():
+		label("Original custody report: IN PROGRESS. Retained-material examinations are not yet available. Reference calibration remains available.",content)
+		button("original_lab","Open original laboratory record",content,func():host.close_forensics(false);host.open_document("lab"))
+		button("lab_notes","Open investigation notebook",content,func():host.close_forensics(false);host.show_notebook())
+		pre_report_storage_notice()
+		return
 	label("B-17 / Q442 — original custody report: "+("FILED" if host.state.stage==5 else "IN PROGRESS")+"\nMile Nine — "+("follow-up filed; R3 was an environmental duplicate" if host.wetland.completed else "field follow-up remains separate")+"\nSecond Signature — "+(host.story.outcome if not host.story.outcome.is_empty() else "no interview decision filed"),content)
 	label("SAMPLE REGISTER\nR3: retained residue from the C9 field duplicate.\nT-19: independently retained packing-stock reference.\nQ442: sealed Missing Sample case item; not relabelled by this addendum.\n\nThe technician's sediment screening was preliminary. Compare the retained optical fields and packaging records before submitting an addendum.",content)
 	button("original_lab","Open original laboratory record",content,func():host.close_forensics(false);host.open_document("lab"))
@@ -326,16 +347,19 @@ func facts_text() -> String:
 	for id in record.findings:lines.append(record.FACTS[id])
 	return "No laboratory observations recorded." if lines.is_empty() else "\n".join(lines)
 func compare(id: String) -> void:
+	if not eligible():message.text="Examination not yet available.";return
 	if record.compare(id):
 		host.persist_forensics();select("report")
 		if host.forensic_warning.is_empty():message.text="Comparison recorded. Choose what the combined evidence supports."
 	else:message.text="That comparison is already recorded or lacks its observations. The notebook cannot invent an examination."
 func submit(hypothesis: String) -> void:
+	if not eligible():message.text="Examination not yet available.";return
 	if not record.report(hypothesis):message.text="This report lacks its required examinations and comparisons, or has already been filed.";return
 	host.persist_forensics();select("report")
 func save(text: String) -> void:
 	host.persist_forensics();message.text=text+("\n"+host.forensic_warning if not host.forensic_warning.is_empty() else "")
 func ask_dad() -> void:
+	if not eligible():return
 	host.close_forensics(false);host.show_hint()
 func snapshot() -> Dictionary:
 	var controls: Dictionary={}
