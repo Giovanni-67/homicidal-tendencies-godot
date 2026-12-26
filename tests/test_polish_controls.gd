@@ -10,7 +10,8 @@ class QuietPlayer extends "res://scripts/player.gd":
 # Retain the actual player physics method while using lightweight graphics,
 # so frame-driven look integration cannot regress behind a passing helper test.
 class MotionStandIn extends Node3D:
-	func set_motion(_walking: bool) -> void: pass
+	var moving := false
+	func set_motion(walking: bool) -> void: moving=walking
 	func set_crouch(_crouched: bool) -> void: pass
 
 class PhysicsPlayer extends "res://scripts/player.gd":
