@@ -30,9 +30,6 @@ func _ready() -> void:
 	surface("BoatDarkAccent",Vector3(3.7,.19,1.45),Vector3(2.45,.88,-1.8),navy)
 	surface("BoatPaleCabin",Vector3(1.72,.77,1.27),Vector3(1.9,1.22,-1.8),hull)
 	surface("CabinWindow",Vector3(1.42,.36,.045),Vector3(1.9,1.43,-1.14),navy)
-	# Neutral closed scenic luggage, not an interaction or body depiction.
-	var bag:=SphereMesh.new();bag.radius=.5;bag.height=1
-	shape("ClosedStoryProp",bag,Vector3(4.0,.26,1.8),navy,Vector3(.60,.32,.39))
 	for i in range(10):
 		var distant_height: float=3.2+float((i*7)%8)*.72
 		surface("FarSkyline%d"%i,Vector3(4.0,distant_height,1.1),Vector3(-24+float(i)*5.3,distant_height*.5,-29),haze)

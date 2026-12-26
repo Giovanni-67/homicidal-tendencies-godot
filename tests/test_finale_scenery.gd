@@ -31,9 +31,10 @@ func verify() -> void:
 		if spec[1]=="FinaleCamera":
 			var panel:=stage.get_node_or_null("FrostedStagePanel") as MeshInstance3D
 			check(panel!=null and panel.material_override is StandardMaterial3D and panel.material_override.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA,"Finale has the translucent scenic panel")
+			check(stage.get_node_or_null("CoveredFigure") is MeshInstance3D,"Finale contains only a static abstract figure")
 		else:
 			check(stage.get_node_or_null("Water")!=null and stage.get_node_or_null("Quayside")!=null,"Harbor stage has both water and dock")
-			check(stage.get_node_or_null("ClosedStoryProp") is MeshInstance3D,"Closed story prop is scenic geometry only")
+			check(stage.get_node_or_null("ClosedStoryProp")==null,"Ordinary harbor arrival has no body or bag prop")
 		for child in stage.get_children():
 			check(child is MeshInstance3D or child is Light3D or child is Camera3D,"Scenic stage is static and contains no gameplay nodes")
 		check(stage.get_node_or_null("Player")==null,"Scene does not create controls or travel")

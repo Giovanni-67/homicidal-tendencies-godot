@@ -39,13 +39,12 @@ func _ready() -> void:
 	surface("Table",Vector3(2.8,.15,1.08),Vector3(0,.92,-.1),steel)
 	surface("TablePedestal",Vector3(1.8,.84,.58),Vector3(0,.42,-.1),frame)
 	surface("TableEdge",Vector3(2.8,.035,1.09),Vector3(0,.965,-.1),teal)
-	# A distant, indistinct expressionless silhouette behind a frosted panel.
-	# Narrative supplies context. No depicted injuries, bindings, or action.
-	var silhouette:=tone(Color("243539"))
+	# A single abstract covered figure supplies non-graphic story context.
+	# No bindings, equipment, interactive action, or injuries are depicted.
+	var shadow_shape:=tone(Color("30464a"))
 	var oval:=SphereMesh.new()
 	oval.radius=.5;oval.height=1.0
-	shape("DistantSilhouette",oval,Vector3(.75,1.63,-3.0),silhouette,Vector3(.38,.88,.30))
-	shape("SilhouetteHead",oval,Vector3(.75,2.26,-3.0),silhouette,Vector3(.32,.38,.30))
+	shape("CoveredFigure",oval,Vector3(0,1.12,-.10),shadow_shape,Vector3(1.58,.30,.57))
 	var veil:=surface("FrostedStagePanel",Vector3(1.4,2.6,.02),Vector3(.75,1.4,-2.75),curtain)
 	veil.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pool:=luminaire("OverheadPool",Vector3(0,2.9,-.3),Color("e1dfcd"),2.3,7.5)
