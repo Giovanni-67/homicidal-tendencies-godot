@@ -27,6 +27,11 @@ func verify() -> void:
 		check(sign_node.get_child(0) is MeshInstance3D,"Signage has a mounted physical backing")
 		var title: Label3D=sign_node.get_child(1)
 		check(not title.shaded and title.font_size*title.pixel_size>=.1,"Identity text has stable contrast and physical height")
+		var header:=sign_node.get_node_or_null("SignHeader") as MeshInstance3D
+		if header!=null:
+			var title_bounds: AABB=title.transform*title.get_aabb()
+			var header_bounds: AABB=header.transform*header.get_aabb()
+			check(title_bounds.position.y>=header_bounds.position.y+.005 and title_bounds.end.y<=header_bounds.end.y-.005,"Full heading glyph height fits its contrasting backing: "+str(sign_node.name))
 	for height in [.08,3.14]:check(not ray(office,Vector3(0,height,-7.5),Vector3(0,height,-8.7)).is_empty(),"Glass front plinth/header closes the former strip gap")
 	check(not ray(office,Vector3(2.4,1.4,-9.3),Vector3(3.4,1.4,-9.3)).is_empty(),"Command and federal rooms have a proper side boundary")
 	for x in [2.25,6.75]:check(ray(office,Vector3(x,1.4,-7.4),Vector3(x,1.4,-8.9)).is_empty(),"Office entries remain open")
