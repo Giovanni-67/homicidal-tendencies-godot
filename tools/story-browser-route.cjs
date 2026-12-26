@@ -65,6 +65,11 @@ module.exports=async function({p,c,state,choose,pick,go,turn,npc,doc,shot,out}){
  await home();await rita();await notes();
  assert.match((await state()).dialog,/EPILOGUE/);assert((await state()).story.ended);await shot('story-ending');await pick('Close the notebook for tonight');
  await p.reload();await wait();const final=await state();assert.equal(final.story.outcome,outcome);assert(final.story.ended);assert.equal(final.story.repaired,privateRoute);assert.equal(final.stage,5);assert(final.wetland.completed);
+ if(process.argv.includes('--resume-private-ending')){
+  assert.equal(final.story.approach,'private');assert(final.story.rash&&final.story.repaired&&final.story.ended&&final.story.outcome==='leverage');
+  assert(final.story.reactions.includes('batista')&&final.story.reactions.includes('rita'));
+  await c.storageState({path:path.join(out,'private-ending-checkpoint.json')});
+ }
  await choose(0);await location('apartment');
  if(process.argv.includes('--profile-story')){
   await p.waitForTimeout(3000);const timing=await p.evaluate(()=>new Promise(resolve=>{let previous=performance.now(),start=previous;const frames=[];function tick(t){frames.push(t-previous);previous=t;if(t-start<5000)requestAnimationFrame(tick);else{frames.shift();frames.sort((a,b)=>a-b);resolve({medianMs:frames[Math.floor(frames.length*.5)],p95Ms:frames[Math.floor(frames.length*.95)],frames:frames.length})}}requestAnimationFrame(tick)}));

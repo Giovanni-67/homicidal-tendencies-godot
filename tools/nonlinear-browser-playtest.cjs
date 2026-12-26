@@ -3,9 +3,21 @@ const fs=require('node:fs/promises');const path=require('node:path');const asser
 // Missing Sample -> supervised Mile Nine follow-up -> witnessed Second
 // Signature ending, including every chapter's save/reload check.
 const fullCampaign=process.argv.includes('--full-campaign');
-const resumeForensics=process.argv.includes('--resume-forensics');
+const resumeForensicsRecovery=process.argv.includes('--resume-forensics-recovery');
+const resumeForensics=process.argv.includes('--resume-forensics')||resumeForensicsRecovery;
 const resumeFreshReset=process.argv.includes('--resume-fresh-reset');
 const resumeArchive=process.argv.includes('--resume-archive-roundtrip');
+const resumePrivateEnding=process.argv.includes('--resume-private-ending');
+if(resumePrivateEnding){
+ const allowed=new Set(['--serve-local','--resume-private-ending']);
+ const conflict=process.argv.slice(2).find(x=>!allowed.has(x));
+ if(conflict||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!/^\d{1,5}$/.test(process.env.TEST_PORT||'')||Number(process.env.TEST_PORT)<1||Number(process.env.TEST_PORT)>65535||!process.argv.includes('--serve-local')){
+  console.error('Private ending acceptance requires an earned local preparation checkpoint, matching TEST_PORT, --serve-local and no alternate route/profile/URL');process.exit(2);
+ }
+ // The established actual-input story route resumes before preparation, not
+ // before the case or by assigning an outcome.
+ process.argv.push('--resume-story','--story','--private-story','--preparation-checkpoint');
+}
 if(resumeArchive){
  const allowed=new Set(['--serve-local','--resume-archive-roundtrip']);
  const conflict=process.argv.slice(2).find(x=>!allowed.has(x));
@@ -23,9 +35,14 @@ if(resumeFreshReset){
 // Focused optional lab acceptance from a genuinely earned local campaign checkpoint.
 // No records are assigned or edited by this route; TEST_PORT must match the saved origin.
 if(resumeForensics){
+ if(resumeForensicsRecovery){
+  const allowed=new Set(['--serve-local','--resume-forensics-recovery']);
+  if(process.argv.slice(2).some(x=>!allowed.has(x))){console.error('Returned-report recovery requires its own earned local checkpoint route.');process.exit(2);}
+ }
  const conflict=['--full-campaign','--resume-fresh-reset','--resume-story','--resume-wetland','--wetland','--finish-wetland','--wrong','--story','--reactive','--audio','--forensics-hosted','--forensics-recovery','--forensics-profile-only','--travel-cycles','--exercise-roundtrip','--restart-in-field','--settings-test','--interiors','--layout','--polish'].find(x=>process.argv.includes(x));
  if(conflict||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!process.env.TEST_PORT||!process.argv.includes('--serve-local')||process.argv.slice(2).some(x=>/^https?:/.test(x))){console.error('Optional lab resume requires TEST_STORAGE_STATE, matching TEST_PORT, --serve-local and no alternate-route flags. Conflict:',conflict||'profile, storage, port or URL');process.exit(2);}
  if(!process.argv.includes('--forensics'))process.argv.push('--forensics');
+ if(resumeForensicsRecovery){process.argv.push('--forensics-recovery');process.argv.push('--resume-forensics');}
 }
 if(fullCampaign){
  const forbidden=['--resume-fresh-reset','--resume-forensics','--resume-wetland','--resume-story','--decision-checkpoint','--preparation-checkpoint','--finish-wetland','--private-story','--wrong','--restart-in-field','--travel-cycles','--exercise-roundtrip','--settings-test','--audio','--forensics','--interiors','--layout','--polish','--reactive','--ending-only'];
@@ -154,15 +171,18 @@ async function resetFromEarnedCheckpoint(){
  const provenance={entry:'targeted reset replay from supplied local campaign checkpoint, not fresh campaign',checkpointFile:path.basename(process.env.TEST_STORAGE_STATE),checkpointSha256:require('node:crypto').createHash('sha256').update(checkpointBytes).digest('hex'),caseProgressInjectedByRoute:false,before:{stage:before.stage,location:before.location,caseEvidenceCount:before.evidence.length,fieldCompleted:before.wetland.completed,storyEvidenceCount:before.story.evidence.length,storyOutcome:before.story.outcome,forensicFindingsCount:before.forensics.findings.length,workCreditsCount:before.social.work_credits.length}};
  await settings150(true);
  const prefs=await controlsRecord();assert(typeof prefs==='string'&&prefs.length>0,'Actual remap/scale must have been durably saved');
+ const progressRecords=()=>p.evaluate(()=>Object.fromEntries(['case.v2','wetland.v1','social.v1','story.v1','relationships.v1','forensics.v1'].map(key=>[key,localStorage.getItem('homicidal-tendencies-godot.'+key)])));
+ const originalRecords=await progressRecords();
  await pick('Start a fresh investigation');await waitDialog('REOPEN THE CASE?');await pick('Keep current case');await waitDialog('HOMICIDAL TENDENCIES');
  assert.equal((await state()).stage,before.stage);assert.deepEqual((await state()).evidence,before.evidence);
+ assert.deepEqual(await progressRecords(),originalRecords,'Cancelling fresh reset preserves all six progress records byte-for-byte');
  await confirmFreshReset();assert.equal(await controlsRecord(),prefs,'Reset must preserve the existing controls record');
  await shot('confirmed-fresh-title');
  await p.reload();await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,{timeout:60000});await waitDialog('HOMICIDAL TENDENCIES');
  assertFreshCase(await state());assert.equal(await controlsRecord(),prefs,'Fresh-case reload must preserve controls exactly');
  await assertSavedControls150();
  await shot('reloaded-fresh-title');
- provenance.after={stage:0,location:'metro',allProgressSidecarsFresh:true,controlsPreserved:true,textScale:150,remappedTurnRight:'L',reloadVerified:true,cancelPreservedOriginalCase:true};
+ provenance.after={stage:0,location:'metro',allProgressSidecarsFresh:true,controlsPreserved:true,textScale:150,remappedTurnRight:'L',reloadVerified:true,cancelPreservedOriginalCase:true,cancelPreservedAllSixProgressBytes:true};
  await fs.writeFile(path.join(out,'fresh-reset-results.json'),JSON.stringify(provenance,null,2));
 }
 async function doc(id){
@@ -237,13 +257,31 @@ let local;try{
   assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Checkpoint origin must match TEST_PORT');
   assert.equal(start.stage,5,'Optional lab requires the previously earned completed original case');
   assert.equal(start.location,'metro');assert.equal(start.wetland.completed,true);
-  if(resumeAftermath){assert(start.forensics.submitted&&start.forensics.corrected&&start.forensics.rejected);assert(start.forensics.findings.length>0,'Aftermath needs previously earned optional records');}else{assert.deepEqual(start.forensics.findings,[]);assert.equal(start.forensics.submitted,false);}
+  if(resumeAftermath){assert(start.forensics.submitted&&start.forensics.corrected&&start.forensics.rejected);assert(start.forensics.findings.length>0,'Aftermath needs previously earned optional records');}
+   else if(resumeForensicsRecovery){
+    assert.equal(path.basename(process.env.TEST_STORAGE_STATE),'returned-checkpoint.json');
+    assert(start.forensics.rejected&&!start.forensics.submitted&&!start.forensics.corrected&&start.forensics.findings.includes('r3_slide')&&start.forensics.findings.includes('obverse'),'Recovery requires the actual previously earned returned report');
+   }else{assert.deepEqual(start.forensics.findings,[]);assert.equal(start.forensics.submitted,false);}
   const provenance={entry:resumeAftermath?'targeted aftermath replay from supplied earned corrected optional-lab checkpoint; no examination replay':'resumed saved local campaign checkpoint, not a fresh campaign',checkpointFile:path.basename(process.env.TEST_STORAGE_STATE),checkpointSha256:require('node:crypto').createHash('sha256').update(checkpointBytes).digest('hex'),origin:new URL(local.url).origin,stage:start.stage,wetlandComplete:start.wetland.completed,storyOutcome:start.story.outcome,caseProgressInjectedByRoute:false};
   // Companion campaign markers can independently document the checkpoint's origin;
   // the route never treats a storage snapshot by itself as proof of prior play.
   try{const companion=JSON.parse(await fs.readFile(path.join(path.dirname(process.env.TEST_STORAGE_STATE),'campaign-progress.json'),'utf8'));provenance.companionCampaignMarkers=(companion.stages||[]).map(x=>({label:x.label,location:x.location,stage:x.stage,wetlandComplete:x.wetlandComplete}));}catch(e){if(e.code!=='ENOENT')throw e;provenance.companionCampaignMarkers=[];}
   await fs.writeFile(path.join(out,'forensic-entry.json'),JSON.stringify(provenance,null,2));
   if(compactForensics)await settings150(false);
+ }
+ if(resumePrivateEnding){
+  const start=await state(),checkpointBytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(checkpointBytes);
+  assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Preparation checkpoint origin must match TEST_PORT');
+  const companion=path.dirname(process.env.TEST_STORAGE_STATE);
+  assert.equal(path.basename(process.env.TEST_STORAGE_STATE),'preparation-checkpoint.json','Require the actual earned preparation checkpoint');
+  const campaign=JSON.parse(await fs.readFile(path.join(companion,'campaign-progress.json'),'utf8'));
+  const result=JSON.parse(await fs.readFile(path.join(companion,'result.json'),'utf8'));
+  assert(campaign.complete&&result.physicalInput===true&&result.final.story.ended&&result.final.wetland.completed,'Require companion successful actual-input campaign evidence');
+  assert(campaign.stages.some(x=>x.label==='fresh-title'&&x.stage===0)&&campaign.stages.some(x=>x.label==='mile-nine-completed-reloaded'&&x.wetlandComplete)&&campaign.stages.some(x=>x.label==='second-signature-completed-reloaded'&&x.storyEnded),'Companion campaign must record fresh origin and completed prior chapters');
+  assert.equal(start.stage,5);assert.equal(start.wetland.location,'apartment','Saved return location must be the preparation desk area');assert.equal(start.wetland.completed,true);
+  assert.deepEqual([...start.story.evidence].sort(),['callback','quinn_account','trace_review','voicemail']);
+  assert(start.story.compared&&start.story.reviewed&&!start.story.approach&&!start.story.outcome&&!start.story.ended,'Require earned pre-decision preparation, not an assigned ending');
+  await fs.writeFile(path.join(out,'private-entry.json'),JSON.stringify({entry:'actual earned preparation checkpoint from completed fresh campaign; independent continuation',checkpointFile:path.basename(process.env.TEST_STORAGE_STATE),checkpointSha256:require('node:crypto').createHash('sha256').update(checkpointBytes).digest('hex'),origin:new URL(local.url).origin,physicalInput:true,caseProgressInjectedByRoute:false,stage:start.stage,fieldCompleted:start.wetland.completed,storyReviewed:start.story.reviewed,companionCampaignMarkers:campaign.stages.map(x=>x.label)},null,2));
  }
  if(fullCampaign){
   const start=await state();
@@ -257,6 +295,7 @@ let local;try{
   await campaignCheckpoint('fresh-title');
  }
  await choose(0);
+ if(resumePrivateEnding)await p.waitForFunction(()=>{const s=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state'));return s.location==='apartment'&&s.player_active},null,{timeout:30000});
  if(process.argv.includes('--dialogue-continuity')){await require('./audio-browser-route.cjs').runContinuity({p,state,npc,pick,out});assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);console.log('DIALOGUE CONTINUITY PASS');return;}
  await shot('initial-gameplay');
  const wrong=process.argv.includes('--wrong');const resume=resumeForensics||process.argv.includes('--resume-wetland')||process.argv.includes('--resume-story');if(!resume){

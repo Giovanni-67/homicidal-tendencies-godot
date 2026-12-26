@@ -1,6 +1,6 @@
 // Compact desktop compatibility gate. A WebKit pass is a useful engine check,
 // not a claim that macOS Safari or the private hosted iframe has been tested.
-// BROWSER_ENGINE=chrome|webkit, TEST_URL optional (must already be accessible).
+// BROWSER_ENGINE=chrome|edge|webkit, TEST_URL optional (must already be accessible).
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -17,12 +17,12 @@ function getPlaywright() {
 
 (async () => {
   const name = process.env.BROWSER_ENGINE || 'chrome';
-  assert.ok(['chrome','webkit'].includes(name), 'Unknown BROWSER_ENGINE');
+  assert.ok(['chrome','edge','webkit'].includes(name), 'Unknown BROWSER_ENGINE');
   const out = process.env.TEST_OUTPUT || await fs.mkdtemp(path.join(os.tmpdir(),'dexter-mac-smoke-'));
   await fs.mkdir(out,{recursive:true});
   const pw=getPlaywright();
   const info={engine:name,viewport:'1280x800 CSS pixels',passed:false,checks:[],errors:[],rendererWarnings:[],failedRequests:[],screenshots:[],
-    input:{mouseRequired:name==='chrome',pointerLockRecovered:false,mouseYawVerified:false,invertedMousePitchVerified:false,invertedLookPersisted:false,mouseStatus:'not-tested',unlockedKeyboardLook:false,remapHonored:false,modalLookSuppressed:false,resumeKeyboardLook:false}};
+    input:{mouseRequired:name!=='webkit',pointerLockRecovered:false,mouseYawVerified:false,invertedMousePitchVerified:false,invertedLookPersisted:false,mouseStatus:'not-tested',unlockedKeyboardLook:false,remapHonored:false,modalLookSuppressed:false,resumeKeyboardLook:false}};
   let browser, page, server, step='launch';
   const readState=()=>page.locator('canvas').getAttribute('data-game-state').then(JSON.parse);
   const waitDialog=name=>page.waitForFunction(name=>{
@@ -110,7 +110,7 @@ function getPlaywright() {
   try {
     if (!process.env.TEST_URL) server=await start();
     browser=await (name==='webkit'?pw.webkit.launch({headless:true,timeout:15000}):
-      pw.chromium.launch({channel:'chrome',headless:true,timeout:15000}));
+      pw.chromium.launch({channel:name==='edge'?'msedge':'chrome',headless:true,timeout:15000}));
     info.browserVersion=browser.version();
     page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1});
     page.on('pageerror',e=>info.errors.push(e.message));
@@ -254,7 +254,7 @@ function getPlaywright() {
     await page.mouse.click(640,400);
     try {await waitLock(true);info.input.pointerLockRecovered=true;}
     catch(error){
-      if(name==='chrome')throw error;
+      if(name!=='webkit')throw error;
       if(error.name!=='TimeoutError')throw error;
       info.input.mouseStatus='pointer-lock-not-recovered-in-headless-webkit';
     }
@@ -272,7 +272,7 @@ function getPlaywright() {
         info.input.mouseStatus='physical-mouse-verified';
         info.checks.push('Canvas click regained pointer lock and physical mouse input changed camera yaw and produced the expected inverted positive pitch from downward motion.');
       }catch(error){
-        if(name==='chrome')throw error;
+        if(name!=='webkit')throw error;
         if(error.name!=='TimeoutError')throw error;
         info.input.mouseStatus='pointer-lock-recovered-but-headless-webkit-mouse-axes-unverified';
       }
@@ -316,7 +316,7 @@ function getPlaywright() {
     // Arrow navigation may have moved menu focus while the camera remained
     // gated. Escape is the supported direct Resume path, independent of focus.
     await page.keyboard.press('Escape');await waitDialog('');await waitActive();
-    if(name==='chrome'){
+    if(name!=='webkit'){
       await waitLock(true).catch(async()=>{await page.mouse.click(640,400);await waitLock(true);});
     }else{
       await releaseLock();
@@ -343,7 +343,7 @@ function getPlaywright() {
     assert.deepEqual(info.failedRequests,[]);
     assert(info.input.unlockedKeyboardLook&&info.input.remapHonored&&info.input.documentLookSuppressed&&info.input.modalLookSuppressed);
     assert(info.input.invertedLookPersisted,'The selected mouse direction must persist across reload');
-    if(name==='chrome')assert(info.input.mouseYawVerified&&info.input.invertedMousePitchVerified,'Chrome requires physical horizontal and inverted vertical mouse look');
+    if(name!=='webkit')assert(info.input.mouseYawVerified&&info.input.invertedMousePitchVerified,'Desktop Chromium requires physical horizontal and inverted vertical mouse look');
     if(name==='webkit')assert(info.input.resumeKeyboardLook,'WebKit resume must work with keyboard fallback');
     info.acceptanceScope=(info.input.mouseYawVerified&&info.input.invertedMousePitchVerified)?'renderer, mouse and keyboard verified':'headless WebKit renderer and keyboard fallback only; physical mouse look unverified';
     info.passed=true;

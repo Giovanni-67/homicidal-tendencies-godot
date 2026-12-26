@@ -19,7 +19,14 @@ module.exports=async({p,c,state,choose,pick,go,turn,npc,shot,out})=>{
  async function click(id){const [x,y,w,h]=await cssRect(await control(id));await p.mouse.click(x+w/2,y+h/2);turn.pointerAt(x+w/2,y+h/2);await p.waitForTimeout(180)}
  async function slide(id,fraction){const [x,y,w,h]=await control(id);await p.mouse.move(x+8,y+h/2);await p.mouse.down();await p.mouse.move(x+8+(w-16)*fraction,y+h/2,{steps:8});await p.mouse.up();turn.pointerAt(x+8+(w-16)*fraction,y+h/2);await p.waitForTimeout(200)}
  async function option(id,index){await click(id);for(let i=0;i<=index;i++)await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');await p.waitForTimeout(200)}
- async function computer(){await turn(0,-.1);await go(0,-5.3);await go(2,5.5);await go(0,-9.5);await go(2,4.1);const s=await state(),dx=-8-s.position[0],dz=2.78-s.position[2];await turn(Math.atan2(-dx,-dz),Math.atan2(1.15-s.camera_position[1],Math.hypot(dx,dz)));await use();await waitTab('records')}
+ async function computer(){
+  // Approach the real desktop computer from its clear front aisle rather
+  // than diagonally beside the chair. Let delivered pointer motion settle
+  // after a reload, then aim from the observed actual camera once more.
+  await turn(0,-.1);await go(0,-5.3);await go(2,5.5);await go(0,-8.5);
+  const aim=async()=>{const s=await state(),dx=-8-s.position[0],dz=2.78-s.position[2];await turn(Math.atan2(-dx,-dz),Math.atan2(1.15-s.camera_position[1],Math.hypot(dx,dz)))};
+  await aim();await p.waitForTimeout(350);await aim();await shot('computer-approach');await use();await waitTab('records');
+ }
  async function reload(){await p.reload();await p.waitForFunction(()=>document.querySelector('canvas')?.getAttribute('data-game-state'),null,{timeout:60000});await choose(0)}
  const legacy=s=>({stage:s.stage,evidence:s.evidence,comparisons:s.comparisons,trust:s.trust,accused:s.accused,corrected:s.corrected,story:s.story,wetland:s.wetland});
  async function profile(){
