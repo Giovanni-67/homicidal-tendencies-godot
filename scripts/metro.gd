@@ -67,6 +67,12 @@ var reactions: RefCounted
 var harry: Node3D
 var offer_elapsed := 0.0
 var forensics=preload("res://scripts/forensic_state.gd").new()
+var calibration=preload("res://scripts/calibration_state.gd").new()
+var calibration_flow:RefCounted
+var calibration_context:=false
+var calibration_read_warning:=""
+var calibration_save_warning:=""
+var calibration_dirty:=false
 var forensic_screen: Control
 var forensic_context:=false
 var forensic_hint_anchor:=Vector3.ZERO
@@ -483,6 +489,7 @@ func scroll_modal_reader(event: InputEventKey) -> bool:
 	scroll.scroll_vertical = roundi(clampf(target,0.0,bottom))
 	return true
 func close_panel(resume_game: bool = true) -> void:
+	calibration_context=false
 	# Fixed-camera chapters and title-only review cannot resume legacy
 	# movement by closing a modal. Resume the authored checkpoint or title.
 	if resume_game and finale_flow.courtroom_review>0:finale_flow.end_courtroom_review();return
@@ -634,6 +641,7 @@ func leave_finale_scene() -> void:
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func show_main_menu() -> void:
+	calibration_context=false
 	playing = false
 	finale_mode=false
 	finale_review_from_title=false
@@ -880,6 +888,13 @@ func show_notebook() -> void:
 		lab.append(notebook_row("Report: "+("SESSION ONLY / storage write failed" if not forensic_warning.is_empty() else "corrected and filed" if forensics.corrected else "filed with limits" if forensics.submitted else "returned for review" if forensics.rejected else "not submitted")))
 		sections.append(notebook_section("LABORATORY ADDENDUM / R3",lab))
 		choices.append(action("R3 laboratory comparisons",open_forensics.bind("report")))
+	if state.stage==5 and not calibration.evidence.is_empty():
+		var review_rows:Array=[]
+		for source in calibration.evidence:review_rows.append(notebook_row(calibration.SOURCES[source].fact,"RECORDED ARCHIVE ROW"))
+		if calibration.filed:review_rows.append(notebook_row(calibration.FINDING,"OPTIONAL REVIEW FILED"))
+		else:review_rows.append(notebook_row("Return to the Metro laboratory computer to continue the optional archive review."))
+		if not calibration_save_warning.is_empty():review_rows.append(notebook_row(calibration_save_warning))
+		sections.append(notebook_section("OPTIONAL CALIBRATION REVIEW",review_rows))
 	if not reset_save_failures.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(reset_storage_notice().strip_edges())]))
 	elif not save_warning.is_empty(): sections.append(notebook_section("LOCAL RECORD", [notebook_row(save_warning)]))
 	if not recorded_document_ids("case").is_empty():choices.append(action("Review recorded documents",show_recorded_documents.bind("case")))
@@ -1053,6 +1068,7 @@ func load_checkpoint_records(prefix: String="user://") -> bool:
 		elif presence=="unreadable" or not entry[1].load_from(path):checkpoint_read_failures.append(entry[0]+" (unreadable)")
 	if checkpoint_read_failures.is_empty() and finale.started and not (story.available(state,wetland) and story.ended):
 		checkpoint_read_failures.append("finale (prior investigation incomplete)")
+	load_calibration_review(prefix)
 	return checkpoint_read_failures.is_empty()
 func checkpoint_read_notice() -> String:
 	if checkpoint_read_failures.is_empty():return ""
@@ -1076,6 +1092,9 @@ func reset_case_records() -> void:
 	relationships=preload("res://scripts/relationship_state.gd").new()
 	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships)
 	forensics=preload("res://scripts/forensic_state.gd").new()
+	calibration=preload("res://scripts/calibration_state.gd").new()
+	calibration_flow=preload("res://scripts/calibration_flow.gd").new(self,calibration)
+	calibration_context=false;calibration_dirty=false;calibration_read_warning="";calibration_save_warning=""
 	social=preload("res://scripts/social_state.gd").new()
 	forensic_context=false;forensic_hint_anchor=Vector3.ZERO
 	question_announced=false;social_save_elapsed=0;offer_elapsed=0
@@ -1087,6 +1106,7 @@ func reset_case_records() -> void:
 func confirmed_fresh_records() -> void:
 	checkpoint_read_failures.clear()
 	reset_case_records()
+	calibration_dirty=true
 func restart_case() -> void:
 	confirmed_fresh_records()
 	story_flow.stage_meeting()
@@ -1109,6 +1129,7 @@ func write_case_snapshot(prefix: String="user://") -> bool:
 	else:failures.append("forensics")
 	for entry in [["case",state],["wetland",wetland],["social",social],["story",story],["relationships",relationships],["finale",finale]]:
 		if not entry[1].save_to(prefix+entry[0]+".json"):failures.append(entry[0])
+	if calibration_dirty and not persist_calibration(prefix):failures.append("calibration")
 	reset_save_failures=failures
 	save_warning="Progress is session-only; storage write failed." if "case" in failures else ""
 	social_warning="Suspicion/exercise changes are session-only; storage write failed." if "social" in failures else ""
@@ -1137,7 +1158,7 @@ func interact(id: String) -> void:
 		elif location=="apartment" and id=="home_phone":source="account"
 		if not source.is_empty() and finale_flow.offer_source(source):return
 	if id in ["lab_microscope","trace_packet","lab_computer"]:
-		open_forensics({"lab_microscope":"scope","trace_packet":"object","lab_computer":"records"}[id]);return
+		open_forensics({"lab_microscope":"scope","trace_packet":"object","lab_computer":"records"}[id],id=="lab_computer");return
 	# A new physical task supersedes the optional lab hint.
 	if forensic_context:hint_tier=0
 	forensic_context=false
@@ -1558,9 +1579,10 @@ func persist_social() -> void:
 	record_storage_result("social",ok)
 	social_warning="" if ok else "Suspicion/exercise changes are session-only; storage write failed."
 	if not social_warning.is_empty():notify(social_warning)
-func open_forensics(page: String="records") -> void:
+func open_forensics(page: String="records", physical_computer:bool=false) -> void:
 	audio.cancel_voice(); audio.cue("computer" if page=="records" else "scope")
 	close_panel(false);close_forensics(false)
+	calibration_context=physical_computer and calibration_available()
 	forensic_context=location=="metro" and state.stage==5 and not forensics.submitted
 	forensic_hint_anchor=player.position
 	hint_tier=0
@@ -1572,6 +1594,31 @@ func close_forensics(resume_game: bool=true) -> void:
 	if is_instance_valid(forensic_screen):canvas.remove_child(forensic_screen);forensic_screen.queue_free()
 	forensic_screen=null
 	if resume_game:close_panel()
+# The optional archive record is independent. Its unreadable data never
+# blocks the existing campaign, and is not overwritten by a generic retry.
+func calibration_available()->bool:
+	return playing and location=="metro" and state.stage==5 and not finale_mode and checkpoint_read_failures.is_empty()
+func open_calibration_review()->void:
+	if not calibration_available() or not calibration_context:return
+	close_forensics(false)
+	forensic_context=false
+	calibration_flow.overview()
+func load_calibration_review(prefix:String="user://") -> void:
+	var path:=prefix+"calibration.json"
+	var candidate=preload("res://scripts/calibration_state.gd").new()
+	var presence:=CheckpointIO.record_presence(path,candidate.KEY if prefix=="user://" else "",false)
+	if presence!="missing" and (presence!="present" or not candidate.load_from(path)):
+		calibration_read_warning="OPTIONAL RECORD WARNING: The calibration review could not be loaded. Existing campaign records are unaffected. Retry loading before editing this review."
+		return
+	calibration=candidate;calibration_flow.state=calibration
+	calibration_read_warning="";calibration_save_warning="";calibration_dirty=false
+func persist_calibration(prefix:String="user://") -> bool:
+	if not calibration_read_warning.is_empty():return false
+	var ok:bool=calibration.save_to(prefix+"calibration.json")
+	calibration_dirty=not ok
+	calibration_save_warning="" if ok else "OPTIONAL RECORD WARNING: The review is session-only. Retry saving before closing."
+	return ok
+
 func persist_forensics() -> void:
 	if not checkpoint_read_failures.is_empty():return
 	var ok: bool=forensics.save_to()

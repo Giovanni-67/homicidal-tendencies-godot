@@ -11,6 +11,11 @@ const resumePrivateEnding=process.argv.includes('--resume-private-ending');
 const finaleOfficial=process.argv.includes('--resume-finale-official'),finaleDark=process.argv.includes('--resume-finale-dark');
 const resumeFinale=finaleOfficial||finaleDark;
 const resumeCourtReview=process.argv.includes('--resume-court-review');
+const resumeCalibration=process.argv.includes('--resume-calibration');
+if(resumeCalibration){
+ const allowed=new Set(['--serve-local','--resume-calibration']);
+ if(process.argv.slice(2).some(x=>!allowed.has(x))||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!/^\d{1,5}$/.test(process.env.TEST_PORT||'')||Number(process.env.TEST_PORT)<1||Number(process.env.TEST_PORT)>65535||!process.argv.includes('--serve-local')){console.error('Calibration review requires an earned local checkpoint, matching TEST_PORT and no other route flags.');process.exit(2);}
+}
 const resumeApartmentVisual=process.argv.includes('--resume-apartment-visual');
 if(resumeApartmentVisual){
  const allowed=new Set(['--serve-local','--resume-apartment-visual']);
@@ -80,7 +85,7 @@ if(process.argv.includes('--dialogue-continuity')){
  if(conflict||process.env.TEST_PROFILE||process.env.TEST_STORAGE_STATE||!process.argv.includes('--serve-local')){console.error('Dialogue continuity requires a fresh, local browser context and no alternate-route flags.');process.exit(2);}
 }
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
-(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || (fullCampaign?path.join('.playtest','campaign-'+Date.now()):'.playtest'));await fs.mkdir(out,{recursive:true});if(fullCampaign)await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:false,scope:"first-three-chapters",stages:[]},null,2));const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:compactForensics?1280:1440,height:compactForensics?800:900}}):await b.newContext({viewport:{width:compactForensics?1280:1440,height:compactForensics?800:900},...(process.env.TEST_STORAGE_STATE?{storageState:process.env.TEST_STORAGE_STATE}:{})});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
+(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || (fullCampaign?path.join('.playtest','campaign-'+Date.now()):'.playtest'));await fs.mkdir(out,{recursive:true});if(fullCampaign)await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:false,scope:"first-three-chapters",stages:[]},null,2));const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:(compactForensics||resumeCalibration)?1280:1440,height:(compactForensics||resumeCalibration)?800:900}}):await b.newContext({viewport:{width:(compactForensics||resumeCalibration)?1280:1440,height:(compactForensics||resumeCalibration)?800:900},...(process.env.TEST_STORAGE_STATE?{storageState:process.env.TEST_STORAGE_STATE}:{})});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
 const state=()=>p.locator('canvas').getAttribute('data-game-state').then(JSON.parse);const shot=async n=>{await p.waitForTimeout(200);await p.screenshot({path:path.join(out,n+'.png')});};const choose=async n=>{for(let i=0;i<n;i++)await p.keyboard.press('Tab');await p.keyboard.press('Enter');await p.waitForTimeout(300)};const walk=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k);await p.waitForTimeout(100)};
 async function go(axis,target){
  console.log('GO',axis,target);
@@ -276,6 +281,16 @@ let local;try{
  if(process.argv.includes("--dialogue-continuity"))await require("./audio-browser-route.cjs").installContinuityProbe(p);
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
+ if(resumeCalibration){
+   const bytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(bytes),companion=path.dirname(process.env.TEST_STORAGE_STATE);
+   assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Calibration checkpoint origin must match local TEST_PORT');
+   assert.equal(path.basename(process.env.TEST_STORAGE_STATE),'story-entry-checkpoint.json');
+   const evidence=JSON.parse(await fs.readFile(path.join(companion,'campaign-progress.json'),'utf8'));
+   assert(evidence.complete&&evidence.stages.some(x=>x.label==='missing-sample-completed-reloaded'&&x.stage===5)&&evidence.stages.some(x=>x.label==='mile-nine-completed-reloaded'&&x.wetlandComplete));
+   await require('./calibration-browser-route.cjs')({p,state,pick,go,turn,shot,out,settings150});
+   assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);
+   await fs.writeFile(path.join(out,'result.json'),JSON.stringify({physicalInput:true,caseProgressInjectedByRoute:false,checkpointSha256:require('node:crypto').createHash('sha256').update(bytes).digest('hex'),errors,logs,final:await state()},null,2));return;
+ }
  if(resumeApartmentVisual){
   const start=await state(),bytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(bytes),companion=path.dirname(process.env.TEST_STORAGE_STATE);
   assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Apartment checkpoint origin must match TEST_PORT');

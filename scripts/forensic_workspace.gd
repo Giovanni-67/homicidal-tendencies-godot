@@ -326,6 +326,8 @@ func records_view() -> void:
 		pre_report_storage_notice()
 		return
 	label("B-17 / Q442 — original custody report: "+("FILED" if host.state.stage==5 else "IN PROGRESS")+"\nMile Nine — "+("follow-up filed; R3 was an environmental duplicate" if host.wetland.completed else "field follow-up remains separate")+"\nSecond Signature — "+(host.story.outcome if not host.story.outcome.is_empty() else "no interview decision filed"),content)
+	if host.calibration_available() and host.calibration_context:
+		button("calibration_review","Optional calibration archive review",content,host.open_calibration_review)
 	label("SAMPLE REGISTER\nR3: retained residue from the C9 field duplicate.\nT-19: independently retained packing-stock reference.\nQ442: sealed Missing Sample case item; not relabelled by this addendum.\n\nThe technician's sediment screening was preliminary. Compare the retained optical fields and packaging records before submitting an addendum.",content)
 	button("original_lab","Open original laboratory record",content,func():host.close_forensics(false);host.open_document("lab"))
 	button("lab_notes","Open investigation notebook",content,func():host.close_forensics(false);host.show_notebook())
