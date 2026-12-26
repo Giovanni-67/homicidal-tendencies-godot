@@ -10,6 +10,13 @@ const resumeArchive=process.argv.includes('--resume-archive-roundtrip');
 const resumePrivateEnding=process.argv.includes('--resume-private-ending');
 const finaleOfficial=process.argv.includes('--resume-finale-official'),finaleDark=process.argv.includes('--resume-finale-dark');
 const resumeFinale=finaleOfficial||finaleDark;
+const resumeCourtReview=process.argv.includes('--resume-court-review');
+if(resumeCourtReview){
+ const allowed=new Set(['--serve-local','--resume-court-review']);
+ if(process.argv.slice(2).some(x=>!allowed.has(x))||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!/^\d{1,5}$/.test(process.env.TEST_PORT||'')||Number(process.env.TEST_PORT)<1||Number(process.env.TEST_PORT)>65535||!process.argv.includes('--serve-local')){
+  console.error('Court review requires an earned local completed-finale checkpoint, matching TEST_PORT, --serve-local and no other flags.');process.exit(2);
+ }
+}
 if(resumeFinale){
  const allowed=new Set(['--serve-local',finaleOfficial?'--resume-finale-official':'--resume-finale-dark']);
  if(finaleOfficial&&finaleDark||process.argv.slice(2).some(x=>!allowed.has(x))||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!/^\d{1,5}$/.test(process.env.TEST_PORT||'')||Number(process.env.TEST_PORT)<1||Number(process.env.TEST_PORT)>65535||!process.argv.includes('--serve-local')){
@@ -262,6 +269,21 @@ let local;try{
  if(process.argv.includes("--dialogue-continuity"))await require("./audio-browser-route.cjs").installContinuityProbe(p);
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
+ if(resumeCourtReview){
+  const initial=await state(),bytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(bytes),companion=path.dirname(process.env.TEST_STORAGE_STATE);
+  assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Court review checkpoint origin must match TEST_PORT');
+  assert.equal(path.basename(process.env.TEST_STORAGE_STATE),'finale-ending-checkpoint.json');
+  const result=JSON.parse(await fs.readFile(path.join(companion,'result.json'),'utf8'));
+  const earned=JSON.parse(await fs.readFile(path.join(companion,'finale-checkpoints.json'),'utf8'));
+  assert(result.physicalInput&&result.caseProgressInjectedByRoute===false&&earned.physicalInput&&earned.endingReviewReadOnly&&earned.priorOutcomesPreserved);
+  assert.equal(initial.finale.beat,5);assert.equal(initial.finale.ending,earned.route);assert.deepEqual(initial.finale,earned.finale);
+  const readProgress=()=>p.evaluate(()=>Object.fromEntries(['case.v2','wetland.v1','social.v1','story.v1','relationships.v1','forensics.v1','finale.v1'].map(key=>[key,localStorage.getItem('homicidal-tendencies-godot.'+key)])));
+  const before=await readProgress();await settings150();assert.deepEqual(await readProgress(),before);
+  await require('./court-review-browser-route.cjs')({p,state,pick,shot,out,route:earned.route,readProgress,before});
+  assert.deepEqual(await readProgress(),before);assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);
+  await fs.writeFile(path.join(out,'result.json'),JSON.stringify({physicalInput:true,caseProgressInjectedByRoute:false,route:earned.route,checkpointSha256:require('node:crypto').createHash('sha256').update(bytes).digest('hex'),allSevenRecordsUnchanged:true,errors,logs,final:await state()},null,2));
+  console.log('EARNED COMPLETED COURT REVIEW / DARK EXCLUSION PASS',earned.route);return;
+ }
  if(resumeFinale){
   const start=await state(),bytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(bytes);
   assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Finale checkpoint origin must match TEST_PORT');

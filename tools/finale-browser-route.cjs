@@ -65,7 +65,11 @@ module.exports=async({p,c,state,pick,go,turn,npc,shot,out,route})=>{
  if(route==='official'){
   await pick('Refer the corroborated record');await waitDialog('THE LAST LEDGER / OFFICIAL REFERRAL');await assertScene('');
   await reloadResume('official-decision','THE LAST LEDGER / OFFICIAL REFERRAL');
-  await pick('File the corroborated referral');await waitDialog('THE LAST LEDGER / AFTERMATH');await assertScene('');
+  await pick('File the corroborated referral');await waitDialog('THE LAST LEDGER / EXPERT TESTIMONY');await assertScene('courtroom','CourtroomCamera');assert.equal((await state()).finale.beat,2);await shot('courtroom-testimony');
+  await reloadResume('official-testimony-pending','THE LAST LEDGER / EXPERT TESTIMONY','courtroom','CourtroomCamera');
+  await pick('Give the expert testimony');await waitDialog('THE LAST LEDGER / COURT OUTCOME');await assertScene('courtroom_outcome','WitnessCamera');assert.equal((await state()).finale.beat,3);await shot('courtroom-outcome');
+  await reloadResume('official-court-outcome','THE LAST LEDGER / COURT OUTCOME','courtroom_outcome','WitnessCamera');
+  await pick('Acknowledge the court outcome');await waitDialog('THE LAST LEDGER / AFTERMATH');await assertScene('');
   await reloadResume('official-referral-filed','THE LAST LEDGER / AFTERMATH');
  }else{
   await pick('Choose private reckoning');await waitDialog('THE LAST LEDGER / PERSONAL CHOICE');
