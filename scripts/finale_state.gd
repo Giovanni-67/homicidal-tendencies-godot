@@ -60,6 +60,16 @@ func choose_route(value: String) -> bool:
 
 func submit_official() -> bool:
 	if route!="official" or beat!=1:return false
+	beat=2
+	return true
+
+func testify_official() -> bool:
+	if route!="official" or beat!=2:return false
+	beat=3
+	return true
+
+func acknowledge_court() -> bool:
+	if route!="official" or beat!=3:return false
 	beat=4
 	return true
 
@@ -105,7 +115,7 @@ func restore(data: Variant) -> bool:
 	for key in ["route","cinematic","reflection","ending"]:
 		if not data[key] is String:return false
 	if not data.evidence is Array:return false
-	if not valid_integer(data.beat,0,5) or data.beat==2:return false
+	if not valid_integer(data.beat,0,5):return false
 	if not valid_integer(data.puzzle_step,0,SYMBOLS.size()) or not valid_integer(data.mistakes,0,3):return false
 
 	var candidate=get_script().new()
@@ -121,8 +131,14 @@ func restore(data: Variant) -> bool:
 		if not id is String or not candidate.collect(id):return false
 	if data.compared and not candidate.compare():return false
 	if not data.route.is_empty() and not candidate.choose_route(data.route):return false
-	if data.route=="official" and data.beat>=4:
-		if not candidate.submit_official():return false
+	if data.route=="official":
+		# The unchanged v1 format already recorded beats 4/5 for filed or
+		# completed referrals. Replay their equivalent transitions in memory;
+		# old checkpoints therefore retain their exact records and never force
+		# a completed player back into the added courtroom sequence.
+		if data.beat>=2 and not candidate.submit_official():return false
+		if data.beat>=3 and not candidate.testify_official():return false
+		if data.beat>=4 and not candidate.acknowledge_court():return false
 	if not data.cinematic.is_empty() and not candidate.set_cinematic(data.cinematic):return false
 	if data.harbor_boarded and not candidate.board_boat():return false
 	if not data.reflection.is_empty() and not candidate.reflect(data.reflection):return false

@@ -31,6 +31,8 @@ var host: Node
 var state: RefCounted
 var save_warning := ""
 var observation_feedback := ""
+# Optional completed-ending review is intentionally transient, never persisted.
+var courtroom_review := 0
 
 func _init(game: Node, record: RefCounted) -> void:
 	host=game;state=record
@@ -160,11 +162,22 @@ func resume() -> void:
 			panel("THE LAST LEDGER / INVESTIGATION","A separate harbor referral awaits review. The previous case results stand.\n\n"+previous_decision()+"\n\n"+source_checklist()+"\n\nCollect the sources in the world; compare them in the Last Ledger notebook.",[choice("Open Last Ledger notebook",notebook),choice("Return to investigation",host.close_panel)])
 		return
 	if state.route=="official":
-		host.leave_finale_scene()
+		if state.ending=="official" and courtroom_review>0:
+			if courtroom_review==1:expert_testimony(true)
+			else:court_outcome(true)
+			return
 		match state.beat:
-			1: official_referral()
-			4: aftermath()
-			5: completion()
+			1:
+				host.leave_finale_scene()
+				official_referral()
+			2: expert_testimony()
+			3: court_outcome()
+			4:
+				host.leave_finale_scene()
+				aftermath()
+			5:
+				host.leave_finale_scene()
+				completion()
 		return
 	match state.beat:
 		1:
@@ -204,6 +217,48 @@ func submit_official() -> void:
 	if not state.submit_official():return
 	save()
 	resume()
+
+# A later fictional hearing, with the expert's testimony bounded by the
+# records the player actually gathered. Neither the witness nor the scene
+# declares guilt; the custody decision belongs to the court.
+func expert_testimony(review: bool=false) -> void:
+	host.enter_finale_scene("courtroom")
+	var text="At a later hearing, Dexter takes the witness stand. The retained ledger is before the court.\n\nProsecutor: Mr. Morgan, what can you establish from these records?\n\nDexter: The archive confirms the duplicate predates our investigation. Mercer's name and the incident references agree with the independent referral.\n\nDefense: Does that establish what happened, or that he caused it?\n\nDexter: No. Cruz's account is corroborating testimony, not a verdict. I can establish the records' consistency, not the events themselves."
+	var next := choice("Continue to court outcome",advance_courtroom_review) if review else choice("Give the expert testimony",testify_official)
+	var choices: Array=[next]
+	if review:choices.append(choice("Return to ending",end_courtroom_review))
+	panel("THE LAST LEDGER / EXPERT TESTIMONY",text,choices,true)
+
+func testify_official() -> void:
+	if not state.testify_official():return
+	save()
+	resume()
+
+func court_outcome(review: bool=false) -> void:
+	host.enter_finale_scene("courtroom_outcome")
+	var text="The courtroom falls quiet as the judge addresses the parties.\n\nJudge: The record supports further proceedings. Mr. Mercer will be taken into custody pending those proceedings. This is not a conviction.\n\nAn officer accompanies Mercer from the courtroom. Batista exchanges a restrained nod with Dexter.\n\nDexter: For once, I put the decision in hands that could question mine."
+	var next := choice("Return to ending",end_courtroom_review) if review else choice("Acknowledge the court outcome",acknowledge_court)
+	panel("THE LAST LEDGER / COURT OUTCOME",text,[next],true)
+
+func acknowledge_court() -> void:
+	if not state.acknowledge_court():return
+	save()
+	resume()
+
+func begin_courtroom_review() -> void:
+	if state.route!="official" or state.ending!="official" or state.beat!=5:return
+	courtroom_review=1
+	resume()
+
+func advance_courtroom_review() -> void:
+	if courtroom_review!=1 or state.ending!="official":return
+	courtroom_review=2
+	resume()
+
+func end_courtroom_review() -> void:
+	courtroom_review=0
+	host.leave_finale_scene()
+	completion()
 
 func dark_room() -> void:
 	panel("THE LAST LEDGER / THE ROOM","An unfamiliar room. The air feels still. Mercer is present.\n\nDexter: There was a record. There was a choice. I chose to be alone with it.\n\nMercer: You had enough to let someone else decide.\n\nHarry: What happens when nobody can question you?\n\nThe cinematic cuts away before the confrontation. Choose the framing only.",[choice("Fade before the encounter",set_cinematic.bind("fade")),choice("Cut to exterior",set_cinematic.bind("exterior"))])
@@ -250,4 +305,7 @@ func completion() -> void:
 	var title: String="THE LAST LEDGER / ON THE RECORD" if state.ending=="official" else "THE LAST LEDGER / A PRIVATE RECKONING"
 	var body: String="FOURTH CHAPTER COMPLETE\nThe Last Ledger decision is recorded."
 	body+="\n\n"+previous_decision()+"\n\nYour prior investigation outcomes remain intact."
-	panel(title,body,[choice("Review Last Ledger notebook",notebook),choice("Return to title",host.show_main_menu)])
+	courtroom_review=0
+	var choices: Array=[choice("Review Last Ledger notebook",notebook),choice("Return to title",host.show_main_menu)]
+	if state.ending=="official":choices.insert(0,choice("Review courtroom aftermath",begin_courtroom_review))
+	panel(title,body,choices)

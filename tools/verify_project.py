@@ -16,7 +16,7 @@ TESTS = (
     "test_stealth", "test_wetland", "test_batching", "test_story", "test_reactive",
     "test_layout", "test_forensics", "test_audio", "test_polish_controls",
     "test_ui_polish", "test_audio_polish", "test_lab_set", "test_mission_status",
-    "test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host",
+    "test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery",
 )
 ASSETS = (
     "verify_assets.py", "verify_prop_assets.py", "verify_cast_assets.py",
@@ -35,7 +35,7 @@ GROUPS = {
               "test_finale_state", "test_finale_flow", "test_finale_host"},
     "controls": {"test_rules", "test_persistence", "test_checkpoint_integrity",
                  "test_polish_controls", "test_ui_polish", "test_collision", "test_finale_host"},
-    "finale": {"test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host",
+    "finale": {"test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery",
                "test_story", "test_checkpoint_integrity", "test_mission_status", "test_ui_polish"},
 }
 # Explicit mappings are conservative. New, central or unknown code receives
@@ -51,7 +51,7 @@ SCRIPT_GROUPS = {
     "reactive_conversations.gd": "state", "checkpoint_io.gd": "state",
     "game_settings.gd": "controls", "player.gd": "controls",
     "finale_state.gd": "finale", "finale_flow.gd": "finale", "finale_scene.gd": "finale",
-    "harbor_epilogue_scene.gd": "finale", "scenic_stage.gd": "finale",
+    "harbor_epilogue_scene.gd": "finale", "scenic_stage.gd": "finale", "courtroom_scene.gd": "finale",
 }
 GENERATED = (".godot/", "exports/", ".playtest/", ".stealth-playtest/",
              "art-source/cast/prepared-textures/", "art-source/cast/unused-prepared-textures/")

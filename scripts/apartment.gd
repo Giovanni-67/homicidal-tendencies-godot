@@ -82,8 +82,8 @@ func _ready() -> void:
 	console.name="WindowConsole";prop_collision(console)
 	interior("potted_plant_04",Vector3(-5.8,top_of(console),-6.3),.28)
 	furnishing("books",Vector3(-4.7,top_of(console),-6.3),.4)
-	furnishing("lampRoundFloor",Vector3(-1.6,0,-5.9),.55)
-	apartment_practical(Vector3(-1.6,1.3,-5.9),.09)
+	finish_floor_lamp(furnishing("lampRoundFloor",Vector3(-1.6,0,-5.9),.29))
+	apartment_practical(Vector3(-1.6,1.47,-5.9),.09)
 	apartment_practical(Vector3(-7.08,side_top+.3,-4.45),.075)
 	# A reading corner gives the bedroom partition's lounge face a domestic purpose.
 	var reading:=interior("modern_arm_chair_01",Vector3(1.8,0,-4.8),.9,-PI/2)
@@ -243,6 +243,20 @@ func apartment_daylight() -> void:
 	room_fill(Vector3(6.2,1.45,-4.9),Color("e5eff4"),.15,5.8,false)
 	room_fill(Vector3(-4.7,1.55,2.9),Color("f6eee0"),.09,5.2,false)
 	room_fill(Vector3(7.7,1.45,3.1),Color("f1eee5"),.15,6.0,false)
+
+func finish_floor_lamp(prop: Node3D) -> void:
+	# The original narrow prop scales to 1.64m at .29m width, rather than
+	# intersecting the ceiling. Its existing shade spans 1.30-1.64m.
+	# Distinguish the luminous fabric from the metal stand without alpha
+	# sorting or another light. The approved linen map is reused, not edited.
+	var shade: StandardMaterial3D=Surfaces.surface("linen",Color("e7d7bc")).duplicate()
+	shade.emission_enabled=true
+	shade.emission=Color("ffe3b8")
+	shade.emission_energy_multiplier=.12
+	for visual in prop.find_children("*","MeshInstance3D",true,false):
+		for index in range(visual.mesh.get_surface_count()):
+			var source:Material=visual.mesh.surface_get_material(index)
+			if source.resource_name.to_lower()=="lamp":visual.set_surface_override_material(index,shade)
 
 func apartment_practical(pos: Vector3, energy: float) -> void:
 	# Warm lamps are visible furnishings, not stage spotlights. Keep the

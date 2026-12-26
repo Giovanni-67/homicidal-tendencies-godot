@@ -10,7 +10,20 @@ module.exports=async({p,c,state,pick,go,turn,npc,shot,out,route})=>{
  const prior=stablePrior(before);
  const legacyBytes=()=>p.evaluate(()=>Object.fromEntries(['case.v2','wetland.v1','social.v1','story.v1','relationships.v1','forensics.v1'].map(key=>[key,localStorage.getItem('homicidal-tendencies-godot.'+key)])));
  const durableFinale=()=>p.evaluate(()=>localStorage.getItem('homicidal-tendencies-godot.finale.v1'));
- const checkpoints=[];
+ const checkpoints=[],waterMotionChecks=[];
+ // Fixed-camera scenes do not move the player or NPCs. Compare actual rendered
+ // water pixels over time, keeping the modal and saved record unchanged.
+ async function assertWaterMotion(label,clip){
+  const snapshot=(await state()).finale;
+  await p.waitForTimeout(250);
+  const first=await p.screenshot({clip,path:path.join(out,label+'-water-before.png')});
+  await p.waitForTimeout(900);
+  const second=await p.screenshot({clip,path:path.join(out,label+'-water-after.png')});
+  const digest=b=>require('node:crypto').createHash('sha256').update(b).digest('hex');
+  assert.notEqual(digest(first),digest(second),label+': rendered water region must visibly change');
+  assert.deepEqual((await state()).finale,snapshot);
+  waterMotionChecks.push({label,clip,before:digest(first),after:digest(second),checkpointUnchanged:true});
+ }
  async function assertScene(kind,camera){const s=await state();assert.equal(s.finale_scene,kind);if(camera)assert.equal(s.finale_camera,camera);if(kind)assert.equal(s.player_active,false);}
  async function reloadResume(label,dialog,scene='',camera=''){
   const before=await state(),saved=await durableFinale();assert(saved,'Finale transition must be durably checkpointed');
@@ -65,16 +78,20 @@ module.exports=async({p,c,state,pick,go,turn,npc,shot,out,route})=>{
  if(route==='official'){
   await pick('Refer the corroborated record');await waitDialog('THE LAST LEDGER / OFFICIAL REFERRAL');await assertScene('');
   await reloadResume('official-decision','THE LAST LEDGER / OFFICIAL REFERRAL');
-  await pick('File the corroborated referral');await waitDialog('THE LAST LEDGER / AFTERMATH');await assertScene('');
+  await pick('File the corroborated referral');await waitDialog('THE LAST LEDGER / EXPERT TESTIMONY');await assertScene('courtroom','CourtroomCamera');assert.equal((await state()).finale.beat,2);await shot('courtroom-testimony');
+  await reloadResume('official-testimony-pending','THE LAST LEDGER / EXPERT TESTIMONY','courtroom','CourtroomCamera');
+  await pick('Give the expert testimony');await waitDialog('THE LAST LEDGER / COURT OUTCOME');await assertScene('courtroom_outcome','WitnessCamera');assert.equal((await state()).finale.beat,3);await shot('courtroom-outcome');
+  await reloadResume('official-court-outcome','THE LAST LEDGER / COURT OUTCOME','courtroom_outcome','WitnessCamera');
+  await pick('Acknowledge the court outcome');await waitDialog('THE LAST LEDGER / AFTERMATH');await assertScene('');
   await reloadResume('official-referral-filed','THE LAST LEDGER / AFTERMATH');
  }else{
   await pick('Choose private reckoning');await waitDialog('THE LAST LEDGER / PERSONAL CHOICE');
   assert.equal((await state()).finale.route,'');await pick('Return to the decision');await waitDialog('THE LAST LEDGER / YOUR DECISION');
   await pick('Choose private reckoning');await pick('Proceed with the private choice');await waitDialog('THE LAST LEDGER / THE ROOM');await assertScene('dark_room','FinaleCamera');await shot('dark-room');
   await reloadResume('dark-commit','THE LAST LEDGER / THE ROOM','dark_room','FinaleCamera');
-  await pick('Fade before the encounter');await waitDialog('THE LAST LEDGER / HARBOR ARRIVAL');await assertScene('harbor','HarborCamera');await shot('harbor-arrival');
+  await pick('Fade before the encounter');await waitDialog('THE LAST LEDGER / HARBOR ARRIVAL');await assertScene('harbor','HarborCamera');await shot('harbor-arrival');await assertWaterMotion('harbor-arrival',{x:1160,y:440,width:150,height:95});
   await reloadResume('harbor-arrival','THE LAST LEDGER / HARBOR ARRIVAL','harbor','HarborCamera');
-  await pick('Board the boat');await waitDialog('THE LAST LEDGER / REFLECTION');await assertScene('boat','BoatCamera');await shot('aboard-boat');
+  await pick('Board the boat');await waitDialog('THE LAST LEDGER / REFLECTION');await assertScene('boat','BoatCamera');await shot('aboard-boat');await assertWaterMotion('aboard-boat',{x:1000,y:480,width:245,height:135});
   await reloadResume('ordinary-boat-boarding','THE LAST LEDGER / REFLECTION','boat','BoatCamera');
   await pick('Accept responsibility for your choice');await waitDialog('THE LAST LEDGER / AFTERMATH');await assertScene('');
   await reloadResume('dark-reflection','THE LAST LEDGER / AFTERMATH');
@@ -91,5 +108,5 @@ module.exports=async({p,c,state,pick,go,turn,npc,shot,out,route})=>{
  const completedBytes=await legacyBytes();await pick('Review ending');await waitDialog(route==='official'?'THE LAST LEDGER / ON THE RECORD':'THE LAST LEDGER / A PRIVATE RECKONING');
  assert.equal(await durableFinale(),finalRecord);assert.deepEqual(await legacyBytes(),completedBytes);await assertScene('');
  await pick('Return to title');await waitDialog(title);
- await fs.writeFile(path.join(out,'finale-checkpoints.json'),JSON.stringify({physicalInput:true,route,checkpointLabels:checkpoints,priorOutcomesPreserved:true,endingReviewReadOnly:true,finale:finalState},null,2));
+ await fs.writeFile(path.join(out,'finale-checkpoints.json'),JSON.stringify({physicalInput:true,route,checkpointLabels:checkpoints,waterMotionChecks,priorOutcomesPreserved:true,endingReviewReadOnly:true,finale:finalState},null,2));
 };
