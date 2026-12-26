@@ -15,14 +15,16 @@ func verify():
 	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-10.8,.4,1),Vector3(-10.8,.4,-.3),1)).is_empty(),"Lab stools need solid collision")
 	check(office.get_node_or_null("WorkstationDivider_2_1_3")!=null,"Divider must have a stable auditable identity")
 	# Hold actual movement into the visible divider, then repeat crouched/leaning.
-	player.position=Vector3(1,.1,3);player.yaw=0;player.active=true
+	player.position=Vector3(1,.1,3);player.yaw=0;player.active=true;player.third_person=true
 	Input.action_press("right")
 	for i in range(45): await physics_frame
 	check(player.position.x<1.79,"Divider blocks standing body")
+	check(not player.cast.moving and "idle" in player.cast.animation.current_animation.to_lower(),"A blocked third-person character must stop its walk cycle even while movement input is held")
 	Input.action_press("peek_right")
 	player.set_crouched(true)
 	for i in range(30):await physics_frame
 	check(player.position.x<1.79,"Crouch/peek cannot cross divider")
+	check(not player.cast.moving,"Crouched movement blocked at a divider also remains planted")
 	Input.action_release("right");Input.action_release("peek_right")
 	player.set_crouched(true)
 	# Point the third-person boom toward the divider at a low angle.
@@ -42,8 +44,13 @@ func verify():
 	player.position=Vector3(12,.1,0);player.yaw=0
 	Input.action_press("right")
 	for i in range(45):await physics_frame
-	Input.action_release("right")
 	check(player.position.x<12.65,"External wall blocks player")
+	check(not player.cast.moving,"External wall blocks walk animation even with held input")
+	var slide_start: Vector3=player.position
+	Input.action_press("forward")
+	for i in range(15):await physics_frame
+	check(player.position.z<slide_start.z-.12 and player.cast.moving and "walk" in player.cast.animation.current_animation.to_lower(),"Sliding diagonally along a blocking wall still animates actual travel")
+	Input.action_release("right");Input.action_release("forward")
 	player.set_crouched(false);player.position=Vector3(12.55,.1,0);player.yaw=PI/2;player.pitch=0;player.third_person=true
 	player.third_person=false
 	var camera_event := InputEventAction.new();camera_event.action="camera";camera_event.pressed=true
@@ -67,6 +74,17 @@ func verify():
 	player.position=Vector3(38,.1,5)
 	for i in range(3):await physics_frame
 	check(player.cast.visible,"Dexter remains visible in an unobstructed third-person view")
+	check(not player.cast.moving,"Gravity-only movement never starts a walk cycle")
+	player.position=Vector3(-1,.1,-.4);player.yaw=PI/2;player.pitch=0
+	Input.action_press("forward")
+	var unblocked_frames := 0
+	for i in range(8):
+		await physics_frame
+		if player.cast.moving:unblocked_frames+=1
+	check(unblocked_frames>=7,"Unblocked movement maintains the walk cycle without idle flicker")
+	Input.action_release("forward")
+	for i in range(3):await physics_frame
+	check(not player.cast.moving,"Released input returns to planted idle")
 	check(space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-5.3,1.4,-.4),Vector3(1.3,1.4,-.4),1)).is_empty(),"Main case corridor stays open")
 	print("COLLISION AND CAMERA REGRESSION: ","PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
