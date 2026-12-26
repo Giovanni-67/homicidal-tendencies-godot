@@ -54,6 +54,13 @@ var wetland=preload("res://scripts/wetland_state.gd").new()
 var browser_canvas: JavaScriptObject
 var story=preload("res://scripts/story_state.gd").new()
 var story_flow: RefCounted
+var finale=preload("res://scripts/finale_state.gd").new()
+var finale_flow: RefCounted
+var finale_mode := false
+var finale_review_from_title := false
+var finale_stage: Node3D
+var finale_scene_kind := ""
+var finale_saved_controls: Dictionary={}
 var routines: Node
 var relationships=preload("res://scripts/relationship_state.gd").new()
 var reactions: RefCounted
@@ -349,12 +356,13 @@ func show_panel(title: String, body: String, choices: Array, document: bool = fa
 		canvas.add_child(modal_scrim)
 		modal_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var title_menu := title=="HOMICIDAL TENDENCIES"
+	var scenic_reader := is_instance_valid(finale_stage)
 	# Offset the title card so the department remains a real backdrop, not a blocked screenshot.
-	modal_scrim.color = Color(.015,.025,.03,.60 if title_menu else .55)
+	modal_scrim.color = Color(.015,.025,.03,.60 if title_menu else .28 if scenic_reader else .55)
 	modal = PanelContainer.new()
 	modal.z_index = 2
-	modal.position = Vector2(72,100) if title_menu else Vector2(340,100)
-	var panel_width := 640.0 if title_menu else 760.0
+	modal.position = Vector2(72,100) if title_menu else Vector2(32,100) if scenic_reader else Vector2(340,100)
+	var panel_width := 640.0 if title_menu else 540.0 if scenic_reader else 760.0
 	modal.custom_minimum_size = Vector2(panel_width,0)
 	modal.size = Vector2(panel_width,700)
 	var style := StyleBoxFlat.new()
@@ -475,6 +483,10 @@ func scroll_modal_reader(event: InputEventKey) -> bool:
 	scroll.scroll_vertical = roundi(clampf(target,0.0,bottom))
 	return true
 func close_panel(resume_game: bool = true) -> void:
+	# Fixed-camera chapters and title-only review cannot resume legacy
+	# movement by closing a modal. Resume the authored checkpoint or title.
+	if resume_game and finale_review_from_title:show_main_menu();return
+	if resume_game and is_instance_valid(finale_stage):finale_flow.resume();return
 	modal_speech_skip_reserved = false
 	audio.cancel_voice()
 	audio.cue("close")
@@ -497,16 +509,136 @@ func close_panel(resume_game: bool = true) -> void:
 		# WebKit must be allowed to resume without automatic pointer capture.
 		# A real click in the gameplay canvas remains the explicit retry.
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if webkit_compatibility_mode else Input.MOUSE_MODE_CAPTURED
+func chapter_three_completed() -> bool:
+	# A valid story record alone does not prove all other records loaded.
+	return checkpoint_read_failures.is_empty() and story.available(state,wetland) and story.ended
+
+func campaign_completed() -> bool:
+	return chapter_three_completed() and finale.beat==5 and finale.ending==finale.route and not finale.ending.is_empty()
+
+func finale_ending_title() -> String:
+	return "ON THE RECORD" if finale.ending=="official" else "A PRIVATE RECKONING"
+
+func campaign_title_body() -> String:
+	var opening := "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts."
+	if not checkpoint_read_failures.is_empty():
+		opening = "INVESTIGATION CHECKPOINT UNAVAILABLE\n\nYour existing records must be loaded before progress can be displayed."
+	elif campaign_completed():
+		opening = "INVESTIGATION COMPLETE\n\nThe Missing Sample: filed\nMile Nine: filed\nThe Second Signature: "+story_flow.ending_title()+"\nThe Last Ledger: "+finale_ending_title()
+		if not reset_save_failures.is_empty():opening+="\nSAVE NOT CONFIRMED - current session only."
+		opening+="\n\nRevisit the completed investigation or review either ending. Starting fresh requires confirmation."
+	elif chapter_three_completed():
+		opening = "CHAPTER THREE COMPLETE\n\nThe Missing Sample: filed\nMile Nine: filed\nThe Second Signature: "+story_flow.ending_title()+"\nThe Last Ledger: "+("in progress" if finale.started else "available")
+		if not reset_save_failures.is_empty():opening+="\nSAVE NOT CONFIRMED - current session only."
+		opening+="\n\nContinue to the separate final chapter or revisit your earlier records."
+	elif story.available(state,wetland):
+		opening = "THE SECOND SIGNATURE / FOLLOW-UP\n\nThe Missing Sample and Mile Nine are filed. The current investigation remains open."
+	elif state.stage==5:
+		opening = "MILE NINE / FIELD FOLLOW-UP\n\nThe Missing Sample is filed. The field follow-up remains open."
+	return opening+"\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings."
+
+func review_second_signature_ending() -> void:
+	if not chapter_three_completed():show_main_menu();return
+	playing=false
+	story_flow.show_completed_ending(true)
+
+func review_completed_ending() -> void:
+	if not campaign_completed():show_main_menu();return
+	playing=false
+	finale_mode=false
+	finale_review_from_title=true
+	finale_flow.completion()
+
+func start_finale() -> void:
+	if not chapter_three_completed() or campaign_completed() or transitioning:show_main_menu();return
+	leave_finale_scene()
+	finale_mode=true
+	finale_review_from_title=false
+	playing=true
+	# Resume the old world only for the evidence-gathering stage; cinematic
+	# checkpoints own their own camera and never write wetland.location.
+	if finale.route.is_empty():
+		var destination: String=wetland.location
+		if destination=="swamp" and not wetland.lead_ready(state):destination="metro"
+		if location!=destination:await change_location(destination)
+	finale_flow.open_reference()
+
+func finale_scene_for_checkpoint() -> String:
+	if not chapter_three_completed() or not finale_mode or finale.route!="dark":return ""
+	if finale.beat==1:return "dark_room"
+	if finale.beat==3:return "boat" if finale.harbor_boarded else "harbor"
+	return ""
+
+func enter_finale_scene(kind: String) -> void:
+	if kind.is_empty() or kind!=finale_scene_for_checkpoint():return
+	# Scenic stages are intentionally separate from the four legacy
+	# locations. Keep a single scene and retain the old world/player state.
+	var same_harbor := kind in ["harbor","boat"] and finale_scene_kind in ["harbor","boat"]
+	if not is_instance_valid(finale_stage):
+		finale_saved_controls={"player_physics":player.is_physics_processing(),"player_visible":player.visible,"office_visible":office.visible,"office_process":office.process_mode}
+		player.active=false
+		player.set_physics_process(false)
+		player.hide()
+		office.hide()
+		office.process_mode=Node.PROCESS_MODE_DISABLED
+		if is_instance_valid(observer):observer.enabled=false
+		if is_instance_valid(routines):routines.enabled=false
+	elif finale_scene_kind!=kind and not same_harbor:
+		remove_child(finale_stage)
+		finale_stage.queue_free()
+		finale_stage=null
+	if not is_instance_valid(finale_stage):
+		finale_stage=preload("res://scripts/finale_scene.gd").new() if kind=="dark_room" else preload("res://scripts/harbor_epilogue_scene.gd").new()
+		finale_stage.name="LastLedgerStage"
+		# Scene cameras aim at their local-origin subject during _ready. Move
+		# the entire built tableau together, after those camera poses exist.
+		add_child(finale_stage)
+		finale_stage.position=Vector3(0,0,200)
+	finale_scene_kind=kind
+	player.active=false
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	var camera_name: String="FinaleCamera" if kind=="dark_room" else "BoatCamera" if kind=="boat" else "HarborCamera"
+	finale_stage.get_node(camera_name).make_current()
+
+func leave_finale_scene() -> void:
+	if not is_instance_valid(finale_stage):return
+	remove_child(finale_stage)
+	finale_stage.queue_free()
+	finale_stage=null
+	finale_scene_kind=""
+	if is_instance_valid(office):
+		office.visible=finale_saved_controls.get("office_visible",true)
+		office.process_mode=finale_saved_controls.get("office_process",Node.PROCESS_MODE_INHERIT)
+	if is_instance_valid(player):
+		player.visible=finale_saved_controls.get("player_visible",true)
+		player.set_physics_process(finale_saved_controls.get("player_physics",true))
+		player.active=false
+		player.camera.make_current()
+	finale_saved_controls.clear()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
 func show_main_menu() -> void:
 	playing = false
+	finale_mode=false
+	finale_review_from_title=false
+	leave_finale_scene()
 	var choices=[action("Settings and controls",show_settings),action("About this preview",show_about),action("Inspect the Miami Metro cast",show_cast_lineup),action("Start a fresh investigation",confirm_restart)]
 	if checkpoint_read_failures.is_empty():
-		choices.push_front(action("Continue case" if state.stage > 0 else "Begin case",start_case))
+		if campaign_completed():
+			choices.push_front(action("Review Second Signature ending",review_second_signature_ending))
+			choices.push_front(action("Review ending",review_completed_ending))
+			choices.push_front(action("Revisit completed investigation",start_case))
+		elif chapter_three_completed():
+			choices.push_front(action("Review Second Signature ending",review_second_signature_ending))
+			choices.push_front(action("Revisit prior investigation",start_case))
+			choices.push_front(action("Continue The Last Ledger" if finale.started else "Begin The Last Ledger",start_finale))
+		else:choices.push_front(action("Continue case" if state.stage > 0 else "Begin case",start_case))
 		choices.append(action("Archive stealth exercise",exercise_brief))
 		if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
 	else:
 		choices.push_front(action("Retry loading investigation",retry_loading_checkpoint))
-	show_panel("HOMICIDAL TENDENCIES", "THE MISSING SAMPLE / MIAMI METRO\n\nA case on your desk. A missing blood sample. Someone needs the facts.\n\nHeadphones recommended. Space skips speech. Adjust the mix in Settings."+checkpoint_read_notice()+reset_storage_notice(),choices)
+	choices.append(action("How to investigate",show_investigation_guide))
+	show_panel("HOMICIDAL TENDENCIES", campaign_title_body()+checkpoint_read_notice()+reset_storage_notice(),choices)
 func show_cast_lineup() -> void:
 	close_panel(false)
 	player.active = false
@@ -527,6 +659,9 @@ func close_cast_lineup() -> void:
 	show_main_menu()
 func start_case() -> void:
 	if not checkpoint_read_failures.is_empty():show_main_menu();return
+	finale_mode=false
+	finale_review_from_title=false
+	leave_finale_scene()
 	playing = true
 	if wetland.location=="swamp" and wetland.lead_ready(state) and location!="swamp":change_location("swamp")
 	if location=="archive":change_location("metro")
@@ -540,6 +675,22 @@ func show_about() -> void:
 	show_panel("ABOUT THE PREVIEW","Original fan-game investigation. Reused source art has license records in the repository. Ten stylized characters share a CC0 human asset family. Dialogue uses original scripts and stock Kokoro voices. Space skips speech. Facial likenesses remain approximate, and Metro is not an exact set reconstruction.\n\n%s" % controls_summary(),[action("Back",show_main_menu),action("Asset credits and licenses",show_asset_credits)])
 func controls_summary() -> String:
 	return "%s/%s/%s/%s move / mouse or %s look / %s inspect / %s crouch / %s,%s peek / %s camera / %s notebook / %s hints / Esc pause\nIn readers: Page Up / Page Down / Home / End scroll." % [settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right"),keyboard_look_keys(),settings.key_label("interact"),settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right"),settings.key_label("camera"),settings.key_label("notebook"),settings.key_label("hint")]
+func investigation_guide_text() -> String:
+	var movement := "/".join([settings.key_label("forward"),settings.key_label("left"),settings.key_label("back"),settings.key_label("right")])
+	var hint_control := "[%s] Ask Dad for optional guidance." % settings.key_label("hint") if settings.hints_enabled else "Harry's optional guidance is off; enable it in Settings if you want it."
+	var sections := [
+		"GET YOUR BEARINGS\n%s move. Click the game for mouse look, or use %s. [%s] changes camera." % [movement,keyboard_look_keys(),settings.key_label("camera")],
+		"BUILD YOUR RECORD\nAim at a desk, item or colleague until the interaction prompt appears. [%s] inspects or talks. Read each page and use the final record action to keep the evidence. In conversation, choose a relevant question or statement when offered." % settings.key_label("interact"),
+		"COMPARE BEFORE DECIDING\n[%s] opens the notebook. It separates records from interpretations. Compare the collected sources, propose a finding, and follow the case objective to file it. An unsupported claim is not the end: examine the missing sources and use the correction options when available." % settings.key_label("notebook"),
+		"WHEN YOU NEED DIRECTION\nFollow the current objective at the top of the screen. Pause's Location directory describes visible landmarks. "+hint_control+" Use marked exits and travel briefings to move between locations when the investigation permits.",
+		"FIELD AND READER CONTROLS\n[%s] crouch / [%s], [%s] peek. Esc pauses or returns to the previous menu; Tab moves between actions and Enter selects. Page Up / Page Down / Home / End scroll readers. Space skips speech. The Replay recorded dialogue action repeats recorded lines without advancing a choice." % [settings.key_label("crouch"),settings.key_label("peek_left"),settings.key_label("peek_right")],
+		"KEEP YOUR PROGRESS\nSettings and investigation records stay on this browser or device. Read any storage warnings. Continue the existing case from the title; starting fresh replaces its records only after confirmation."
+	]
+	return "\n\n".join(sections)
+func show_investigation_guide() -> void:
+	# An optional, silent reader; it never advances the investigation.
+	show_panel("HOW TO INVESTIGATE",investigation_guide_text(),[action("Back to pause" if playing else "Back to title",show_pause if playing else show_main_menu)],true)
+
 func keyboard_look_keys() -> String:
 	return "/".join([settings.key_label("look_left"),settings.key_label("look_right"),settings.key_label("look_up"),settings.key_label("look_down")])
 func show_asset_credits() -> void:
@@ -628,10 +779,17 @@ func confirm_binding_swap(target: String, key: int, other: String, page_index: i
 func reset_bindings() -> void:
 	show_bindings("Defaults saved." if settings.reset_defaults() else "Defaults applied; saving failed.",bindings_page)
 func show_pause() -> void:
+	if is_instance_valid(finale_stage):
+		var scenic_choices=[action("Resume",finale_flow.resume),action("Settings",show_settings),action("Main menu",show_main_menu)]
+		if not reset_save_failures.is_empty():scenic_choices.append(action("Retry saving current investigation",retry_case_snapshot))
+		show_panel("PAUSED","The Last Ledger remains at the current cinematic checkpoint."+reset_storage_notice(),scenic_choices)
+		return
 	var choices=[action("Resume",close_panel),action("Settings",show_settings),action("Notebook",show_notebook),action("Main menu",show_main_menu)]
+	if finale_mode and not finale.route.is_empty() and not campaign_completed():choices.append(action("Continue The Last Ledger",finale_flow.resume))
 	if location=="archive":choices.append(action("Return to Miami Metro",change_location.bind("metro")))
 	if not reset_save_failures.is_empty():choices.append(action("Retry saving current investigation",retry_case_snapshot))
 	choices.append(action("Location directory",show_location_directory))
+	choices.append(action("How to investigate",show_investigation_guide))
 	show_panel("PAUSED", ("Your investigation and exercise records remain on this device." if reset_save_failures.is_empty() and social_warning.is_empty() else "Local checkpoint warning:")+reset_storage_notice()+"\n"+social_warning,choices)
 # Orientation describes public, physically authored landmarks, never current
 # objectives, evidence positions, patrol behavior or any investigation findings.
@@ -652,6 +810,7 @@ func show_location_directory() -> void:
 	# with a single way back to Pause. Reading cannot travel or record evidence.
 	show_panel("LOCATION DIRECTORY",location_directory_text(location),[action("Back to pause",show_pause)],true)
 func show_notebook() -> void:
+	if finale_mode and finale.started and chapter_three_completed():finale_flow.notebook();return
 	if forensic_context:hint_tier=0
 	forensic_context=false
 	audio.cue("folder")
@@ -691,7 +850,11 @@ func show_notebook() -> void:
 		choices.append(action("File allegation: Voss deliberately diverted the sample",conclude.bind("deduce_voss")))
 	if not wetland.evidence.is_empty():choices.append(action("Mile Nine field follow-up",show_wetland_notebook))
 	if story_flow.available():choices.append(action("The Second Signature",story_flow.notebook))
-	if not forensics.findings.is_empty():
+	if state.stage<5 and "control_slide" in forensics.findings:
+		var calibration: Array = [notebook_row(forensics.FACTS["control_slide"],"RECORDED REFERENCE OBSERVATION")]
+		if not forensic_warning.is_empty():calibration.append(notebook_row("SESSION ONLY / storage write failed"))
+		sections.append(notebook_section("LABORATORY CALIBRATION",calibration))
+	elif state.stage==5 and not forensics.findings.is_empty():
 		var lab: Array = []
 		for id in forensics.findings: lab.append(notebook_row(forensics.FACTS[id],"RECORDED OBSERVATION"))
 		lab.append(notebook_row("Interpretations: "+("\n".join(forensics.comparisons.map(func(id):return forensics.CONNECTIONS[id])) if not forensics.comparisons.is_empty() else "not yet connected")))
@@ -863,12 +1026,14 @@ func confirm_restart() -> void:
 func load_checkpoint_records(prefix: String="user://") -> bool:
 	reset_case_records()
 	checkpoint_read_failures.clear()
-	for entry in [["case",state,state.WEB_CASE_KEY,true],["wetland",wetland,wetland.KEY,false],["social",social,social.WEB_KEY,true],["story",story,story.KEY,false],["relationships",relationships,relationships.KEY,false],["forensics",forensics,forensics.KEY,false]]:
+	for entry in [["case",state,state.WEB_CASE_KEY,true],["wetland",wetland,wetland.KEY,false],["social",social,social.WEB_KEY,true],["story",story,story.KEY,false],["relationships",relationships,relationships.KEY,false],["forensics",forensics,forensics.KEY,false],["finale",finale,finale.KEY,false]]:
 		var path: String=prefix+entry[0]+".json"
 		var presence:=CheckpointIO.record_presence(path,entry[2] if prefix=="user://" else "",entry[3])
 		if presence=="missing":continue
 		if presence=="unavailable":checkpoint_read_failures.append(entry[0]+" (unavailable)")
 		elif presence=="unreadable" or not entry[1].load_from(path):checkpoint_read_failures.append(entry[0]+" (unreadable)")
+	if checkpoint_read_failures.is_empty() and finale.started and not (story.available(state,wetland) and story.ended):
+		checkpoint_read_failures.append("finale (prior investigation incomplete)")
 	return checkpoint_read_failures.is_empty()
 func checkpoint_read_notice() -> String:
 	if checkpoint_read_failures.is_empty():return ""
@@ -881,10 +1046,14 @@ func retry_loading_checkpoint() -> void:
 # Only the explicit fresh-case confirmation calls this. Recreate every case
 # progress record together before saving any of them; preferences are separate.
 func reset_case_records() -> void:
+	leave_finale_scene()
+	finale_mode=false;finale_review_from_title=false
 	state=preload("res://scripts/case_state.gd").new()
 	wetland=preload("res://scripts/wetland_state.gd").new()
 	story=preload("res://scripts/story_state.gd").new()
 	story_flow=preload("res://scripts/story_flow.gd").new(self,story)
+	finale=preload("res://scripts/finale_state.gd").new()
+	finale_flow=preload("res://scripts/finale_flow.gd").new(self,finale)
 	relationships=preload("res://scripts/relationship_state.gd").new()
 	reactions=preload("res://scripts/reactive_conversations.gd").new(self,relationships)
 	forensics=preload("res://scripts/forensic_state.gd").new()
@@ -919,13 +1088,14 @@ func write_case_snapshot(prefix: String="user://") -> bool:
 	# so recovery has the same result before and after a reload.
 	if forensics.save_to(prefix+"forensics.json"):reconcile_forensic_consequences(false)
 	else:failures.append("forensics")
-	for entry in [["case",state],["wetland",wetland],["social",social],["story",story],["relationships",relationships]]:
+	for entry in [["case",state],["wetland",wetland],["social",social],["story",story],["relationships",relationships],["finale",finale]]:
 		if not entry[1].save_to(prefix+entry[0]+".json"):failures.append(entry[0])
 	reset_save_failures=failures
 	save_warning="Progress is session-only; storage write failed." if "case" in failures else ""
 	social_warning="Suspicion/exercise changes are session-only; storage write failed." if "social" in failures else ""
 	forensic_warning="Laboratory findings are session-only; storage write failed." if "forensics" in failures else ""
 	story_flow.save_warning="Story decisions are session-only; storage write failed." if "story" in failures else ""
+	finale_flow.save_warning="The Last Ledger progress is session-only; storage write failed." if "finale" in failures else ""
 	return failures.is_empty()
 func reset_storage_notice() -> String:
 	if reset_save_failures.is_empty():return ""
@@ -938,6 +1108,15 @@ func retry_case_snapshot() -> void:
 	if playing:show_pause()
 	else:show_main_menu()
 func interact(id: String) -> void:
+	if is_instance_valid(finale_stage) or not checkpoint_read_failures.is_empty():return
+	# These are the existing physical colliders, only in explicit Last Ledger
+	# play mode. Prior investigations remain accessible in legacy revisit mode.
+	if finale_mode and finale.started and chapter_three_completed():
+		var source := ""
+		if location=="metro" and id=="batista":source="referral"
+		elif location=="metro" and id=="lab":source="ledger"
+		elif location=="apartment" and id=="home_phone":source="account"
+		if not source.is_empty() and finale_flow.offer_source(source):return
 	if id in ["lab_microscope","trace_packet","lab_computer"]:
 		open_forensics({"lab_microscope":"scope","trace_packet":"object","lab_computer":"records"}[id]);return
 	# A new physical task supersedes the optional lab hint.
@@ -1011,6 +1190,7 @@ func next_hint_panel() -> Dictionary:
 
 func show_hint() -> void:
 	if not settings.hints_enabled: notify("Harry hints are disabled in Settings.");return
+	if finale_mode and finale.started and chapter_three_completed():finale_flow.resume();return
 	if is_instance_valid(harry):remove_child(harry);harry.queue_free()
 	harry=preload("res://scripts/harry_memory.gd").new();add_child(harry)
 	if not harry.appear(player):remove_child(harry);harry.queue_free();harry=null;notify("Step into a clear space for Harry to appear. His guidance is still available.")
@@ -1056,21 +1236,28 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.physical_keycode == KEY_ESCAPE:
+			if finale_review_from_title:show_main_menu();get_viewport().set_input_as_handled();return
 			match active_dialog:
 				"PAUSED": close_panel()
 				"LOCATION DIRECTORY": show_pause()
 				"AUDIO SETTINGS", "KEYBINDINGS": show_settings()
 				"SWAP CONTROLS?": show_bindings("Change cancelled.",bindings_page)
+				"HOW TO INVESTIGATE":
+					if playing: show_pause()
+					else: show_main_menu()
 				"SETTINGS":
 					if playing: show_pause()
 					else: show_main_menu()
 				"ASSET CREDITS": show_about()
+				"EPILOGUE / ON THE RECORD", "EPILOGUE / A PRIVATE DEBT":
+					if playing:show_pause()
+					else:show_main_menu()
 				"ABOUT THE PREVIEW", "REOPEN THE CASE?", "ARCHIVE STEALTH EXERCISE": show_main_menu()
 				_:
 					if playing: show_pause()
 			get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
-	if transitioning or not playing or is_instance_valid(modal) or is_instance_valid(cast_review) or is_instance_valid(forensic_screen): return
+	if transitioning or not playing or is_instance_valid(finale_stage) or is_instance_valid(modal) or is_instance_valid(cast_review) or is_instance_valid(forensic_screen): return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and player.active:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event.is_action_pressed("interact"):
@@ -1103,9 +1290,32 @@ func story_objective() -> String:
 	if "quinn_account" not in story.evidence:return "Speak with Quinn about the callback."
 	return "Return home to listen to the answering machine."
 
+func original_case_objective(home: bool = false) -> String:
+	# A premature trip home should not erase the active custody or field task.
+	if state.stage==5:
+		if wetland.finding and not wetland.completed:
+			return "Return to Miami Metro to file the field follow-up with Batista." if home else "File the field follow-up with Batista."
+		if wetland.lead_ready(state):
+			return "Return to Miami Metro to review the Mile Nine travel briefing." if home else "Review the Mile Nine travel briefing."
+		return "Return to Miami Metro to read the field-origin record on the laboratory bench." if home else "Read the field-origin record on the laboratory bench."
+	if state.accused and not state.corrected:
+		return "Return to Miami Metro to revisit the evidence for your correction." if home else "Revisit the record before closing the case."
+	if state.stage==4:
+		return "Return to Miami Metro to submit your supported finding." if home else "Submit your supported finding."
+	if state.stage==3:
+		return "Review your comparisons in the notebook, then return to Miami Metro." if home else "Review your comparisons in the notebook."
+	if state.stage==0:
+		return "Return to Miami Metro to begin with the case file." if home else "Begin with the case file."
+	return "Return to Miami Metro to gather records and compare them in the notebook." if home else "Gather records and compare them in the notebook."
+
 func mission_status() -> String:
 	# Read the existing checkpoints; this display never changes the active
 	# objective, reveals uncollected records or selects an interpretation.
+	if finale_mode and finale.started and chapter_three_completed():
+		var objective := "Review the current decision in the Last Ledger notebook." if finale.compared else "Record the three independent sources (%d / 3)." % finale.evidence.size()
+		if not finale.route.is_empty():objective="Continue the Last Ledger decision from Pause or the notebook."
+		if campaign_completed():objective="The Last Ledger is complete. Revisit your records or return to title."
+		return location.to_upper()+" / THE LAST LEDGER\n"+objective+"\n[%s] Notebook / Esc Pause" % settings.key_label("notebook")
 	var controls := "[%s] Notebook / Esc Pause%s" % [settings.key_label("notebook")," / [%s] Ask Dad" % settings.key_label("hint") if settings.hints_enabled and hint_available() else ""]
 	var title := "MIAMI METRO / THE MISSING SAMPLE"
 	var objective := ""
@@ -1123,21 +1333,13 @@ func mission_status() -> String:
 	elif location=="apartment":
 		title="DEXTER'S APARTMENT"
 		if story.available(state,wetland):objective=story_objective()
-		else:objective="Review personal notes or return to Miami Metro."
+		else:objective=original_case_objective(true)
 	elif story.available(state,wetland):
 		title="MIAMI METRO / THE SECOND SIGNATURE"
 		objective=story_objective()
-	elif state.stage==5:
-		title="MIAMI METRO / THE MISSING SAMPLE FILED"
-		if wetland.finding and not wetland.completed:objective="File the field follow-up with Batista."
-		elif wetland.lead_ready(state):objective="Review the Mile Nine travel briefing."
-		else:objective="Read the field-origin record on the laboratory bench."
-	elif state.accused and not state.corrected:
-		objective="Revisit the record before closing the case."
-	elif state.stage==4:objective="Submit your supported finding."
-	elif state.stage==3:objective="Review your comparisons in the notebook."
-	elif state.stage==0:objective="Begin with the case file."
-	else:objective="Gather records and compare them in the notebook."
+	else:
+		if state.stage==5:title="MIAMI METRO / THE MISSING SAMPLE FILED"
+		objective=original_case_objective()
 	if webkit_compatibility_mode:controls+="\nLook: "+keyboard_look_keys()+" / click game for mouse"
 	return title+"\n"+objective+"\n"+controls
 
@@ -1163,7 +1365,7 @@ func _process(delta: float) -> void:
 		status.text = next_status
 		layout_hud_label(status,870,260)
 		if not voice_subtitle.text.is_empty(): position_toast()
-	if location=="swamp" and office.initialized:office.update_audio(delta,player.active,1.0)
+	if not is_instance_valid(finale_stage) and location=="swamp" and office.initialized:office.update_audio(delta,player.active,1.0)
 	audio.tick(delta,player.active,player.velocity.length()>.3,player.crouched,(location in ["archive","swamp"] and office.initialized and office.guard.awareness>10) or active_dialog.begins_with("INTERVIEW /"))
 	if voice_subtitle.text != audio.voice_caption:
 		voice_subtitle.text = audio.voice_caption
@@ -1196,6 +1398,10 @@ func sync_browser(dialog: String) -> void:
 	identified["social"]=social.record()
 	identified["wetland"]=wetland.record()
 	identified["story"]=story.record()
+	identified["finale"]=finale.record()
+	identified["finale_scene"]=finale_scene_kind
+	identified["finale_mode"]=finale_mode
+	identified["finale_camera"]=str(get_viewport().get_camera_3d().name) if is_instance_valid(finale_stage) and is_instance_valid(get_viewport().get_camera_3d()) else ""
 	identified["relationships"]=relationships.record()
 	identified["routines"]=routines.snapshot() if is_instance_valid(routines) else {}
 	identified["harry"]={"visible":is_instance_valid(harry) and not harry.dismissing,"opacity":harry.opacity if is_instance_valid(harry) else 0,"position":[harry.global_position.x,harry.global_position.y,harry.global_position.z] if is_instance_valid(harry) else []}
@@ -1221,6 +1427,7 @@ func hint_available() -> bool:
 	return stalled >= 60 and (search_distance > 8 or failed_interactions >= 2)
 
 func change_location(destination: String) -> void:
+	if is_instance_valid(finale_stage):return
 	if destination not in ["metro","apartment","archive","swamp"]: return
 	if destination=="swamp" and not wetland.lead_ready(state):return
 	if transitioning:return
@@ -1279,7 +1486,7 @@ func setup_detection() -> void:
 	detection_detail=Label.new();detection_detail.add_theme_font_size_override("font_size",16);detection_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;column.add_child(detection_detail)
 	detection_panel.visible=false
 func _physics_process(delta: float) -> void:
-	if not checkpoint_read_failures.is_empty():return
+	if not checkpoint_read_failures.is_empty() or is_instance_valid(finale_stage):return
 	# A persisted narrative decision establishes scrutiny without replaying one-off penalties.
 	if story.rash:social.scrutiny=maxf(social.scrutiny,.5)
 	if story.outcome=="leverage":

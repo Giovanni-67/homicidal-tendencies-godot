@@ -18,6 +18,7 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
  }
  async function waitState(fn,arg,timeout=15000){await p.waitForFunction(fn,arg,{timeout,polling:200});}
  const before=await state();assert.equal(before.stage,5);assert(before.story.ended);assert(before.wetland.completed);
+ async function revisit(){const choices=(await state()).choices;await pick(choices.includes("Revisit prior investigation")?"Revisit prior investigation":"Revisit completed investigation");}
  if(process.argv.includes('--conversations-only')){
   assert.equal(before.relationships.rapport.batista,1);
   await waitState(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).routines.ready,null,30000);
@@ -41,8 +42,8 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
  }
  if(process.argv.includes('--reactive-finish')){
   const durable=before.relationships;await p.reload();await waitState(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,60000);
-  assert.deepEqual((await state()).relationships,durable);assert.equal((await state()).story.outcome,before.story.outcome);assert((await state()).story.ended);await pick('Continue case');
-  if(process.argv.includes('--gallery-harry')){await p.keyboard.press('Escape');await pick('Main menu');await pick('Inspect the Miami Metro cast');await choose(12);await shot('portrait-harry');for(let i=0;i<10;i++)await p.keyboard.press('Shift+Tab');await p.keyboard.press('Enter');await pick('Continue case');}
+  assert.deepEqual((await state()).relationships,durable);assert.equal((await state()).story.outcome,before.story.outcome);assert((await state()).story.ended);await revisit();
+  if(process.argv.includes('--gallery-harry')){await p.keyboard.press('Escape');await pick('Main menu');await pick('Inspect the Miami Metro cast');await choose(12);await shot('portrait-harry');for(let i=0;i<10;i++)await p.keyboard.press('Shift+Tab');await p.keyboard.press('Enter');await revisit();}
   await corridor();await go(0,-2.4);await turn(-Math.PI/2,-.1);await p.keyboard.press('h');await waitState(()=>{const h=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).harry;return h.visible&&h.opacity>=.99});await shot('harry-at-metro');await pick('Thanks, Dad');await waitState(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).harry.opacity===0);
   if(process.argv.includes('--profile-reactive')){await p.waitForTimeout(4000);const timing=await p.evaluate(()=>new Promise(resolve=>{let previous=performance.now(),start=previous;const a=[];function tick(t){a.push(t-previous);previous=t;if(t-start<8000)requestAnimationFrame(tick);else{a.shift();a.sort((x,y)=>x-y);resolve({medianMs:a[Math.floor(a.length*.5)],p95Ms:a[Math.floor(a.length*.95)],frames:a.length})}}requestAnimationFrame(tick)}));await fs.writeFile(path.join(out,'performance.json'),JSON.stringify({timing,state:await state(),browser:c.browser().version(),viewport:p.viewportSize()},null,2));}
   await c.storageState({path:path.join(out,'completed-checkpoint.json')});await fs.writeFile(path.join(out,'reactive-results.json'),JSON.stringify({focusedRetest:true,relationships:durable,final:await state(),physicalInput:true},null,2));await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.pointerLockElement);console.log('REACTIVE PERSISTENCE AND HARRY PASS');return;
@@ -55,7 +56,7 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
    await waitState(id=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).dialog==='CAST LINEUP / '+id.toUpperCase(),id);
    await shot('portrait-'+id);
   }
-  for(let i=focus;i>2;i--)await p.keyboard.press('Shift+Tab');await p.keyboard.press('Enter');await pick('Continue case');
+  for(let i=focus;i>2;i--)await p.keyboard.press('Shift+Tab');await p.keyboard.press('Enter');await revisit();
  }
  if((await state()).location==='apartment'){
   await turn(0,-.1);await go(0,-7);await go(2,5.4);await turn(Math.PI,-.1);await use();
@@ -93,7 +94,7 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
  const durableBeforeReload=(await state()).relationships;
  await p.reload();await waitState(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,60000);
  assert.deepEqual((await state()).relationships,durableBeforeReload);assert.equal((await state()).story.outcome,before.story.outcome);assert((await state()).story.ended);assert.equal((await state()).trust,before.trust);
- await pick('Continue case');await waitState(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).routines.ready,null,30000);
+ await revisit();await waitState(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).routines.ready,null,30000);
  if(process.argv.includes('--profile-reactive')){
   await p.waitForTimeout(4000);
   const timing=await p.evaluate(()=>new Promise(resolve=>{let last=performance.now(),start=last;const frames=[];function tick(t){frames.push(t-last);last=t;if(t-start<8000)requestAnimationFrame(tick);else{frames.shift();frames.sort((a,b)=>a-b);resolve({medianMs:frames[Math.floor(frames.length*.5)],p95Ms:frames[Math.floor(frames.length*.95)],frames:frames.length})}}requestAnimationFrame(tick)}));

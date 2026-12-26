@@ -101,6 +101,10 @@ func verify() -> void:
 		var status:=marker.get_child(2) as Label3D
 		var side: float=spec[3]
 		check(heading.text==spec[1] and status.text==spec[2] and not heading.shaded and heading.font_size*heading.pixel_size>=.1,"Route sign has clear world-space direction and access status")
+		var header:=marker.get_node("SignHeader") as MeshInstance3D
+		var heading_bounds: AABB=heading.transform*heading.get_aabb()
+		var header_bounds: AABB=header.transform*header.get_aabb()
+		check(heading_bounds.position.y>=header_bounds.position.y+.005 and heading_bounds.end.y<=header_bounds.end.y-.005,"Directional glyphs stay fully over the dark contrast strip")
 		check(marker.global_basis.z.dot((arrival-marker.global_position).normalized())>.9 and marker.position.z<arrival.z,"Route sign faces the arriving player")
 		check(absf(marker.position.x)-board.mesh.size.x*.5>=1.12 and signf(marker.position.x)==side,"Sign stays outside the clear boardwalk")
 		check(mount.position.is_equal_approx(Vector3(side*1.15,1.0,7)) and mount.get_child_count()==0,"Visual upright continues the original end post without new collision")

@@ -99,12 +99,16 @@ if(partialStorageFailure&&(process.env.TEST_PROFILE||process.env.TEST_STORAGE_ST
  async function startupReadGuard(){
   // Earn state through real game input, then deliberately corrupt only this
   // test context's localStorage. No user profile or supplied save is loaded.
-  const caseKey='homicidal-tendencies-godot.case.v2',socialKey='homicidal-tendencies-godot.social.v1';
-  const keys=['case.v2','wetland.v1','social.v1','story.v1','relationships.v1','forensics.v1','controls.v1'].map(x=>'homicidal-tendencies-godot.'+x);
+  const caseKey='homicidal-tendencies-godot.case.v2',socialKey='homicidal-tendencies-godot.social.v1',finaleKey='homicidal-tendencies-godot.finale.v1',controlsKey='homicidal-tendencies-godot.controls.v1';
+  const initial=await state();
+  const progressSuffixes=['case.v2','wetland.v1','social.v1','story.v1','relationships.v1','forensics.v1'];
+  if(initial.finale)progressSuffixes.push('finale.v1');
+  const keys=[...progressSuffixes,'controls.v1'].map(x=>'homicidal-tendencies-godot.'+x);
   const bytes=()=>p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),keys);
-  const warning='STORAGE READ WARNING: Existing checkpoint could not be loaded: case (unreadable), social (unreadable). No investigation records have been replaced.';
+  const warning='STORAGE READ WARNING: Existing checkpoint could not be loaded: case (unreadable), social (unreadable)'+(initial.finale?', finale (unreadable)':'')+'. No investigation records have been replaced.';
   const retry='Retry loading investigation';
   const guardedChoices=[retry,'Settings and controls','About this preview','Inspect the Miami Metro cast','Start a fresh investigation'];
+  if(initial.choices.includes('How to investigate'))guardedChoices.push('How to investigate');
   async function guard(){
    const v=await until(v=>v.dialog==='HOMICIDAL TENDENCIES');
    assert(v.body.includes(warning),v.body);assert.deepEqual(v.choices,guardedChoices);assert.equal(v.player_active,false);
@@ -117,21 +121,23 @@ if(partialStorageFailure&&(process.env.TEST_PROFILE||process.env.TEST_STORAGE_ST
    assert.deepEqual(v.choices,['Keep current case','Start fresh case']);
   }
   async function reloadTitle(){await p.reload();await ready();return until(v=>v.dialog==='HOMICIDAL TENDENCIES');}
-  const initial=await state();assert.equal(initial.stage,0);assert.deepEqual(initial.evidence,[]);
+  assert.equal(initial.stage,0);assert.deepEqual(initial.evidence,[]);
   await choose(0);await p.keyboard.press('e');await until(v=>v.dialog.includes('PAGE 1'));
   await choose('Next page');await choose('Record document and close');
   const earned=await until(v=>v.evidence.includes('file')&&v.social.work_credits.includes('file'));
   await p.keyboard.press('Escape');await until(v=>v.dialog==='PAUSED');await choose('Main menu');await until(v=>v.dialog==='HOMICIDAL TENDENCIES');
   const original=await bytes();assert(JSON.parse(original[caseKey]).evidence.includes('file'));assert(JSON.parse(original[socialKey]).work_credits.includes('file'));
   const corrupt={...original,[caseKey]:JSON.stringify({...JSON.parse(original[caseKey]),stage:'synthetic invalid field'}),[socialKey]:JSON.stringify({...JSON.parse(original[socialKey]),version:999})};
-  async function fault(){await p.evaluate(({caseKey,socialKey,corrupt})=>{localStorage.setItem(caseKey,corrupt[caseKey]);localStorage.setItem(socialKey,corrupt[socialKey])},{caseKey,socialKey,corrupt});}
+  if(initial.finale)corrupt[finaleKey]=JSON.stringify({...initial.finale,version:999});
+  const faultKeys=[caseKey,socialKey,...(initial.finale?[finaleKey]:[])];
+  async function fault(){await p.evaluate(({faultKeys,corrupt})=>{for(const key of faultKeys)localStorage.setItem(key,corrupt[key])},{faultKeys,corrupt});}
   await fault();await reloadTitle();await guard();assert.deepEqual(await bytes(),corrupt);
   await shot('startup-read-guard');
   // Retry while corruption still exists must not unblock or replace bytes.
   await choose(retry);await guard();assert.deepEqual(await bytes(),corrupt);
   // Restore only the test context's previously earned originals, then
   // exercise the actual retry-read action (not a simulated progress update).
-  await p.evaluate(({caseKey,socialKey,original})=>{localStorage.setItem(caseKey,original[caseKey]);localStorage.setItem(socialKey,original[socialKey])},{caseKey,socialKey,original});
+  await p.evaluate(({faultKeys,original})=>{for(const key of faultKeys){if(original[key]===null)localStorage.removeItem(key);else localStorage.setItem(key,original[key]);}},{faultKeys,original});
   await choose(retry);
   const restored=await until(v=>v.dialog==='HOMICIDAL TENDENCIES'&&v.choices.includes('Continue case'));
   assert(!restored.body.includes('STORAGE READ WARNING'));assert.deepEqual(restored.evidence,earned.evidence);assert.deepEqual(restored.social,earned.social);assert.deepEqual(await bytes(),original);
@@ -144,12 +150,13 @@ if(partialStorageFailure&&(process.env.TEST_PROFILE||process.env.TEST_STORAGE_ST
   const fresh=await until(v=>v.dialog==='HOMICIDAL TENDENCIES'&&v.choices.includes('Begin case'));
   assert.equal(fresh.stage,0);assert.deepEqual(fresh.evidence,[]);assert.deepEqual(fresh.social.work_credits,[]);assert.equal(fresh.trust,2);assert(!fresh.body.includes('STORAGE READ WARNING'));
   const reset=await bytes();assert.equal(JSON.parse(reset[caseKey]).version,2);assert.deepEqual(JSON.parse(reset[caseKey]).evidence,[]);
-  assert.equal(JSON.parse(reset[socialKey]).version,1);assert.deepEqual(JSON.parse(reset[socialKey]).work_credits,[]);assert.equal(reset[keys[6]],original[keys[6]]);
-  for(const key of keys.slice(0,6))assert(typeof reset[key]==='string'&&reset[key].length>0,'Expected explicit fresh record '+key);
+  assert.equal(JSON.parse(reset[socialKey]).version,1);assert.deepEqual(JSON.parse(reset[socialKey]).work_credits,[]);assert.equal(reset[controlsKey],original[controlsKey]);
+  for(const suffix of progressSuffixes){const key='homicidal-tendencies-godot.'+suffix;assert(typeof reset[key]==='string'&&reset[key].length>0,'Expected explicit fresh record '+key);}
+  if(initial.finale)assert.deepEqual(JSON.parse(reset[finaleKey]),fresh.finale);
   await reloadTitle();const reloaded=await state();assert.equal(reloaded.stage,0);assert.deepEqual(reloaded.evidence,[]);assert.deepEqual(reloaded.social,fresh.social);
   assert(reloaded.choices.includes('Begin case')&&!reloaded.body.includes('STORAGE READ WARNING'));assert.deepEqual(await bytes(),reset);
   await shot('startup-read-confirmed-fresh-reloaded');
-  return {syntheticCheckpointCorruption:true,isolatedFreshContext:true,physicalInput:true,invalidCaseField:true,futureSocialVersion:true,noSilentOverwrite:true,retryWhileInvalidGuarded:true,restoredEarnedProgress:true,cancelPreservedCorruption:true,explicitFreshReset:true,controlsPreserved:true,reloadVerified:true,final:reloaded};
+  return {syntheticCheckpointCorruption:true,isolatedFreshContext:true,physicalInput:true,invalidCaseField:true,futureSocialVersion:true,futureFinaleVersion:!!initial.finale,noSilentOverwrite:true,retryWhileInvalidGuarded:true,restoredEarnedProgress:true,cancelPreservedCorruption:true,explicitFreshReset:true,controlsPreserved:true,reloadVerified:true,final:reloaded};
  }
  async function partialFailure(){
   const warning=/STORAGE WARNING: Could not save: social./i;

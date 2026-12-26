@@ -26,8 +26,8 @@ The numerical 20-category audit dated November 16 is historical. It predates mos
 4. Capture representative screenshots, compare against the intended visual target, check for noticeable regressions and measure meaningful storage/export changes. Document untested devices and limitations.
 5. Save verified source work in coherent commits; integration, release publication and broader story expansion are separate decisions. Existing published build remains unchanged until a verified release is authorized.
 
-No numerical claim of overall campaign completion is warranted without a defined final campaign scope and acceptance review.
-## Current first-slice release gate (December 23, sixteenth polish pass)
+The bounded fourth and final authored chapter, The Last Ledger, now has a defined completion gate. See [final chapter scope](FINAL-CHAPTER-PLAN.md). No numerical completion claim substitutes for tested routes and owner/device acceptance.
+## Historical first-slice release gate (December 23, sixteenth polish pass)
 
 - Existing authored campaign: functionally finishable in Chromium through Missing Sample and Mile Nine, both Second Signature endings, with earned browser saves/reloads. Optional R3 and correction/aftermath tested via actual input and earned checkpoint; no new case authored.
 - Existing mechanics and persistence: native suites, browser control/reload, keyboard look and explicit fresh case reset verified. Compact 150% workbench and cast gallery tested. Partial-write recovery and protection against overwriting unreadable existing checkpoints passed isolated browser recovery tests. WebKit functional keyboard fallback works but engine framebuffer errors remain; use Chromium.

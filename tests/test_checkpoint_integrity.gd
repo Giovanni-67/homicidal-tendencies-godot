@@ -6,6 +6,7 @@ const WetlandState = preload("res://scripts/wetland_state.gd")
 const SocialState = preload("res://scripts/social_state.gd")
 const Relationships = preload("res://scripts/relationship_state.gd")
 const Settings = preload("res://scripts/game_settings.gd")
+const FinaleState = preload("res://scripts/finale_state.gd")
 
 var failures := 0
 
@@ -24,13 +25,15 @@ func _initialize() -> void:
 	var field := WetlandState.new()
 	var social := SocialState.new()
 	var relationships := Relationships.new()
+	var finale := FinaleState.new()
 	var cases := [
 		[case_state, case_state.collect.bind("file")],
 		[story, story.collect.bind("callback")],
 		[lab, lab.add.bind("photos")],
 		[field, field.collect.bind("field_lead")],
 		[social, social.credit_work.bind("file")],
-		[relationships, relationships.respond.bind("batista:custody",true)]
+		[relationships, relationships.respond.bind("batista:custody",true)],
+		[finale, finale.start.bind(true)]
 	]
 	for i in range(cases.size()):
 		var state = cases[i][0]
@@ -148,6 +151,7 @@ func verify_fresh_reset(folder: String) -> void:
 	game.story.collect("callback")
 	game.forensics.add("photos")
 	game.relationships.respond("batista:custody",true)
+	game.finale.start(true);game.finale.collect("referral")
 	game.social.credit_work("file")
 	game.social.observe_action(4)
 	game.social.forensic_result("returned")
@@ -165,11 +169,11 @@ func verify_fresh_reset(folder: String) -> void:
 	game.forensic_context=true
 	game.hint_tier=2
 
-	var before := [game.state,game.wetland,game.story,game.forensics,game.relationships,game.social]
+	var before := [game.state,game.wetland,game.story,game.forensics,game.relationships,game.social,game.finale]
 	for i in range(before.size()):
 		check(before[i].save_to(folder+"/fresh-"+str(i)+".json"),"Pre-restart progressed record "+str(i))
 	game.reset_case_records()
-	var after := [game.state,game.wetland,game.story,game.forensics,game.relationships,game.social]
+	var after := [game.state,game.wetland,game.story,game.forensics,game.relationships,game.social,game.finale]
 	for i in range(after.size()):
 		var path := folder+"/fresh-"+str(i)+".json"
 		var progressed := FileAccess.get_file_as_string(path)
@@ -182,7 +186,7 @@ func verify_fresh_reset(folder: String) -> void:
 		check(loaded.load_from(path) and loaded.save_to(path) and FileAccess.get_file_as_string(path)==reset,"Fresh record round trips "+str(i))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	check(game.observer.record==game.social and game.observer.case_state==game.state and game.observer.previous_serial==9,"Observer rebound without replaying stale player action")
-	check(game.story_flow.state==game.story and game.reactions.record==game.relationships,"Controllers rebound to current records")
+	check(game.story_flow.state==game.story and game.reactions.record==game.relationships and game.finale_flow.state==game.finale,"Controllers rebound to current records")
 	check(not game.question_announced and game.social_save_elapsed==0 and game.offer_elapsed==0 and not game.forensic_context and game.hint_tier==0,"Transient case context reset")
 	check(game.social.credit_work("file"),"Previously completed work earns credit in fresh case")
 	check(game.settings==settings and settings.bindings.interact==KEY_F and is_equal_approx(settings.text_scale,1.5) and FileAccess.get_file_as_string(controls)==saved_controls,"Fresh-case reset keeps chosen controls and settings")
@@ -237,7 +241,7 @@ func verify_partial_reset_storage(game, folder: String) -> void:
 	var lab := ForensicState.new()
 	var related := Relationships.new()
 	check(lab.load_from(prefix+"forensics.json") and lab.rejected and loaded_social.load_from(social_path) and loaded_social.forensic_events==["returned"] and related.load_from(prefix+"relationships.json") and related.responses.size()==2,"Reload agrees with reconciled same-session state")
-	for name in ["case","wetland","story","relationships","forensics","social"]:
+	for name in ["case","wetland","story","relationships","forensics","social","finale"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(prefix+name+".json"))
 
 
@@ -286,6 +290,6 @@ func verify_guarded_checkpoint_load(folder: String) -> void:
 	check(game.settings==preferences and game.checkpoint_read_failures.is_empty(),"Only explicit fresh approval clears the guard while retaining preferences")
 	check(game.write_case_snapshot(prefix),"Confirmed fresh snapshot may replace existing records")
 	check(game.load_checkpoint_records(prefix) and game.state.stage==0 and game.wetland.evidence.is_empty(),"Explicit fresh replacement reloads as defaults")
-	for name in ["case","wetland","story","relationships","forensics","social"]:
+	for name in ["case","wetland","story","relationships","forensics","social","finale"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(prefix+name+".json"))
 	game.free()

@@ -133,14 +133,26 @@ func repair() -> void:
 func reflection() -> void:
 	if "batista" not in state.reactions or "rita" not in state.reactions:
 		panel("PERSONAL NOTES / UNFINISHED EVENING","The encounter ended, but its consequences haven't. Speak to Batista at Metro and Rita at home before deciding what this evening meant.",[choice("Leave personal notes",host.close_panel)]);return
-	state.finish();var saved:=save()
+	# Finish and persist only on the first earned epilogue. Later review is
+	# read-only; failed storage has its own explicit retry in Pause/title.
+	if not state.ended:
+		state.finish()
+		save()
+	show_completed_ending()
+
+func show_completed_ending(from_title: bool=false) -> void:
+	if not state.ended:return
+	var storage_notice: String = host.reset_storage_notice() if host.has_method("reset_storage_notice") else ""
 	var text="DEXTER / "+ending_title()+"\n\n"
 	text+=Lines.text("dexter_end_record")+"\n\n"+Lines.text("harry_end_record") if state.outcome=="record" else Lines.text("dexter_end_debt")+"\n\n"+Lines.text("harry_end_debt")
 	if state.repaired:text+="\n\n"+Lines.text("dexter_repaired")
-	text+="\n\nFIRST STORY LOOP COMPLETE\nMissing Sample and Mile Nine remain resolved."
-	if saved:text+=" Your decision, preparation and reactions are saved on this browser/device."
-	text+=" You may revisit characters; a fresh investigation resets the story."
-	panel("EPILOGUE / "+ending_title(),text,[choice("Close the notebook for tonight",host.close_panel),choice("Review story evidence",notebook)])
+	text+="\n\nCHAPTER THREE COMPLETE\nThe Missing Sample: filed\nMile Nine: filed\nThe Second Signature: complete"
+	if save_warning.is_empty() and storage_notice.is_empty():text+="\nYour decision, preparation and reactions are saved on this browser/device."
+	else:text+="\nSAVE NOT CONFIRMED - completion remains in this session. Retry saving before closing."
+	text+="\nYou may revisit characters; a fresh investigation resets the story."+storage_notice
+	var choices := [choice("Back to title",host.show_main_menu)] if from_title else [choice("Close the notebook for tonight",host.close_panel),choice("Review story evidence",notebook),choice("Return to title",host.show_main_menu)]
+	if not from_title and host.has_method("start_finale") and not host.campaign_completed():choices.append(choice("Continue The Last Ledger",host.start_finale))
+	panel("EPILOGUE / "+ending_title(),text,choices)
 func hint(tier: int) -> String:
 	if state.ended:
 		if state.outcome=="record":return Lines.text("harry_story_1")
