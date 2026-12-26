@@ -46,3 +46,4 @@ func _ready() -> void:
 		luminaire("QuayGlow%d"%i,Vector3(x,2.65,1.35),Color("dfbb87"),1.1,5.5)
 	luminaire("MoonGlow",Vector3(4,4,-4),Color("8baec7"),1.6,15)
 	view("HarborCamera",Vector3(-4.8,2.35,7.7),Vector3(1.45,.82,-3.5),Color("27394d"),Color("9db4cf"))
+	view("BoatCamera",Vector3(4.7,1.8,-.9),Vector3(-4,.2,-11),Color("27394d"),Color("9db4cf"))

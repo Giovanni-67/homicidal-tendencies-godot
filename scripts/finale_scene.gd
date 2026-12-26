@@ -44,7 +44,8 @@ func _ready() -> void:
 	var shadow_shape:=tone(Color("30464a"))
 	var oval:=SphereMesh.new()
 	oval.radius=.5;oval.height=1.0
-	shape("CoveredFigure",oval,Vector3(0,1.12,-.10),shadow_shape,Vector3(1.58,.30,.57))
+	shape("CoveredFigure",oval,Vector3(.21,1.12,-.10),shadow_shape,Vector3(1.48,.30,.57))
+	shape("FigureHead",oval,Vector3(-.70,1.13,-.10),tone(Color("9b9890")),Vector3(.30,.30,.28))
 	var veil:=surface("FrostedStagePanel",Vector3(1.4,2.6,.02),Vector3(.75,1.4,-2.75),curtain)
 	veil.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pool:=luminaire("OverheadPool",Vector3(0,2.9,-.3),Color("e1dfcd"),2.3,7.5)

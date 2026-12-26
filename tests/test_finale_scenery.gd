@@ -31,10 +31,14 @@ func verify() -> void:
 		if spec[1]=="FinaleCamera":
 			var panel:=stage.get_node_or_null("FrostedStagePanel") as MeshInstance3D
 			check(panel!=null and panel.material_override is StandardMaterial3D and panel.material_override.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA,"Finale has the translucent scenic panel")
-			check(stage.get_node_or_null("CoveredFigure") is MeshInstance3D,"Finale contains only a static abstract figure")
+			check(stage.get_node_or_null("CoveredFigure") is MeshInstance3D and stage.get_node_or_null("FigureHead") is MeshInstance3D,"Finale contains only a static abstract figure")
 		else:
 			check(stage.get_node_or_null("Water")!=null and stage.get_node_or_null("Quayside")!=null,"Harbor stage has both water and dock")
 			check(stage.get_node_or_null("ClosedStoryProp")==null,"Ordinary harbor arrival has no body or bag prop")
+			var boat_camera:=stage.get_node_or_null("BoatCamera") as Camera3D
+			check(boat_camera!=null and boat_camera.position.distance_to(camera.position)>3.0,"Boarding switches to a separate scenic viewpoint")
+			if boat_camera!=null:
+				check(not boat_camera.is_position_behind(Vector3(3,2,-20)),"Boat view looks outward to the skyline")
 		for child in stage.get_children():
 			check(child is MeshInstance3D or child is Light3D or child is Camera3D,"Scenic stage is static and contains no gameplay nodes")
 		check(stage.get_node_or_null("Player")==null,"Scene does not create controls or travel")
