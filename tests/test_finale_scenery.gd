@@ -34,6 +34,13 @@ func verify() -> void:
 			check(stage.get_node_or_null("CoveredFigure") is MeshInstance3D and stage.get_node_or_null("FigureHead") is MeshInstance3D,"Finale contains only a static abstract figure")
 		else:
 			check(stage.get_node_or_null("Water")!=null and stage.get_node_or_null("Quayside")!=null,"Harbor stage has both water and dock")
+			var water:=stage.get_node_or_null("Water") as MeshInstance3D
+			check(water!=null and water.material_override is ShaderMaterial,"Harbor uses one procedural ripple material on its original water surface")
+			check(stage.get_node_or_null("WaterGlint0")==null,"Reflected glints replace separate flat line meshes")
+			if water!=null and water.material_override is ShaderMaterial:
+				var code:String=water.material_override.shader.code
+				check("TIME" in code and "NORMAL" in code and "EMISSION" in code,"Water material contains moving normal and reflected-light detail")
+				check("hint_screen_texture" not in code and "hint_depth_texture" not in code and "ALPHA" not in code,"Water stays opaque without screen/depth texture passes")
 			check(stage.get_node_or_null("ClosedStoryProp")==null,"Ordinary harbor arrival has no body or bag prop")
 			var boat_camera:=stage.get_node_or_null("BoatCamera") as Camera3D
 			check(boat_camera!=null and boat_camera.position.distance_to(camera.position)>3.0,"Boarding switches to a separate scenic viewpoint")

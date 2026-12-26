@@ -3,7 +3,8 @@ extends "res://scripts/scenic_stage.gd"
 ## Static scenic staging only: no vehicle handling, routes, or disposal.
 
 func _ready() -> void:
-	var water:=tone(Color("1a4352"),.48)
+	var water:=ShaderMaterial.new()
+	water.shader=preload("res://assets/materials/polish/harbor_water.gdshader")
 	var palette=preload("res://scripts/surface_palette.gd")
 	var dock: Material=palette.surface("terrazzo",Color("59676e"))
 	var trim:=tone(Color("71868b"))
@@ -16,9 +17,6 @@ func _ready() -> void:
 	warm.emission=Color("ddbd92")
 	warm.emission_energy_multiplier=.5
 	surface("Water",Vector3(55,.05,55),Vector3(0,-.1,-9),water)
-	for i in range(16):
-		var offset: float=sin(float(i)*2.4)*7.0
-		surface("WaterGlint%d"%i,Vector3(1.4+float(i%4)*.5,.012,.065),Vector3(offset,-.061,-2.0-float(i)*1.15),trim)
 	surface("Quayside",Vector3(20,.55,5.4),Vector3(-5,-.18,4.0),dock)
 	surface("DockEdge",Vector3(20,.14,.16),Vector3(-5,.1,1.28),trim)
 	for i in range(8):
