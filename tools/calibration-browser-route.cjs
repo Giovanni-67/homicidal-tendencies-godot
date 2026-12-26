@@ -18,9 +18,12 @@ module.exports=async({p,state,pick,go,turn,shot,out,settings150})=>{
   await aim();await p.waitForTimeout(350);await aim();await p.keyboard.press('e');
   await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).workstation?.tab==='records');
   await p.waitForFunction(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).workstation?.controls?.calibration_review?.enabled);
+  // Wait for deferred Godot container layout, as in the existing compact lab route.
+  await p.waitForTimeout(350);
   const [x,y,w,h]=(await state()).workstation.controls.calibration_review.rect,canvas=await p.locator('canvas').boundingBox();
   const px=canvas.x+(x+w/2)*canvas.width/1440,py=canvas.y+(y+h/2)*canvas.height/900;
-  assert(px>=canvas.x&&px<=canvas.x+canvas.width&&py>=canvas.y&&py<=canvas.y+canvas.height,'Optional action must be on-screen');
+  assert(w>80&&h>25&&px>=canvas.x&&px<=canvas.x+canvas.width&&py>=canvas.y&&py<=canvas.y+canvas.height,'Optional action must be on-screen');
+  console.log('Calibration action logical rect',x,y,w,h,'CSS click',px,py);
   await p.mouse.click(px,py);turn.pointerAt(px,py);await waitDialog('CALIBRATION REVIEW / ARCHIVE QUERY');
  };
  await enter();await computer();const before=await oldRecords();await shot('archive-query-150');
