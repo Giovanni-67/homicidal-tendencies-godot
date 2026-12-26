@@ -56,6 +56,7 @@ func verify_location_directory(game: Node) -> void:
 	game.playing=true
 	game.show_pause()
 	check("Location directory" in game.visible_choices,"Pause offers an optional location directory")
+	check("How to investigate" in game.visible_choices,"Pause exposes the investigation guide without returning to title")
 	if not ("Location directory" in game.visible_choices):
 		game.settings.text_scale=scale_before
 		game.playing=false
@@ -407,6 +408,66 @@ func verify() -> void:
 	game.show_settings()
 	game._input(escape_key())
 	check(game.active_dialog == "HOMICIDAL TENDENCIES","Settings return to title after leaving the paused case")
+	check("How to investigate" in game.visible_choices,"Title exposes a first-time investigation guide")
+	# The title and Pause share one spoiler-free, optional guide reader.
+	# Capture durable and in-memory records so simply reading cannot alter play.
+	var guide_files: Dictionary={}
+	for name in ["case.json","wetland.json","social.json","story.json","relationships.json","forensics.json","controls.cfg"]:
+		var path: String="user://"+name
+		guide_files[path]=[FileAccess.file_exists(path),FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()]
+	var guide_progress:=JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.wetland.record(),game.social.record(),game.story.record(),game.relationships.record(),game.forensics.record()])
+	var guide_position: Vector3=game.player.position
+	var guide_location: String=game.location
+	var guide_scale: float=game.settings.text_scale
+	var guide_hints: bool=game.settings.hints_enabled
+	game.settings.text_scale=1.5
+	game.settings.hints_enabled=false
+	game.show_main_menu()
+	check(game.visible_choices[0] in ["Begin case","Continue case"],"Guide does not displace the primary title action")
+	for i in game.visible_choices.find("How to investigate"):
+		await press_physical_key(KEY_TAB)
+	check(root.gui_get_focus_owner() is Button and root.gui_get_focus_owner().text=="How to investigate","Title guide is reachable by keyboard")
+	await press_physical_key(KEY_ENTER)
+	for i in range(3):await process_frame
+	check(game.active_dialog=="HOW TO INVESTIGATE" and game.visible_choices==["Back to title"] and not game.player.active and not game.playing,"Title guide is a read-only reader with a single return action")
+	check("[%s] inspects" % game.settings.key_label("interact") in game.visible_body and "[%s] opens the notebook" % game.settings.key_label("notebook") in game.visible_body,"Guide follows remapped inspect and notebook controls")
+	check("final record action" in game.visible_body and "Compare the collected sources" in game.visible_body and "correction options" in game.visible_body and "guidance is off" in game.visible_body,"Guide teaches collection, comparison, recovery and the current hint setting")
+	for secret in ["Q442","R3","CHAIN OF CUSTODY","The Second Signature","Mile Nine","clerical error","Quinn"]:
+		check(not (secret in game.visible_body),"First-time guide does not reveal case facts or later content: "+secret)
+	var guide_reader: ScrollContainer=game.modal.get_child(0)
+	var guide_column: VBoxContainer=guide_reader.get_child(0)
+	check(guide_reader.scroll_vertical==0 and guide_column.size.x<=guide_reader.size.x+1.0 and guide_column.get_child(1).get_theme_font_size("font_size")==30,"Guide fits at 150 percent and starts at the heading")
+	if guide_reader.get_v_scroll_bar().max_value>guide_reader.get_v_scroll_bar().page:
+		await press_physical_key(KEY_PAGEDOWN)
+		check(guide_reader.scroll_vertical>0,"Page Down scrolls guidance without selecting a choice")
+		await press_physical_key(KEY_HOME)
+		check(guide_reader.scroll_vertical==0,"Home returns the guide to its heading")
+	await press_physical_key(KEY_ESCAPE)
+	check(game.active_dialog=="HOMICIDAL TENDENCIES" and not game.playing,"Esc returns the title guide to title")
+	choose(game,"How to investigate")
+	choose(game,"Back to title")
+	check(game.active_dialog=="HOMICIDAL TENDENCIES","Explicit title guide Back also returns to title")
+	game.settings.hints_enabled=true
+	game.playing=true
+	game.show_pause()
+	check(game.visible_choices.slice(0,4)==["Resume","Settings","Notebook","Main menu"],"Guide preserves original Pause action ordering")
+	for i in game.visible_choices.find("How to investigate"):
+		await press_physical_key(KEY_TAB)
+	await press_physical_key(KEY_ENTER)
+	check(game.active_dialog=="HOW TO INVESTIGATE" and game.visible_choices==["Back to pause"] and not game.player.active and game.audio.menu_paused(),"Pause guide stays paused and exposes only its return")
+	check("[%s] Ask Dad" % game.settings.key_label("hint") in game.visible_body and not game.audio.voice.playing,"Enabled help is listed with current binding; guide never starts dialogue")
+	await press_physical_key(KEY_ESCAPE)
+	check(game.active_dialog=="PAUSED" and not game.player.active,"Esc returns the in-game guide to Pause")
+	choose(game,"How to investigate")
+	choose(game,"Back to pause")
+	check(game.active_dialog=="PAUSED" and not game.player.active,"Explicit in-game Back also returns to Pause")
+	check(game.location==guide_location and game.player.position.is_equal_approx(guide_position),"Reading help never moves the player or changes location")
+	check(guide_progress==JSON.stringify([game.state.stage,game.state.evidence,game.state.comparisons,game.state.accused,game.state.corrected,game.state.trust,game.wetland.record(),game.social.record(),game.story.record(),game.relationships.record(),game.forensics.record()]),"Reading guide never changes investigation records")
+	for path in guide_files:
+		check(guide_files[path]==[FileAccess.file_exists(path),FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()],"Guide never writes "+path)
+	game.settings.text_scale=guide_scale
+	game.settings.hints_enabled=guide_hints
+	game.show_main_menu()
 	# Space is a documented speech skip, not an investigation decision.
 	# Exercise actual GUI key events, not calls to the choice callback.
 	var selected: Array[int]=[0]
