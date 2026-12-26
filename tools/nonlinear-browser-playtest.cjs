@@ -11,6 +11,13 @@ const resumePrivateEnding=process.argv.includes('--resume-private-ending');
 const finaleOfficial=process.argv.includes('--resume-finale-official'),finaleDark=process.argv.includes('--resume-finale-dark');
 const resumeFinale=finaleOfficial||finaleDark;
 const resumeCourtReview=process.argv.includes('--resume-court-review');
+const resumeApartmentVisual=process.argv.includes('--resume-apartment-visual');
+if(resumeApartmentVisual){
+ const allowed=new Set(['--serve-local','--resume-apartment-visual']);
+ if(process.argv.slice(2).some(x=>!allowed.has(x))||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!/^\d{1,5}$/.test(process.env.TEST_PORT||'')||Number(process.env.TEST_PORT)<1||Number(process.env.TEST_PORT)>65535||!process.argv.includes('--serve-local')){
+  console.error('Apartment visual acceptance requires an earned local chapter-three checkpoint and matching local origin.');process.exit(2);
+ }
+}
 if(resumeCourtReview){
  const allowed=new Set(['--serve-local','--resume-court-review']);
  if(process.argv.slice(2).some(x=>!allowed.has(x))||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!/^\d{1,5}$/.test(process.env.TEST_PORT||'')||Number(process.env.TEST_PORT)<1||Number(process.env.TEST_PORT)>65535||!process.argv.includes('--serve-local')){
@@ -269,6 +276,18 @@ let local;try{
  if(process.argv.includes("--dialogue-continuity"))await require("./audio-browser-route.cjs").installContinuityProbe(p);
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
+ if(resumeApartmentVisual){
+  const start=await state(),bytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(bytes),companion=path.dirname(process.env.TEST_STORAGE_STATE);
+  assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Apartment checkpoint origin must match TEST_PORT');
+  assert.equal(path.basename(process.env.TEST_STORAGE_STATE),'chapter-three-completed-checkpoint.json');
+  const result=JSON.parse(await fs.readFile(path.join(companion,'result.json'),'utf8')),campaign=JSON.parse(await fs.readFile(path.join(companion,'campaign-progress.json'),'utf8'));
+  assert(result.physicalInput&&campaign.complete&&result.final.story.ended&&result.final.wetland.completed);
+  assert.equal(start.stage,5);assert(start.story.ended&&!start.finale.started);
+  await require('./apartment-lamp-browser-route.cjs')({p,c,state,pick,go,turn,shot,out});
+  assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);
+  await fs.writeFile(path.join(out,'result.json'),JSON.stringify({physicalInput:true,caseProgressInjectedByRoute:false,checkpointSha256:require('node:crypto').createHash('sha256').update(bytes).digest('hex'),errors,logs,final:await state()},null,2));
+  console.log('EARNED APARTMENT LAMP VISUAL / INPUT / RELOAD PASS');return;
+ }
  if(resumeCourtReview){
   const initial=await state(),bytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(bytes),companion=path.dirname(process.env.TEST_STORAGE_STATE);
   assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Court review checkpoint origin must match TEST_PORT');
