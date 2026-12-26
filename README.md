@@ -14,13 +14,14 @@ See the [development roadmap and release gates](docs/ROADMAP.md) for the origina
 
 - First- and third-person movement, crouch view, collision-limited corner peeking and camera obstruction checks.
 - Interactive R3 laboratory addendum: focused microscopy, rotatable specimen examination, photographic comparisons and computer reports, with recoverable mistakes and persistent colleague reactions. [Forensic gameplay and verification](docs/MILESTONE-7.md).
+- Optional Calibration Review: after filing Missing Sample, visit the existing Metro laboratory computer and choose **Case records → Optional calibration archive review**. Transcribe the matching bench identifier from three fictional records, compare the discrepancy and file a limited finding in the notebook. This independent record never changes the main case or ending.
 - Reach- and occlusion-checked contextual interactions and a readable two-page case file.
 - Dexter as the playable character; Debra, Masuka, Doakes, Batista, Matthews, Quinn and Lundy in the precinct, with Rita at home. Main-menu primary/supporting galleries show all ten profiles.
 - Lundy fills the planned investigative authority role; Matthews remains department command. Maria LaGuerta is excluded.
 - Contextual conversations, evidence comparison, notebook deductions and recoverable wrong accusations.
 - The Second Signature: compare an omitted witness signature and conflicting accounts, prepare at home, choose a witnessed or private Quinn interview, and return to Batista and Rita. Put testimony on record or retain private leverage; a late correction can repair harm without erasing the decision.
 - The Last Ledger: physical source collection, an abstract untimed observation challenge, evidence comparison, distinct official and private-consequence decisions, an original official-route courtroom aftermath, checkpointed conclusion and read-only ending review. [Final chapter scope and verification](docs/FINAL-CHAPTER-PLAN.md).
-- Seven separate investigation records, distinct settings persistence, explicit key swaps, text-size and mouse sensitivity/inversion controls, and safe recovery from unreadable or unavailable checkpoint storage.
+- Seven campaign/laboratory investigation records plus one independent optional Calibration Review record, distinct settings persistence, explicit key swaps, text-size and mouse sensitivity/inversion controls, and safe recovery from unreadable or unavailable checkpoint storage.
 - An evidence-gated trip to Mile Nine: examine a cooler tag, survey log and optional field observations, compare records, recover from an unsupported field claim, and report back to Batista. The original case outcome stays intact.
 - A closed-bank patrol encounter with actual shrub cover, an unobserved approach or a recoverable supervised inspection. Compressed ambient sound has a saved volume/mute setting.
 - Optional tiered Harry guidance on request: a physical, fading memory beside Dexter with contextual subtitles, safe placement and no blocking collider.

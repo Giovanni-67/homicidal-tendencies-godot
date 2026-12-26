@@ -16,7 +16,7 @@ TESTS = (
     "test_stealth", "test_wetland", "test_batching", "test_story", "test_reactive",
     "test_layout", "test_forensics", "test_audio", "test_polish_controls",
     "test_ui_polish", "test_audio_polish", "test_lab_set", "test_mission_status",
-    "test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery",
+    "test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery", "test_calibration",
 )
 ASSETS = (
     "verify_assets.py", "verify_prop_assets.py", "verify_cast_assets.py",
@@ -29,13 +29,13 @@ GROUPS = {
     "room": {"test_environment", "test_props", "test_collision", "test_batching",
              "test_layout", "test_lab_set", "test_finale_host"},
     "field": {"test_wetland", "test_collision", "test_environment", "test_mission_status"},
-    "lab": {"test_forensics", "test_ui_polish", "test_mission_status", "test_checkpoint_integrity"},
+    "lab": {"test_forensics", "test_ui_polish", "test_mission_status", "test_checkpoint_integrity", "test_calibration"},
     "state": {"test_rules", "test_checkpoint_integrity", "test_persistence",
-              "test_story", "test_reactive", "test_mission_status", "test_forensics",
+              "test_story", "test_reactive", "test_mission_status", "test_forensics", "test_calibration",
               "test_finale_state", "test_finale_flow", "test_finale_host"},
     "controls": {"test_rules", "test_persistence", "test_checkpoint_integrity",
                  "test_polish_controls", "test_ui_polish", "test_collision", "test_finale_host"},
-    "finale": {"test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery",
+    "finale": {"test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery", "test_calibration",
                "test_story", "test_checkpoint_integrity", "test_mission_status", "test_ui_polish"},
 }
 # Explicit mappings are conservative. New, central or unknown code receives
@@ -45,7 +45,7 @@ SCRIPT_GROUPS = {
     "audio_director.gd": "audio", "voice_lines.gd": "audio",
     "room_kit.gd": "room", "office.gd": "room", "apartment.gd": "room",
     "wetland.gd": "field", "wetland_state.gd": "state",
-    "forensic_workspace.gd": "lab", "forensic_state.gd": "state",
+    "forensic_workspace.gd": "lab", "forensic_state.gd": "state", "calibration_state.gd": "state", "calibration_flow.gd": "lab",
     "case_state.gd": "state", "story_state.gd": "state", "story_flow.gd": "state",
     "social_state.gd": "state", "relationship_state.gd": "state",
     "reactive_conversations.gd": "state", "checkpoint_io.gd": "state",
