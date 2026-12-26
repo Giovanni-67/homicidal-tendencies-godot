@@ -70,7 +70,13 @@ module.exports=async function({p,c,state,choose,pick,go,turn,npc,doc,shot,out}){
   assert(final.story.reactions.includes('batista')&&final.story.reactions.includes('rita'));
   await c.storageState({path:path.join(out,'private-ending-checkpoint.json')});
  }
- await choose(0);await location('apartment');
+ // Chapter three is not the final game once The Last Ledger exists. Record
+ // its genuine completed checkpoint, and revisit rather than starting the
+ // next chapter inadvertently through a changed title primary action.
+ if(process.argv.includes('--full-campaign'))await c.storageState({path:path.join(out,'chapter-three-completed-checkpoint.json')});
+ if((await state()).choices.includes('Revisit prior investigation'))await pick('Revisit prior investigation');
+ else await choose(0);
+ await location('apartment');
  if(process.argv.includes('--profile-story')){
   await p.waitForTimeout(3000);const timing=await p.evaluate(()=>new Promise(resolve=>{let previous=performance.now(),start=previous;const frames=[];function tick(t){frames.push(t-previous);previous=t;if(t-start<5000)requestAnimationFrame(tick);else{frames.shift();frames.sort((a,b)=>a-b);resolve({medianMs:frames[Math.floor(frames.length*.5)],p95Ms:frames[Math.floor(frames.length*.95)],frames:frames.length})}}requestAnimationFrame(tick)}));
   await require('node:fs/promises').writeFile(path.join(out,'performance.json'),JSON.stringify({timing,state:await state(),browser:c.browser().version(),viewport:p.viewportSize()},null,2));

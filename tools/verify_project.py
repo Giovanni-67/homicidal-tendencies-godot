@@ -16,6 +16,7 @@ TESTS = (
     "test_stealth", "test_wetland", "test_batching", "test_story", "test_reactive",
     "test_layout", "test_forensics", "test_audio", "test_polish_controls",
     "test_ui_polish", "test_audio_polish", "test_lab_set", "test_mission_status",
+    "test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host",
 )
 ASSETS = (
     "verify_assets.py", "verify_prop_assets.py", "verify_cast_assets.py",
@@ -24,15 +25,18 @@ ASSETS = (
 )
 GROUPS = {
     "cast": {"test_cast", "test_lineup", "test_reactive", "test_ui_polish"},
-    "audio": {"test_audio", "test_audio_polish", "test_ui_polish"},
+    "audio": {"test_audio", "test_audio_polish", "test_ui_polish", "test_finale_host"},
     "room": {"test_environment", "test_props", "test_collision", "test_batching",
-             "test_layout", "test_lab_set"},
+             "test_layout", "test_lab_set", "test_finale_host"},
     "field": {"test_wetland", "test_collision", "test_environment", "test_mission_status"},
     "lab": {"test_forensics", "test_ui_polish", "test_mission_status", "test_checkpoint_integrity"},
     "state": {"test_rules", "test_checkpoint_integrity", "test_persistence",
-              "test_story", "test_reactive", "test_mission_status", "test_forensics"},
+              "test_story", "test_reactive", "test_mission_status", "test_forensics",
+              "test_finale_state", "test_finale_flow", "test_finale_host"},
     "controls": {"test_rules", "test_persistence", "test_checkpoint_integrity",
-                 "test_polish_controls", "test_ui_polish", "test_collision"},
+                 "test_polish_controls", "test_ui_polish", "test_collision", "test_finale_host"},
+    "finale": {"test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host",
+               "test_story", "test_checkpoint_integrity", "test_mission_status", "test_ui_polish"},
 }
 # Explicit mappings are conservative. New, central or unknown code receives
 # the entire native suite, not an accidental no-test result.
@@ -46,6 +50,8 @@ SCRIPT_GROUPS = {
     "social_state.gd": "state", "relationship_state.gd": "state",
     "reactive_conversations.gd": "state", "checkpoint_io.gd": "state",
     "game_settings.gd": "controls", "player.gd": "controls",
+    "finale_state.gd": "finale", "finale_flow.gd": "finale", "finale_scene.gd": "finale",
+    "harbor_epilogue_scene.gd": "finale", "scenic_stage.gd": "finale",
 }
 GENERATED = (".godot/", "exports/", ".playtest/", ".stealth-playtest/",
              "art-source/cast/prepared-textures/", "art-source/cast/unused-prepared-textures/")

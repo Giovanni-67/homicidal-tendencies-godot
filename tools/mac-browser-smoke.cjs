@@ -126,6 +126,12 @@ function getPlaywright() {
     assert.equal((await readState()).stage,0);
     info.webGL2=await page.evaluate(()=>!!document.querySelector('canvas')?.getContext('webgl2'));
     assert.equal(info.webGL2,true,'Game canvas must use WebGL2');
+    step='title investigation guide';
+    const guideBefore=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')).map(k=>[k,localStorage.getItem(k)])));
+    await choose('How to investigate');await waitDialog('HOW TO INVESTIGATE');
+    assert.deepEqual((await readState()).choices,['Back to title']);assert.equal((await readState()).player_active,false);
+    await page.keyboard.press('Escape');await waitDialog('HOMICIDAL TENDENCIES');
+    assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')).map(k=>[k,localStorage.getItem(k)]))),guideBefore,'Title guide does not write records');
     await choose('Settings and controls'); await waitDialog('SETTINGS');
     await choose('Text size: cycle 100-150%');await waitBody('Text: 110%');
     for(const percent of [120,130,140,150]){
@@ -311,6 +317,15 @@ function getPlaywright() {
     assert.deepEqual(afterDirectory.evidence,beforeDirectory.evidence);
     assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')).map(k=>[k,localStorage.getItem(k)]))),storageBeforeDirectory,'Directory does not write progress or preferences');
     info.checks.push('Compact location directory opens at 150% text, scrolls, returns to Pause with Escape, and leaves position and saved records unchanged.');
+    step='pause investigation guide at compact text';
+    await choose('How to investigate');await waitDialog('HOW TO INVESTIGATE');
+    assert.deepEqual((await readState()).choices,['Back to pause']);
+    assert.equal((await readState()).player_active,false);
+    await page.keyboard.press('PageDown');await page.keyboard.press('Home');await shot('06c-investigation-guide-150');
+    await page.keyboard.press('Escape');await waitDialog('PAUSED');
+    assert.equal((await readState()).player_active,false);
+    assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')).map(k=>[k,localStorage.getItem(k)]))),storageBeforeDirectory,'Pause guide does not write records');
+    info.checks.push('Investigation guide returns to title or Pause, remains non-playing, and preserves saved progress.');
     await unchangedLook('l');await unchangedLook('ArrowUp');
     info.input.modalLookSuppressed=true;
     // Arrow navigation may have moved menu focus while the camera remained
