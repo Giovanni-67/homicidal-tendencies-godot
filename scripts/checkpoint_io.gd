@@ -23,6 +23,19 @@ static func record_presence(path: String, web_key: String="", native_fallback: b
 	if FileAccess.get_open_error()==ERR_FILE_NOT_FOUND and not FileAccess.file_exists(path) and not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path)):return "missing"
 	return "unavailable"
 
+# Web optional records use the same explicit string sentinel as the core
+# checkpoint writers, plus exact readback. JavaScript booleans have not been
+# reliable confirmation at this bridge boundary. Read first: a denied read
+# must never turn an existing unknown record into a new overwrite.
+# LocalStorage setItem is atomic; a failed confirmation never removes a key
+# or rolls back an independently changed value in another browser context.
+static func web_write_verified_script(key: String, serialized: String) -> String:
+	return "(()=>{try{const key="+JSON.stringify(key)+",value="+JSON.stringify(serialized)+";localStorage.getItem(key);localStorage.setItem(key,value);return localStorage.getItem(key)===value?'saved':'failed';}catch(e){return 'failed';}})()"
+
+static func write_web_verified(key: String, serialized: String) -> bool:
+	if not OS.has_feature("web"):return false
+	return JavaScriptBridge.eval(web_write_verified_script(key,serialized))=="saved"
+
 static func write_text(path: String, serialized: String) -> bool:
 	var pending := path + ".pending"
 	var file := FileAccess.open(pending, FileAccess.WRITE)

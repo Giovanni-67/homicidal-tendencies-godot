@@ -25,6 +25,38 @@ func require_gallery_layout(gallery: Node3D) -> bool:
   for j in range(i+1,widgets.size()):
    if not require(not rect.intersects(widgets[j].get_global_rect()),"Enlarged gallery controls never overlap: "+str(control.text)):return false
  return true
+func actor_joint(actor:Node3D,bone:String)->Vector3:
+ return actor.to_local(actor.skeleton.to_global(actor.skeleton.get_bone_global_pose(actor.bone_ids[bone]).origin))
+func elbows(actor:Node3D)->Vector2:
+ var values:=Vector2.ZERO
+ for i in range(2):
+  var side:String=["Left","Right"][i]
+  var shoulder:=actor_joint(actor,side+"Arm")
+  var joint:=actor_joint(actor,side+"ForeArm")
+  var wrist:=actor_joint(actor,side+"Hand")
+  values[i]=rad_to_deg((shoulder-joint).angle_to(wrist-joint))
+ return values
+func verify_relaxed_pair()->bool:
+ for id:String in ["masuka","rita"]:
+  var actor:=Cast.new();root.add_child(actor);actor.setup_identity(id);actor.set_process(false)
+  actor.pose_clock=0.0;actor.sample_pose(.35)
+  var feet:=[actor_joint(actor,"LeftFoot"),actor_joint(actor,"RightFoot")]
+  for activity:String in ["Idle","Talk"]:
+   actor.set_activity(activity)
+   for frame in 7:
+    actor.pose_clock+=.35;actor.sample_pose(.35)
+    if frame<2:continue
+    var angles:=elbows(actor)
+    if not require(angles.x>=108 and angles.y>=108 and angles.x<=177 and angles.y<=177 and (angles.x-angles.y>15 if id=="masuka" else angles.y-angles.x>15),id+" "+activity+" needs demonstrably asymmetric elbow flexion: "+str(angles)):return false
+    for i in range(2):
+     var side:String=["Left","Right"][i]
+     var hand:=actor_joint(actor,side+"Hand")
+     if not require(absf(hand.x)>=.12 and absf(hand.x)<.36 and hand.y>.77 and hand.y<1.19 and hand.z>=-.06 and hand.z<.32,id+" comfort pose keeps wrist in a safe human envelope: "+str(hand)):return false
+     if not require(actor_joint(actor,side+"Foot").distance_to(feet[i])<.004,id+" pose keeps the original feet planted"):return false
+  print("V17 actual relaxed pose ",id,": ",elbows(actor))
+  actor.free()
+ return true
+
 func verify() -> void:
  # CPU-only mask test: only blue pixels in the known tie UV island change.
  var atlas:=Image.create(1024,1024,false,Image.FORMAT_RGBA8)
@@ -75,7 +107,7 @@ func verify() -> void:
     elif not require(local_finish.albedo_texture==mat.albedo_texture and local_finish.albedo_color.is_equal_approx(mat.albedo_color),record.id+" finish preserves approved map and color: "+mat.resource_name):return
     match mat.resource_name:
      "skin":
-      if not require(local_finish!=mat and is_equal_approx(local_finish.roughness,.69) and is_equal_approx(mat.roughness,.82),record.id+" skin finish must be local, not a shared asset edit"):return
+      if not require(local_finish!=mat and is_equal_approx(local_finish.roughness,.80 if record.id in ["masuka","rita"] else .69) and (local_finish.metallic_specular<=.18 if record.id in ["masuka","rita"] else true) and is_equal_approx(mat.roughness,.82),record.id+" skin finish must be a local identity-specific matte material, not a shared asset edit"):return
      "eyes":
       if not require(is_equal_approx(local_finish.roughness,.30),record.id+" restrained eye highlight"):return
      "hair":
@@ -101,6 +133,7 @@ func verify() -> void:
   actor.sample_pose(.3)
   if not require("walk" in actor.animation.current_animation.to_lower() and actor.posture_blend<idle_stance,record.id+" yields its stance to locomotion"): return
   actor.free()
+ if not verify_relaxed_pair():return
  identities.sort()
  if not require(identities==["batista","debra","dexter","doakes","harry","lundy","masuka","matthews","quinn","rita"],"The intended ten reference cast profiles, including memory-only Harry"): return
  var gallery=load("res://scripts/cast_lineup.gd").new()

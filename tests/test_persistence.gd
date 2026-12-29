@@ -42,6 +42,22 @@ func _initialize() -> void:
 	var restored=load("res://scripts/game_settings.gd").new(path)
 	if restored.bindings.look_left!=KEY_SEMICOLON or restored.bindings.forward!=KEY_UP or not restored._valid(restored.bindings):
 		push_error("Saved remapped look bindings did not reload");quit(1);return
+	# An older complete checkpoint without the graphics field is distinct
+	# from an explicit saved Auto (false), and neither changes controls.
+	var graphics_legacy:=ConfigFile.new()
+	graphics_legacy.parse(restored._config().encode_to_text())
+	graphics_legacy.erase_section_key("settings","low_graphics")
+	graphics_legacy.erase_section_key("settings","high_graphics_opt_in")
+	var original_bindings:Dictionary=restored.bindings.duplicate()
+	if not restored._restore_web_config(graphics_legacy.encode_to_text()) or restored.graphics_preference_present or not restored.low_graphics or restored.get("high_graphics_opt_in") or restored.bindings!=original_bindings:
+		push_error("Pre-graphics checkpoint must use Low, preserve bindings, and never request High");quit(1);return
+	graphics_legacy.set_value("settings","low_graphics",false)
+	if not restored._restore_web_config(graphics_legacy.encode_to_text()) or not restored.graphics_preference_present or not restored.low_graphics or restored.get("high_graphics_opt_in"):
+		push_error("Legacy Auto must migrate safely to Low rather than silently enable High");quit(1);return
+	graphics_legacy.set_value("settings","low_graphics",true)
+	if not restored._restore_web_config(graphics_legacy.encode_to_text()) or not restored.graphics_preference_present or not restored.low_graphics or restored.bindings!=original_bindings:
+		push_error("Explicit saved Low preference or controls were lost");quit(1);return
+
 	DirAccess.remove_absolute(path)
 	print("FRESH PROCESS PERSISTENCE: PASS")
 	quit(0)

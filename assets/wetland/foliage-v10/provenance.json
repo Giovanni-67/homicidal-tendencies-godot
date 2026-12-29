@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "base_commit": "1e074c725d284c64995d0f5b26828bf6da4aa534",
+  "asset_total_bytes": 731928,
+  "extracted_png_total_bytes": 459717,
+  "builder": "tools/build_marsh_foliage.py",
+  "assets": [
+    {
+      "id": "cypress_low",
+      "file": "cypress_low.glb",
+      "bytes": 197760,
+      "sha256": "4395d2a5fe852e7c7e73e8566b311b07f07b231f07a2112f1413c80728b3436b",
+      "triangles": 1455,
+      "material_surfaces": 2,
+      "alpha_mask_surfaces": 1,
+      "bounds_gltf_yup": [
+        [
+          -0.2733616530895233,
+          0,
+          -0.30295729637145996
+        ],
+        [
+          0.2600615322589874,
+          1,
+          0.30590739846229553
+        ]
+      ],
+      "extracted_pngs": {
+        "cypress_low_Canopy_bark.png": {
+          "bytes": 25063,
+          "sha256": "fb34829703848a18aceca9a540e4882418b8fc8c08db610a73f9c0b960ec7169"
+        },
+        "cypress_low_Canopy_foliage_cutout.png": {
+          "bytes": 77731,
+          "sha256": "cf5e16862fa897c5a167aad2c1dc902b6781d7ea1ea39ba2f9f4b04bfd962fb1"
+        }
+      },
+      "source_runtime_id": "tree_oak_soft",
+      "source_sha256": "6188b539ae44f9db899dd0bcaf0fa35a339a80f6632c1cf88eb48efdbffd9fab",
+      "source_url": "https://tevy.dev/models/bald-cypress",
+      "source_credit": [
+        "tevy"
+      ],
+      "source_license": "CC0-1.0",
+      "adaptation": "Decimate pinned artist-derived CC0 cypress bark/branch and foliage, discard separate moss surface and normal maps, resize opaque bark and alpha-mask foliage maps."
+    },
+    {
+      "id": "palm_low",
+      "file": "palm_low.glb",
+      "bytes": 197468,
+      "sha256": "b1e6355038264c1b587f41cf6368ff77425e6b727056c4ad40c2e366471ad535",
+      "triangles": 1063,
+      "material_surfaces": 2,
+      "alpha_mask_surfaces": 0,
+      "bounds_gltf_yup": [
+        [
+          -0.32896125316619873,
+          -0.00024589343229308724,
+          -0.30935972929000854
+        ],
+        [
+          0.3117116093635559,
+          0.9998898506164551,
+          0.3013229966163635
+        ]
+      ],
+      "extracted_pngs": {
+        "palm_low_Palm_bark_low.png": {
+          "bytes": 62948,
+          "sha256": "8162c3f850c034d4b269163b1bb482595ebccc2c9673fe05446ee5036cc2f960"
+        }
+      },
+      "source_runtime_id": "tree_palmDetailedTall",
+      "source_sha256": "97deb4a3246ce37c57661be699e54bea33a85a19a4deba48406031569c23ee44",
+      "source_url": "https://polyhaven.com/a/palm_tree_bark",
+      "source_credit": [
+        "Dimitrios Savva (photography)",
+        "Rico Cilliers (processing)"
+      ],
+      "source_license": "CC0-1.0",
+      "adaptation": "Decimate project original curved palm/leaflet geometry from existing V7 source, resize CC0 bark texture, retain authored leaflet vertex colors."
+    },
+    {
+      "id": "fern_low",
+      "file": "fern_low.glb",
+      "bytes": 125852,
+      "sha256": "50ede1ec65935b0017d7410fdde1e95a3818b118955cf2e2458ee025e7b8cf6d",
+      "triangles": 321,
+      "material_surfaces": 2,
+      "alpha_mask_surfaces": 1,
+      "bounds_gltf_yup": [
+        [
+          -0.8525125980377197,
+          0,
+          -0.9087157249450684
+        ],
+        [
+          0.8525125980377197,
+          1.0053074359893799,
+          0.9087157249450684
+        ]
+      ],
+      "extracted_pngs": {
+        "fern_low_Fern_cutout.png": {
+          "bytes": 110103,
+          "sha256": "3a7746d688e45f2e27170db4383d4c8518939d7f76beb8b9361c3b41d2579629"
+        }
+      },
+      "source_runtime_id": "plant_bushDetailed",
+      "source_sha256": "d040dbf7534151fd6388cbd2bef14cef85ebc5bcb02a8581a37750366b3cc5e0",
+      "source_url": "https://polyhaven.com/a/fern_02",
+      "source_credit": [
+        "Rico Cilliers (modeling)",
+        "Rob Tuytel (scanning)"
+      ],
+      "source_license": "CC0-1.0",
+      "adaptation": "Decimate existing two-clump CC0 Poly Haven Fern 02 scan adaptation, retain grounded stems, resize cutout color, discard normal map."
+    },
+    {
+      "id": "marsh_grass",
+      "file": "marsh_grass.glb",
+      "bytes": 10632,
+      "sha256": "1e229cad44bf67b9a6e2170e6627a87575bb1bfc23d4f4b5129f888b95f39e20",
+      "triangles": 120,
+      "material_surfaces": 1,
+      "alpha_mask_surfaces": 0,
+      "bounds_gltf_yup": [
+        [
+          -0.41449880599975586,
+          0,
+          -0.5601058602333069
+        ],
+        [
+          0.6325973868370056,
+          0.7427047491073608,
+          0.6421516537666321
+        ]
+      ],
+      "extracted_pngs": {},
+      "source_runtime_id": null,
+      "source_sha256": null,
+      "source_url": null,
+      "source_credit": [
+        "Dexter original art"
+      ],
+      "source_license": "original project art",
+      "adaptation": "Original seeded folded tapered grass blade geometry and vertex colors, no external asset."
+    },
+    {
+      "id": "marsh_reeds",
+      "file": "marsh_reeds.glb",
+      "bytes": 14380,
+      "sha256": "03ef319a3f2fa8bb286537b28a8176adae8300fb43ed8fce5e07c02b9b4c835c",
+      "triangles": 168,
+      "material_surfaces": 1,
+      "alpha_mask_surfaces": 0,
+      "bounds_gltf_yup": [
+        [
+          -0.33220916986465454,
+          0,
+          -0.3804178535938263
+        ],
+        [
+          0.46442079544067383,
+          0.9956899881362915,
+          0.24078334867954254
+        ]
+      ],
+      "extracted_pngs": {},
+      "source_runtime_id": null,
+      "source_sha256": null,
+      "source_url": null,
+      "source_credit": [
+        "Dexter original art"
+      ],
+      "source_license": "original project art",
+      "adaptation": "Original seeded narrow curved reed blades and tapered seed spikes, no external asset."
+    },
+    {
+      "id": "distant_cypress_cards",
+      "file": "distant_cypress_cards.glb",
+      "bytes": 185836,
+      "sha256": "78447d6abee5932c4c1d981cb26eb18328f6e3d80a1b557ae016f3f846880e7f",
+      "triangles": 6,
+      "material_surfaces": 1,
+      "alpha_mask_surfaces": 1,
+      "bounds_gltf_yup": [
+        [
+          -0.31176915764808655,
+          0,
+          -0.36000001430511475
+        ],
+        [
+          0.31176915764808655,
+          1,
+          0.36000001430511475
+        ]
+      ],
+      "extracted_pngs": {
+        "distant_cypress_cards_Cypress_impostor.png": {
+          "bytes": 183872,
+          "sha256": "15605a1fda56368e3723f02faa04e87fcba96617025fff56280e3019da827a2e"
+        }
+      },
+      "source_runtime_id": "tree_oak_soft",
+      "source_sha256": "6188b539ae44f9db899dd0bcaf0fa35a339a80f6632c1cf88eb48efdbffd9fab",
+      "source_url": "https://tevy.dev/models/bald-cypress",
+      "source_credit": [
+        "tevy"
+      ],
+      "source_license": "CC0-1.0",
+      "adaptation": "Three orthographic CPU-rendered views of pinned CC0 cypress; combined shared RGBA atlas, alpha masked, padded source trimmed to contact height, six static triangles."
+    }
+  ]
+}

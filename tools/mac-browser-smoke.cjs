@@ -126,6 +126,52 @@ function getPlaywright() {
     assert.equal((await readState()).stage,0);
     info.webGL2=await page.evaluate(()=>!!document.querySelector('canvas')?.getContext('webgl2'));
     assert.equal(info.webGL2,true,'Game canvas must use WebGL2');
+    // Start a fresh case using only keyboard input before custom bindings,
+    // pointer capture/reacquisition helpers or a mouse event. The physical
+    // Arrow keys must orient the view and let the player inspect the desk.
+    step='fresh keyboard-only orientation and inspection';
+    assert.match((await readState()).body,/Arrow keys: look around/);
+    await choose('Begin case');await waitDialog('');await waitActive();
+    const initialView=await readState();
+    const aimBack=async(axis,target,negative,positive)=>{
+      // Adjust in measured small presses rather than injecting yaw/pitch.
+      for(let attempt=0;attempt<20;attempt++){
+        const s=await readState(),change=axis==='yaw'?direction(target,s.yaw):target-s.pitch;
+        // 1.8 rad/s at 60 physics ticks gives .03 radians per tick.
+        // Aim precisely enough to reacquire the small desk folder.
+        if(Math.abs(change)<.035)return;
+        const key=change>0?positive:negative;
+        await page.keyboard.down(key);
+        try{await page.waitForTimeout(Math.max(22,Math.min(95,Math.abs(change)/1.8*1000)));}
+        finally{await page.keyboard.up(key);}
+        await page.waitForTimeout(150);
+      }
+      const s=await readState(),change=axis==='yaw'?direction(target,s.yaw):target-s.pitch;
+      assert(Math.abs(change)<.05,'Keyboard could not restore '+axis+' toward desk');
+    };
+    await holdLook('ArrowLeft','yaw',1);
+    await holdLook('ArrowRight','yaw',-1);
+    await aimBack('yaw',initialView.yaw,'ArrowRight','ArrowLeft');
+    await holdLook('ArrowUp','pitch',1);
+    await holdLook('ArrowDown','pitch',-1);
+    await aimBack('pitch',initialView.pitch,'ArrowDown','ArrowUp');
+    const released=await readState();
+    await page.waitForTimeout(350);
+    const stable=await readState();
+    assert(Math.abs(direction(stable.yaw,released.yaw))<.015&&Math.abs(stable.pitch-released.pitch)<.015,'Released keyboard look must not drift');
+    step='fresh keyboard-only desk interaction';
+    await page.keyboard.press('e');await waitDialog('CHAIN OF CUSTODY / PAGE 1 OF 2');
+    await unchangedLook('ArrowRight');await unchangedLook('ArrowDown');
+    await page.keyboard.press('Home');await page.keyboard.press('PageDown');
+    assert.equal((await readState()).dialog,'CHAIN OF CUSTODY / PAGE 1 OF 2');
+    assert.deepEqual((await readState()).evidence,[]);
+    // No evidence earned yet: keep the existing smoke's fresh-investigation
+    // path and reset the initial camera by reloading this fresh context.
+    await page.reload({waitUntil:'domcontentloaded',timeout:20000});
+    await ready();await waitDialog('HOMICIDAL TENDENCIES');
+    assert.equal((await readState()).stage,0);
+    assert.deepEqual((await readState()).evidence,[]);
+    info.checks.push('Without any mouse actions, a fresh default-key player oriented all four directions, released keys without drift, read the desk file with E, and navigated the reader without rotating the camera.');
     step='title investigation guide';
     const guideBefore=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')).map(k=>[k,localStorage.getItem(k)])));
     await choose('How to investigate');await waitDialog('HOW TO INVESTIGATE');
@@ -133,6 +179,8 @@ function getPlaywright() {
     await page.keyboard.press('Escape');await waitDialog('HOMICIDAL TENDENCIES');
     assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')).map(k=>[k,localStorage.getItem(k)]))),guideBefore,'Title guide does not write records');
     await choose('Settings and controls'); await waitDialog('SETTINGS');
+    await waitBody('Arrow keys: look around');
+    await waitBody('remap in Change keybindings');
     await choose('Text size: cycle 100-150%');await waitBody('Text: 110%');
     for(const percent of [120,130,140,150]){
       await page.keyboard.press('Enter');await waitBody('Text: '+percent+'%');
@@ -140,9 +188,22 @@ function getPlaywright() {
     await waitBody('Vertical mouse look: Normal');
     await choose('Invert vertical mouse look','Text size: cycle 100-150%');
     await waitBody('Vertical mouse look: Inverted');
+    const graphics='Use Low graphics';
+    const lowMSAA=0;
+    const assertGraphics=async(mode,msaa)=>{
+      await waitBody('Graphics: '+(mode==='low'?'Low':'High'));
+      const s=await readState();
+      assert.equal(s.browser_compatibility.graphics_mode,mode);
+      assert.equal(s.browser_compatibility.viewport_msaa,msaa);
+      if(mode==='low')assert.equal(s.browser_compatibility.high_pack_requests,0,'Initial/explicit Low never requests optional assets');
+      return s;
+    };
+    await assertGraphics('low',lowMSAA);
+    await choose(graphics,'Invert vertical mouse look');
+    await assertGraphics('low',0);
     await shot('01-compact-settings-150');
     step='explicit occupied-key swap and reload';
-    await choose('Change keybindings','Invert vertical mouse look');await waitDialog('KEYBINDINGS');
+    await choose('Change keybindings',graphics);await waitDialog('KEYBINDINGS');
     const originalForward=(await readState()).choices.find(x=>x.startsWith('Move forward:'));
     assert.match(originalForward,/^Move forward:\s*W$/i);
     await choose(originalForward);await waitDialog('PRESS A KEY');
@@ -162,6 +223,7 @@ function getPlaywright() {
     await ready();await waitDialog('HOMICIDAL TENDENCIES');
     await choose('Settings and controls');await waitDialog('SETTINGS');
     await waitBody('Text: 150%');await waitBody('Vertical mouse look: Inverted');
+    await assertGraphics('low',0);
     await choose('Change keybindings');await waitDialog('KEYBINDINGS');
     assert((await readState()).choices.some(x=>/^Move forward:\s*(?:Arrow\s*)?Up$/i.test(x)),'Swapped movement key persists');
     const persistedSwap=await lookPage();assert(persistedSwap.choices.some(x=>/^Look up:\s*W$/i.test(x)),'Swapped look key persists');
@@ -179,6 +241,9 @@ function getPlaywright() {
     assert.ok(rebound.choices.some(x=>/^Turn right:\s*L$/i.test(x)),'Turn right must display the new L key');
     await shot('01b-look-binding');
     await page.keyboard.press('Escape');await waitDialog('SETTINGS');
+    await waitBody('Look around:');
+    assert.match((await readState()).body,/Look around:[^\n]*\/L\//i);
+    await assertGraphics('low',0);
     await page.keyboard.press('Escape');await waitDialog('HOMICIDAL TENDENCIES');
     await choose('Begin case');await waitDialog('');
     step='initial file with actual keyboard';
@@ -339,14 +404,23 @@ function getPlaywright() {
       info.input.resumeKeyboardLook=true;
     }
     info.checks.push('Escape released browser lock; pause blocked yaw/pitch and resume restored gameplay input.');
-    step='real save and preferences reload';
+    step='explicit Low and real save and preferences reload';
     await pause();
+    const earnedRecords=()=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('homicidal-tendencies-godot.')&&!k.endsWith('.controls.v1')&&!k.endsWith('.mix.v1')).map(k=>[k,localStorage.getItem(k)])));
+    const earnedBefore=await earnedRecords();
+    await choose('Settings');await waitDialog('SETTINGS');
+    await assertGraphics('low',0);
+    await choose(graphics);
+    await assertGraphics('low',lowMSAA);
+    assert.deepEqual(await earnedRecords(),earnedBefore,'Graphics changes must not write earned investigation records');
     await page.reload({waitUntil:'domcontentloaded',timeout:20000});
     await ready();await waitDialog('HOMICIDAL TENDENCIES');
     assert.deepEqual((await readState()).evidence,['file']);
     await choose('Settings and controls');await waitDialog('SETTINGS');
     await waitBody('Text: 150%');
     await waitBody('Vertical mouse look: Inverted');
+    await assertGraphics('low',lowMSAA);
+    info.checks.push('Low remained the persistent default through controls reset, gameplay and reload; explicit Low did not request optional High assets or change earned records.');
     info.input.invertedLookPersisted=true;
     await shot('07-reloaded-150');
     await choose('Change keybindings');await waitDialog('KEYBINDINGS');

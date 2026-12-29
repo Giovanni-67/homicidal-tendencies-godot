@@ -29,13 +29,22 @@ func collect(id: String) -> bool:
 	evidence.append(id)
 	return true
 
+
+# The saved v1 fields retain their original shape and strict replay rules.
+# puzzle_step=3 remains the durable marker for a deliberately recorded
+# account, but live message review no longer requires the obsolete exercise.
+func record_reviewed_account() -> bool:
+	if not started or beat!=0 or not route.is_empty() or "account" in evidence:return false
+	puzzle_step=SYMBOLS.size()
+	return collect("account")
+
 func puzzle_prompt() -> String:
 	if not started or beat!=0 or not route.is_empty() or "account" in evidence or puzzle_step>=SYMBOLS.size():return ""
 	return SYMBOLS[puzzle_step]
 
 func choose_symbol(value: String) -> bool:
-	# This is only a three-symbol abstract observation exercise BEFORE the
-	# confrontation. It has no movement, evasion, or physical-action rules.
+	# Legacy v1 observation replay only; no live phone panel calls this.
+	# Keep the old partial, completed and bounded-mistake records valid.
 	var expected:=puzzle_prompt()
 	if expected.is_empty() or value not in SYMBOLS:return false
 	if value==expected:

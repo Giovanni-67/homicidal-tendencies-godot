@@ -1,0 +1,602 @@
+[
+  {
+    "id": "Judge",
+    "name": "Presiding judge",
+    "height": 1.76,
+    "skin": "old_caucasian_male_1k",
+    "outfit": "male_elegantsuit01",
+    "suit": true,
+    "hair": "short04",
+    "hairColor": "#8b8879",
+    "browColor": "#665e51",
+    "glasses": true,
+    "glassesColor": "#66502e",
+    "morphs": {
+      "macro/sexM": 1,
+      "macro/caucasianM": 0.7,
+      "macro/ageOldM": 0.82,
+      "macro/weightUpM": 0.36,
+      "head/head-round": 0.49,
+      "chin/chin-width-decr": 0.23,
+      "nose/nose-width1-incr": 0.21
+    },
+    "robe": true,
+    "pose": [
+      -1.46,
+      1.48,
+      -0.72,
+      -0.9,
+      0.025,
+      -0.18,
+      -0.03
+    ],
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.19,
+          0.89,
+          0.3
+        ],
+        "direction": [
+          0.12,
+          -0.03,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          4,
+          6
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.22,
+          0.89,
+          0.34
+        ],
+        "direction": [
+          0.18,
+          -0.04,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          4,
+          6
+        ]
+      }
+    }
+  },
+  {
+    "id": "CounselAttorney",
+    "name": "State counsel",
+    "height": 1.72,
+    "skin": "young_caucasian_female2_1k",
+    "outfit": "male_elegantsuit01",
+    "suit": true,
+    "hair": "long01",
+    "hairColor": "#3a2922",
+    "morphs": {
+      "macro/sexF": 1,
+      "macro/caucasianF": 0.75,
+      "macro/ageOldF": 0.2,
+      "head/head-oval": 0.5,
+      "chin/chin-width-decr": 0.29,
+      "nose/nose-scale-depth-incr": 0.15
+    },
+    "pose": [
+      -1.43,
+      1.49,
+      -0.71,
+      -0.98,
+      0.075,
+      -0.32,
+      0.04
+    ],
+    "hairTailCompress": 0.48,
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.18,
+          0.898,
+          0.28
+        ],
+        "direction": [
+          -0.07,
+          -0.02,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          4,
+          6
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.115,
+          0.67,
+          0.31
+        ],
+        "direction": [
+          0.15,
+          -0.1,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          8,
+          10
+        ]
+      }
+    }
+  },
+  {
+    "id": "RespondentAttorney",
+    "name": "Defense counsel",
+    "height": 1.8,
+    "skin": "doakes_skin",
+    "outfit": "male_elegantsuit01",
+    "suit": true,
+    "hair": "short01",
+    "hairColor": "#2e2928",
+    "morphs": {
+      "macro/sexM": 1,
+      "macro/africanM": 0.86,
+      "macro/ageOldM": 0.34,
+      "macro/weightUpM": 0.14,
+      "head/head-scale-vert-incr": 0.27,
+      "nose/nose-width1-incr": 0.24
+    },
+    "pose": [
+      -1.46,
+      1.52,
+      -0.62,
+      -0.99,
+      0.022,
+      0.28,
+      -0.02
+    ],
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.125,
+          0.71,
+          0.28
+        ],
+        "direction": [
+          -0.18,
+          -0.1,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          8,
+          11
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.175,
+          0.904,
+          0.32
+        ],
+        "direction": [
+          0.06,
+          -0.03,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          4,
+          6
+        ]
+      }
+    }
+  },
+  {
+    "id": "Mercer",
+    "name": "Mercer",
+    "height": 1.78,
+    "skin": "middleage_caucasian_male_1k",
+    "outfit": "male_casualsuit01",
+    "whiteTop": true,
+    "shirt": "#aab5a9",
+    "pants": "#4d4941",
+    "hair": "short02",
+    "hairColor": "#685546",
+    "browColor": "#574638",
+    "morphs": {
+      "macro/sexM": 1,
+      "macro/caucasianM": 0.81,
+      "macro/ageOldM": 0.29,
+      "macro/weightDownM": 0.31,
+      "head/head-invertedtriangular": 0.48,
+      "chin/chin-height-incr": 0.3,
+      "nose/nose-hump-incr": 0.24,
+      "eyes/l-eye-bag-incr": 0.36,
+      "eyes/r-eye-bag-incr": 0.36
+    },
+    "pose": [
+      -1.49,
+      1.58,
+      -1.03,
+      -0.8,
+      0.13,
+      0.19,
+      0.055
+    ],
+    "undershirt": true,
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.13,
+          0.69,
+          0.29
+        ],
+        "direction": [
+          -0.28,
+          -0.13,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          9,
+          13
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.12,
+          0.7,
+          0.27
+        ],
+        "direction": [
+          0.26,
+          -0.12,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          10,
+          12
+        ]
+      }
+    }
+  },
+  {
+    "id": "CourtOfficer",
+    "name": "Court services officer",
+    "height": 1.81,
+    "skin": "doakes_skin",
+    "outfit": "male_casualsuit01",
+    "whiteTop": true,
+    "shirt": "#506474",
+    "pants": "#39414b",
+    "hair": null,
+    "browColor": "#292723",
+    "morphs": {
+      "macro/sexM": 1,
+      "macro/africanM": 0.75,
+      "macro/muscleUpM": 0.22,
+      "macro/weightUpM": 0.27,
+      "head/head-square": 0.49,
+      "nose/nose-width1-incr": 0.38,
+      "chin/chin-width-incr": 0.3
+    },
+    "uniform": true,
+    "pose": [
+      0,
+      0,
+      -0.1,
+      -0.14,
+      -0.025,
+      -0.23,
+      0.018
+    ],
+    "arm": 0.94,
+    "undershirt": true,
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.23,
+          0.98,
+          0.055
+        ],
+        "direction": [
+          0.07,
+          -1,
+          0.14
+        ],
+        "across": [
+          0,
+          0,
+          1
+        ],
+        "palmInward": [
+          -1,
+          0,
+          0
+        ],
+        "curl": [
+          9,
+          12
+        ],
+        "pole": [
+          0.3,
+          -1,
+          -0.45
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.23,
+          0.99,
+          0.08
+        ],
+        "direction": [
+          -0.045,
+          -1,
+          0.11
+        ],
+        "across": [
+          0,
+          0,
+          1
+        ],
+        "palmInward": [
+          1,
+          0,
+          0
+        ],
+        "curl": [
+          9,
+          12
+        ],
+        "pole": [
+          -0.3,
+          -1,
+          -0.45
+        ]
+      }
+    }
+  },
+  {
+    "id": "GalleryObserver2",
+    "name": "Gallery visitor, rust",
+    "height": 1.67,
+    "skin": "young_caucasian_female2_1k",
+    "outfit": "male_casualsuit01",
+    "whiteTop": true,
+    "shirt": "#b38171",
+    "pants": "#4d4545",
+    "hair": "long01",
+    "hairColor": "#564134",
+    "hairTailCompress": 0.48,
+    "morphs": {
+      "macro/sexF": 1,
+      "macro/ageOldF": 0.41,
+      "macro/weightUpF": 0.28,
+      "head/head-round": 0.34,
+      "chin/chin-width-decr": 0.17
+    },
+    "pose": [
+      -1.48,
+      1.54,
+      -0.61,
+      -0.72,
+      0.06,
+      -0.22,
+      -0.02
+    ],
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.1,
+          0.632,
+          0.28
+        ],
+        "direction": [
+          -0.2,
+          -0.1,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          8,
+          10
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.11,
+          0.65,
+          0.3
+        ],
+        "direction": [
+          0.12,
+          -0.15,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          5,
+          10
+        ]
+      }
+    }
+  },
+  {
+    "id": "GalleryObserver3",
+    "name": "Gallery visitor, slate",
+    "height": 1.75,
+    "skin": "masuka_skin",
+    "outfit": "male_casualsuit01",
+    "whiteTop": true,
+    "shirt": "#77868b",
+    "pants": "#404a4c",
+    "hair": "short01",
+    "hairColor": "#443b36",
+    "morphs": {
+      "macro/sexM": 1,
+      "macro/asianM": 0.75,
+      "macro/ageOldM": 0.44,
+      "macro/weightUpM": 0.16,
+      "head/head-scale-horiz-incr": 0.19,
+      "chin/chin-height-incr": 0.21
+    },
+    "pose": [
+      -1.45,
+      1.5,
+      -0.26,
+      -0.53,
+      -0.015,
+      0.3,
+      0.03
+    ],
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.14,
+          0.69,
+          0.27
+        ],
+        "direction": [
+          -0.15,
+          -0.08,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          7,
+          11
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.105,
+          0.68,
+          0.31
+        ],
+        "direction": [
+          0.3,
+          -0.1,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          8,
+          10
+        ]
+      }
+    }
+  }
+]

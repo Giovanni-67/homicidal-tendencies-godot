@@ -43,6 +43,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var Finale=load(STATE_PATH)
+	verify_reviewed_account_contract(Finale)
 	var fresh=Finale.new()
 	check(fresh.record()=={"version":1,"started":false,"evidence":[],"compared":false,"route":"","beat":0,"cinematic":"","puzzle_step":0,"mistakes":0,"harbor_boarded":false,"reflection":"","ending":""},"Absent older checkpoint defaults to fresh finale")
 	check(not fresh.load_from("user://absent-finale-test.json") and not fresh.started,"Absent older checkpoint leaves finale fresh")
@@ -118,3 +119,27 @@ func _initialize() -> void:
 		check(not dark.load_from(pending) and dark.record()==old_record,"Unreadable checkpoint cannot replace current finale state")
 	print("FINALE STATE / CHECKPOINTS: "+("PASS" if failures==0 else "FAIL")+" / failures "+str(failures))
 	quit(0 if failures==0 else 1)
+
+func verify_reviewed_account_contract(Finale: GDScript) -> void:
+	var untouched=Finale.new()
+	check(untouched.has_method("record_reviewed_account"),"Explicit reviewed-message state transition exists")
+	if not untouched.has_method("record_reviewed_account"):return
+	check(not untouched.record_reviewed_account() and not untouched.started,"Cannot record account before chapter gate")
+	check(untouched.start(true) and not untouched.collect("account"),"Unchecked generic collection still rejects an unreviewed account")
+	check(untouched.record_reviewed_account() and untouched.evidence==["account"] and untouched.puzzle_step==3 and untouched.mistakes==0 and not untouched.compared and untouched.route.is_empty(),"Explicitly recorded transcript commits just one source, without a symbol gate")
+	var snapshot: Dictionary=untouched.record()
+	check(not untouched.record_reviewed_account() and untouched.record()==snapshot,"Duplicate record is rejected atomically")
+	roundtrip(untouched,"user://finale-reviewed-message-new-test.json")
+	check(not untouched.compare() and not untouched.choose_route("official"),"Account by itself cannot unlock comparison or a verdict")
+	# The original v1 checkpoint schema must still load exactly, even between
+	# the old arbitrary symbols. The new view never changes those bytes on read.
+	var old=Finale.new()
+	check(old.start(true) and old.choose_symbol("circle") and old.choose_symbol("square") and old.collect("ledger"),"Legacy partial-reader state fixture")
+	var old_bytes: Dictionary=old.record()
+	var resumed=Finale.new()
+	check(resumed.restore(old_bytes) and resumed.record()==old_bytes,"Legacy partial observation checkpoint restores unchanged")
+	check(resumed.record_reviewed_account() and resumed.evidence==["ledger","account"] and resumed.puzzle_step==3 and resumed.mistakes==1,"Explicit transcript record completes the legacy field without losing mistakes or prior evidence")
+	roundtrip(resumed,"user://finale-reviewed-message-legacy-test.json")
+	check(resumed.collect("referral") and resumed.compare() and resumed.choose_route("official"),"Existing comparison and route guards still apply")
+	var committed: Dictionary=resumed.record()
+	check(not resumed.record_reviewed_account() and resumed.record()==committed,"Committed route forbids modifying the account")

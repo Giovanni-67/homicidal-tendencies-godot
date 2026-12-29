@@ -1,4 +1,5 @@
 extends PanelContainer
+const OpticalRecord=preload("res://scripts/forensic_state.gd")
 var host: Node
 var record: RefCounted
 var tab:="scope"
@@ -14,7 +15,8 @@ var slide_focus: Dictionary={"r3":.15,"control":.15}
 var split_rows: Array[BoxContainer]=[]
 var nav: BoxContainer
 var body: BoxContainer
-var observation:=0
+var observation:=-1
+var scope_resolution: Label
 var yaw_value:=0.0
 var tilt_value:=0.0
 var zoom_value:=1.0
@@ -141,7 +143,7 @@ func build() -> void:
 	for id in widgets:
 		if widgets[id]==focused:focus_id=id;break
 	widgets.clear();split_rows.clear();photo_views.clear()
-	photo_mode_text=null;photo_status_text=null
+	photo_mode_text=null;photo_status_text=null;scope_resolution=null
 	for child in get_children():remove_child(child);child.queue_free()
 	viewport=null;evidence_root=null;evidence_camera=null;object_caption=null
 	var shell:=VBoxContainer.new();shell.add_theme_constant_override("separation",14);add_child(shell)
@@ -159,7 +161,8 @@ func build() -> void:
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus=true
 	content=VBoxContainer.new();content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;content.add_theme_constant_override("separation",12);scroll.add_child(content)
-	message=label("",shell,18);message.custom_minimum_size.y=58
+	if tab!="scope":
+		message=label("",shell,18);message.custom_minimum_size.y=58
 	if tab=="scope":microscope()
 	elif not eligible() and tab!="records":retained_locked_view()
 	elif tab=="object":object_view()
@@ -186,7 +189,7 @@ func pre_report_storage_notice() -> void:
 	message.text="SESSION ONLY / laboratory observations not durably saved. "+host.forensic_warning
 	button("retry_save","Retry laboratory checkpoint",content,func():host.persist_forensics();select(tab))
 func microscope() -> void:
-	label("OPTICAL BENCH / RETAINED SLIDES",content,24)
+	label("OPTICAL BENCH / RETAINED SLIDES" if eligible() else "OPTICAL BENCH / REFERENCE CALIBRATION",content,24)
 	var row:=split(content,20)
 	scope=preload("res://scripts/forensic_image.gd").new();scope.custom_minimum_size=Vector2(400,330);scope.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(scope)
 	var controls:=VBoxContainer.new();controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(controls)
@@ -194,37 +197,77 @@ func microscope() -> void:
 	slides.selected=0 if slide_id=="r3" else 1
 	slides.set_item_disabled(0,not eligible());slides.item_selected.connect(func(i):switch_slide("r3" if i==0 else "control"))
 	option_style(slides);controls.add_child(slides);widgets.slides=slides
-	if not eligible():slide_id="control";focus_value=slide_focus[slide_id];slides.selected=1
+	if not eligible() and slide_id!="control":
+		slide_id="control";focus_value=slide_focus[slide_id];slides.selected=1;observation=-1
 	var mag:=OptionButton.new()
 	for value in [40,100,400]:mag.add_item(str(value)+"x",value)
 	mag.selected=[40,100,400].find(power);mag.item_selected.connect(func(i):power=mag.get_item_id(i);update_scope())
 	option_style(mag);controls.add_child(mag);widgets.magnification=mag
 	slider("focus","Fine focus",controls,0,100,focus_value*100,func(v):focus_value=v/100;slide_focus[slide_id]=focus_value;update_scope())
+	scope_resolution=label("",controls,20)
+	widgets.scope_resolution=scope_resolution
 	var observations:=OptionButton.new()
+	observations.add_item("Choose an observation...")
+	observations.set_item_disabled(0,true)
 	for text in ["Angular grains / grooved fibres","Grooved blue fibres only","Uniform round red cells"]:observations.add_item(text)
-	observations.selected=observation;observations.item_selected.connect(func(i):observation=i)
+	observations.selected=observation+1
+	observations.item_selected.connect(select_observation)
 	option_style(observations);controls.add_child(observations);widgets.observation=observations
-	button("record_slide","Record optical observation",controls,record_slide)
-	label("Observe edges and internal markings. Focus each slide independently; magnification alone cannot make a blurred field legible.",content)
-	if not eligible():
-		message.text="The retained slide becomes available after the Missing Sample report. The reference slide is available for calibration now."
-		pre_report_storage_notice()
+	button("record_slide","Record optical observation",controls,record_slide,observation>=0)
+	message=label("",controls,19)
+	message.custom_minimum_size.y=74
+	widgets.scope_feedback=message
+	label("Observe edges and internal markings. Focus each slide independently; magnification alone cannot make a blurred field legible.",content,18)
+	if not eligible():label("Reference calibration only until the Missing Sample report is filed.",content,18)
+	refresh_scope_feedback()
+	pre_report_storage_notice()
 	update_scope()
 func switch_slide(next: String) -> void:
 	if next not in ["r3","control"] or (next=="r3" and not eligible()) or next==slide_id:return
 	slide_focus[slide_id]=focus_value;slide_id=next;focus_value=slide_focus[slide_id]
-	message.text=""
+	observation=-1
+	widgets.observation.select(0)
+	widgets.record_slide.disabled=true
+	link_focus_order()
 	widgets.focus.set_value_no_signal(focus_value*100)
 	widgets.focus_readout.text="Fine focus  /  "+format_readout("focus",focus_value*100)
+	refresh_scope_feedback()
 	update_scope()
+func select_observation(index: int) -> void:
+	if index<=0 or index>=widgets.observation.item_count:return
+	observation=index-1
+	widgets.record_slide.disabled=false
+	link_focus_order()
+	refresh_scope_feedback()
+func set_scope_feedback(text: String) -> void:
+	message.text=text
+	if not host.checkpoint_read_failures.is_empty():
+		message.text+="\nSESSION ONLY / Saved checkpoint is protected."
+	elif not host.forensic_warning.is_empty():
+		message.text+="\nSESSION ONLY / "+host.forensic_warning
+func refresh_scope_feedback() -> void:
+	if slide_id+"_slide" in record.findings:
+		set_scope_feedback("RECORDED / This slide is already in your notebook.")
+	elif observation<0:set_scope_feedback("Choose what you see before recording.")
+	else:set_scope_feedback("Not yet recorded. Check the field, then record your choice.")
 func update_scope() -> void:
 	scope.sample=slide_id;scope.magnification=power;scope.focus=focus_value;scope.queue_redraw()
+	if power!=400:scope_resolution.text="LOW POWER / Use 400x for fine detail."
+	elif OpticalRecord.resolved_field(slide_id,power,focus_value):scope_resolution.text="FINE DETAIL / Field resolved."
+	else:scope_resolution.text="FINE DETAIL / Adjust fine focus."
 func record_slide() -> void:
 	if slide_id=="r3" and not eligible():return
-	var changed: bool=record.slide(slide_id,power,focus_value,observation)
-	if changed:save("Optical observation recorded in the notebook.")
-	elif slide_id+"_slide" in record.findings:message.text="This slide's observation is already recorded."
-	else:message.text="The field does not yet support that observation. Check resolution, focus and the visible structures."
+	if observation<0:
+		set_scope_feedback("Choose what you see before recording.");return
+	if slide_id+"_slide" in record.findings:
+		refresh_scope_feedback();return
+	if record.slide(slide_id,power,focus_value,observation):
+		host.persist_forensics()
+		set_scope_feedback("RECORDED / Observation added to your notebook.")
+	elif not OpticalRecord.resolved_field(slide_id,power,focus_value):
+		set_scope_feedback("NOT RECORDED / The field lacks fine detail. Check power and focus.")
+	else:
+		set_scope_feedback("NOT RECORDED / That description does not match the visible structures.")
 func object_view() -> void:
 	label("EVIDENCE EXAMINATION / R3 RETAINED PACKET",content,24)
 	var row:=split(content)
@@ -325,10 +368,10 @@ func records_view() -> void:
 		button("lab_notes","Open investigation notebook",content,func():host.close_forensics(false);host.show_notebook())
 		pre_report_storage_notice()
 		return
-	label("B-17 / Q442 — original custody report: "+("FILED" if host.state.stage==5 else "IN PROGRESS")+"\nMile Nine — "+("follow-up filed; R3 was an environmental duplicate" if host.wetland.completed else "field follow-up remains separate")+"\nSecond Signature — "+(host.story.outcome if not host.story.outcome.is_empty() else "no interview decision filed"),content)
+	label("Missing Sample evidence package (seal Q442) — custody report: "+("FILED" if host.state.stage==5 else "IN PROGRESS")+"\nMile Nine — "+("follow-up filed; R3 was an environmental duplicate" if host.wetland.completed else "field follow-up remains separate")+"\nSecond Signature — "+(host.story.outcome if not host.story.outcome.is_empty() else "no interview decision filed"),content)
 	if host.calibration_available() and host.calibration_context:
 		button("calibration_review","Optional calibration archive review",content,host.open_calibration_review)
-	label("SAMPLE REGISTER\nR3: retained residue from the C9 field duplicate.\nT-19: independently retained packing-stock reference.\nQ442: sealed Missing Sample case item; not relabelled by this addendum.\n\nThe technician's sediment screening was preliminary. Compare the retained optical fields and packaging records before submitting an addendum.",content)
+	label("SAMPLE REGISTER\nR3: retained residue from the C9 field duplicate.\nT-19: independently retained packing-stock reference.\nMissing Sample evidence package (seal Q442): sealed case item; not relabelled by this addendum.\n\nThe technician's sediment screening was preliminary. Compare the retained optical fields and packaging records before submitting an addendum.",content)
 	button("original_lab","Open original laboratory record",content,func():host.close_forensics(false);host.open_document("lab"))
 	button("lab_notes","Open investigation notebook",content,func():host.close_forensics(false);host.show_notebook())
 func report_view() -> void:
@@ -370,4 +413,4 @@ func snapshot() -> Dictionary:
 		if not is_instance_valid(node):continue
 		var rect:=node.get_global_rect()
 		controls[id]={"rect":[rect.position.x,rect.position.y,rect.size.x,rect.size.y],"enabled":not node.disabled if node is BaseButton else true}
-	return {"tab":tab,"controls":controls,"message":message.text,"slide":slide_id,"magnification":power,"focus":focus_value,"yaw":yaw_value,"zoom":zoom_value}
+	return {"tab":tab,"controls":controls,"message":message.text,"resolution":scope_resolution.text if is_instance_valid(scope_resolution) else "","observation":observation,"slide":slide_id,"magnification":power,"focus":focus_value,"yaw":yaw_value,"zoom":zoom_value}

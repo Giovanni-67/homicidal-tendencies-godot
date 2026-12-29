@@ -124,8 +124,18 @@ func _ready() -> void:
  style_button(portrait_button)
  portrait_button.pressed.connect(cycle_portrait_angle)
  layer.add_child(portrait_button)
+ # Keep the selection rail centered without modifying camera or portraits.
+ get_viewport().size_changed.connect(layout_gallery.bind(layer,footer))
+ layout_gallery(layer,footer)
  tabs.get_child(0).grab_focus()
  select(-1)
+func layout_gallery(layer:CanvasLayer,footer:ColorRect)->void:
+ var width:=get_viewport().get_visible_rect().size.x
+ var offset:=(width-1440.0)*.5
+ layer.offset.x=offset
+ footer.position.x=-offset
+ footer.size.x=width
+
 func add_button(parent: Container, text: String, callback: Callable, width: float, selection: bool=false, height: float=44.0) -> Button:
  var button:=Button.new()
  button.text=text

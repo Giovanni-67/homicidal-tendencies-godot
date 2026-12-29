@@ -7,10 +7,15 @@ var state: RefCounted
 var save_warning := ""
 func _init(game: Node, record: RefCounted) -> void:
 	host=game;state=record
-func choice(label: String, fn: Callable) -> Dictionary:return host.action(label,fn)
+func choice(label: String, fn: Callable, consequential:bool=false) -> Dictionary:
+	var entry:Dictionary=host.action(label,fn)
+	if consequential:entry["requires_explicit_choice"]=true
+	return entry
 func with_save_warning(text: String) -> String:
 	return text if save_warning.is_empty() else text+"\n\n"+save_warning
-func panel(title: String, text: String, choices: Array) -> void:host.show_panel(title,with_save_warning(text),choices)
+func panel(title: String, text: String, choices: Array, dialogue_actor: String = "") -> void:
+	if dialogue_actor.is_empty():host.show_panel(title,with_save_warning(text),choices)
+	else:host.show_panel(title,with_save_warning(text),choices,false,[],dialogue_actor)
 func conversation_panel(id: String, title: String, text: String, choices: Array) -> void:
 	host.conversation_panel(id,title,with_save_warning(text),choices)
 func save() -> bool:
@@ -20,26 +25,37 @@ func save() -> bool:
 	if not ok:host.notify(save_warning)
 	return ok
 func available() -> bool:return state.available(host.state,host.wetland)
-func notebook() -> void:
-	var text="CONFIRMED RECORDS / ATTRIBUTED ACCOUNTS\n"
-	for id in state.evidence:text+="\n"+state.definition.documents[id].fact+"\n"
+func notebook(focus_result:bool=false) -> void:
+	var sections:Array=[]
+	var records:Array=[]
+	for id in state.evidence:
+		var document:Dictionary=state.definition.documents[id]
+		records.append(host.notebook_row(document.fact,document.title+" / "+document.date))
+	if records.is_empty():records.append(host.notebook_row("No story records collected. Speak to Batista about the follow-up."))
+	sections.append(host.notebook_section("CONFIRMED RECORDS / ATTRIBUTED ACCOUNTS",records))
 	var comparison_label := "Compare signature, timings and accounts"
-	text+="\nCOMPARISON READINESS\n"+ComparisonProgress.description(comparison_label,state.comparison_progress())+"\n"
-	text+="\nDEXTER'S INTERPRETATIONS\n"
-	text+="The words 'no further contact' can refer to a vanished witness or to a safer contact arrangement. The omitted signature proves an incomplete record, not a killing.\n" if state.compared else "The omitted name, retained duplicate and two accounts need comparing. Intent remains unproven.\n"
-	if state.misjudged:text+="An earlier private assessment overstated the evidence. Harry challenged it; the assessment can be reconsidered before any interview.\n"
-	if state.rash:text+="A premature accusation damaged Quinn's confidence. Rechecking the evidence can repair the interview, but he remembers the accusation.\n"
-	if state.reviewed:text+="Personal assessment: concealment merits an interview. Harry's Code does not justify treating Quinn as a murderer.\n"
-	if not state.approach.is_empty():text+="Meeting arranged in Metro's southeast interview room: "+state.approach+" approach. Quinn is waiting beside the table.\n"
-	if not state.outcome.is_empty():text+="Decision: "+("put the signed statement on the record" if state.outcome=="record" else "retain the signed statement as private leverage")+".\nAfter the interview, speak to Batista at Metro, then Rita at home. Your personal notes close the evening.\n"
-	if state.ended:text+="\nFIRST STORY LOOP COMPLETE / "+ending_title()+"\nThe original custody correction and Mile Nine findings remain filed."
+	sections.append(host.notebook_section("COMPARISON READINESS",[host.notebook_row(ComparisonProgress.description(comparison_label,state.comparison_progress()))]))
+	var interpretations:Array=[]
+	if state.compared:
+		interpretations.append(host.notebook_row("The words 'no further contact' can refer to a vanished witness or to a safer contact arrangement. The omitted signature proves an incomplete record, not a killing."))
+	elif not state.evidence.is_empty():
+		interpretations.append(host.notebook_row("Compare the callback and other attributed records before drawing a conclusion. Intent remains unproven."))
+	else:interpretations.append(host.notebook_row("No interpretation recorded. Collect the initial follow-up before comparing accounts."))
+	if state.misjudged:interpretations.append(host.notebook_row("An earlier private assessment overstated the evidence. Harry challenged it; the assessment can be reconsidered before any interview."))
+	if state.rash:interpretations.append(host.notebook_row("A premature accusation damaged Quinn's confidence. Rechecking the evidence can repair the interview, but he remembers the accusation."))
+	if state.reviewed:interpretations.append(host.notebook_row("Personal assessment: concealment merits an interview. Harry's Code does not justify treating Quinn as a murderer."))
+	if not state.approach.is_empty():interpretations.append(host.notebook_row("Meeting arranged in Metro's southeast interview room: "+state.approach+" approach. Quinn is waiting beside the table."))
+	if not state.outcome.is_empty():interpretations.append(host.notebook_row("Decision: "+("put the signed statement on the record" if state.outcome=="record" else "retain the signed statement as private leverage")+".\nAfter the interview, speak to Batista at Metro, then Rita at home. Your personal notes close the evening."))
+	if state.ended:interpretations.append(host.notebook_row("FIRST STORY LOOP COMPLETE / "+ending_title()+"\nThe original custody correction and Mile Nine findings remain filed."))
+	sections.append(host.notebook_section("DEXTER'S INTERPRETATIONS",interpretations))
+	if not save_warning.is_empty():sections.append(host.notebook_section("STORY STORAGE",[host.notebook_row(save_warning)]))
 	var choices=[choice(comparison_label,compare_records)]
 	if not state.outcome.is_empty():choices.append(choice("Review the evening's decision",reflection))
+	host.append_notebook_addenda(sections,choices)
 	if not host.recorded_document_ids("story").is_empty():choices.append(choice("Review recorded documents",host.show_recorded_documents.bind("story")))
-	choices.append(choice("Close notebook",host.close_panel))
-	host.show_panel("THE SECOND SIGNATURE / NOTEBOOK",with_save_warning(text),choices,true)
+	host.show_notebook_panel("THE SECOND SIGNATURE / NOTEBOOK",sections,choices,"story","DEXTER'S INTERPRETATIONS" if focus_result else "")
 func compare_records() -> void:
-	if state.compare():save();notebook()
+	if state.compare():save();notebook(true)
 	else:panel("INCOMPLETE COMPARISON","The callback, retained duplicate, Cruz's message and Quinn's own account are distinct sources. Batista, the laboratory bench, your telephone and Quinn can supply them in any order after the callback. The notebook cannot invent a missing account.",[choice("Back to story notebook",notebook)])
 func laboratory() -> void:
 	panel("LABORATORY / RETAINED RECORDS",Lines.text("masuka_carbon"),[choice("Read the retained duplicate review",host.open_document.bind("trace_review")),choice("Read original laboratory analysis",host.open_document.bind("lab")),choice("Leave the bench",host.close_panel)])
@@ -68,23 +84,50 @@ func prepare(value: String) -> void:
 func stage_meeting() -> void:
 	if host.location!="metro":return
 	var staged=not state.approach.is_empty() and state.outcome.is_empty()
+	var witnessed=staged and state.approach=="witnessed"
+	var quinn:Node3D
+	var lundy:Node3D
 	# Relocate the existing actor AND its physical interaction body together.
 	for node in host.office.get_children():
-		if node is Node3D and node.get_meta("cast_id","")=="quinn":node.position=Vector3(10.3,0,7.5) if staged else Vector3(4.5,0,-1.5);node.rotation.y=PI/2 if staged else 0
+		if node is Node3D and node.get_meta("cast_id","")=="quinn":
+			quinn=node
+			node.position=Vector3(10.3,0,7.5) if staged else Vector3(4.5,0,-1.5)
+			node.rotation.y=interview_facing(node.position) if staged else 0.0
 		if node is StaticBody3D and node.get_meta("interaction","")=="quinn":node.position=Vector3(10.3,.95,7.5) if staged else Vector3(4.5,.95,-1.5)
-		if node is Node3D and node.get_meta("cast_id","")=="lundy":node.position=Vector3(7.1,0,7.35) if staged and state.approach=="witnessed" else Vector3(4.5,0,-9.5);node.rotation.y=-PI/2 if staged and state.approach=="witnessed" else 0
-		if node is StaticBody3D and node.get_meta("interaction","")=="lundy":node.position=Vector3(7.1,.95,7.35) if staged and state.approach=="witnessed" else Vector3(4.5,.95,-9.5)
+		if node is Node3D and node.get_meta("cast_id","")=="lundy":
+			lundy=node
+			node.position=Vector3(7.1,0,7.35) if witnessed else Vector3(4.5,0,-9.5)
+			node.rotation.y=interview_facing(node.position) if witnessed else 0.0
+		if node is StaticBody3D and node.get_meta("interaction","")=="lundy":node.position=Vector3(7.1,.95,7.35) if witnessed else Vector3(4.5,.95,-9.5)
+	# Existing cast face the table (+Z-forward model) and the witnessed
+	# listener attends to Quinn, not to the wall. No new actor or route.
+	if is_instance_valid(lundy):lundy.set_attention_target(quinn if witnessed else null)
+	if is_instance_valid(quinn) and not staged:quinn.set_attention_target(null)
+	sync_interview_documents(staged)
+
+func interview_facing(at: Vector3) -> float:
+	var direction:=Vector3(9,0,8.7)-at
+	return atan2(direction.x,direction.z)
+
+func sync_interview_documents(present: bool) -> void:
+	if host.location=="metro" and is_instance_valid(host.office) and host.office.has_method("set_interview_documents"):
+		host.office.set_interview_documents(present,state.beat)
 func conversation(id: String) -> bool:
 	if not available():return false
 	if not state.outcome.is_empty() and id in ["batista","debra","doakes","rita"]:aftermath(id);return true
 	if id=="batista" and state.evidence.is_empty():
-		conversation_panel("batista","BATISTA / A SECOND SIGNATURE",Lines.text("batista_callback"),[choice("Read the sealed callback",host.open_document.bind("callback")),choice("End conversation",host.close_panel)]);return true
+		var context=""
+		if host.state.hook_choice=="share":context="\n\nWRITTEN FOLLOW-UP: You were right to separate P-06 from the custody correction. Keep that habit: Cruz's callback is a witness account, not a verdict."
+		elif host.state.hook_choice=="review":context="\n\nWRITTEN FOLLOW-UP: Masuka confirms you've requested an independent P-06 review. Doakes has questions about why that archival note named you. Today's callback is a separate witness account."
+		if host.wetland.p06_inferred:
+			context+="\n\nN-214 FOLLOW-UP: The register you connected to P-06 has the missing second recipient line. Cruz has called about an omitted signature. The department has her callback now; you had already found the older gap. Follow her testimony, don't assume she's the note's author."
+		conversation_panel("batista","BATISTA / A SECOND SIGNATURE",Lines.text("batista_callback")+context,[choice("Read the sealed callback",host.open_document.bind("callback")),choice("End conversation",host.close_panel)]);return true
 	if "callback" not in state.evidence:return false
 	if id=="quinn":
 		if not state.outcome.is_empty():
-			panel("QUINN / AFTER THE ENVELOPE",Lines.text("quinn_public") if state.outcome=="record" or state.repaired else Lines.text("quinn_debt"),[choice("End conversation",host.close_panel)]);return true
+			panel("QUINN / AFTER THE ENVELOPE",Lines.text("quinn_public") if state.outcome=="record" or state.repaired else Lines.text("quinn_debt"),[choice("End conversation",host.close_panel)],"quinn");return true
 		if not state.approach.is_empty():encounter()
-		else:panel("QUINN / BEFORE THE INTERVIEW",Lines.text("quinn_form"),[choice("Ask Quinn to explain the missing signature",host.open_document.bind("quinn_account")),choice("End conversation",host.close_panel)])
+		else:panel("QUINN / BEFORE THE INTERVIEW",Lines.text("quinn_form"),[choice("Ask Quinn to explain the missing signature",host.open_document.bind("quinn_account")),choice("End conversation",host.close_panel)],"quinn")
 		return true
 	if id in ["masuka","debra","doakes","batista","rita"]:
 		var lines={"masuka":Lines.text("masuka_evening"),"debra":Lines.text("debra_evening"),"doakes":Lines.text("doakes_evening"),"batista":Lines.text("batista_evening"),"rita":Lines.text("rita_evening")}
@@ -94,27 +137,30 @@ func conversation(id: String) -> bool:
 	return false
 func encounter() -> void:
 	var setting="Lundy waits across the room, listening." if state.approach=="witnessed" else "The other chair is empty. The door stays unlocked."
+	sync_interview_documents(not state.approach.is_empty())
 	if state.beat==0:
-		panel("INTERVIEW / THE ENVELOPE",setting+"\n\n"+"Quinn rests a sealed envelope beside the table."+"\n\n"+Lines.text("quinn_envelope")+"\n\n"+Lines.text("dexter_envelope"),[choice("Place the duplicate and callback beside the envelope",encounter_next),choice("Leave the meeting open",host.close_panel)])
+		panel("INTERVIEW / THE ENVELOPE",setting+"\n\n"+"A sealed envelope lies on the table."+"\n\n"+Lines.text("quinn_envelope")+"\n\n"+Lines.text("dexter_envelope"),[choice("Place the duplicate and callback beside the envelope",encounter_next),choice("Leave the meeting open",host.close_panel)],"quinn")
 	elif state.beat==1:
-		panel("INTERVIEW / TWO ACCOUNTS",Lines.text("quinn_account")+"\n\n"+Lines.text("dexter_account")+"\n\n"+"Quinn takes his hand off the envelope."+"\n\n"+Lines.text("quinn_request"),[choice("Play Cruz's request for a witnessed interview",encounter_next),choice("Accuse Quinn of silencing her permanently",rash_interview),choice("Pause to review the evidence",notebook)])
+		panel("INTERVIEW / TWO ACCOUNTS",Lines.text("quinn_account")+"\n\n"+Lines.text("dexter_account")+"\n\n"+"The duplicate and callback lie beside the envelope."+"\n\n"+Lines.text("quinn_request"),[choice("Play Cruz's request for a witnessed interview",encounter_next),choice("Accuse Quinn of silencing her permanently",rash_interview),choice("Pause to review the evidence",notebook)],"quinn")
 	else:
-		var choices=[choice("Put the signed statement on the record",decide.bind("record"))]
+		var choices=[choice("Put the signed statement on the record",decide.bind("record"),true)]
 		if state.approach=="private":choices.append(choice("Keep the copy as private leverage",confirm_leverage))
 		choices.append(choice("Leave the decision open",host.close_panel))
-		panel("INTERVIEW / YOUR DECISION","The signed statement is inside. Cruz reports a contractor asking her to alter a time, but identifies no killing. Quinn has concealed a witness request. There is enough to preserve testimony and investigate misconduct. There is not enough for Harry's Code."+"\n\n"+Lines.text("quinn_choice")+"\n\n"+Lines.text("dexter_monster"),choices)
+		var witnessed_note: String="\n\nLundy is present as your arranged witness. Put the statement on the record or leave the decision open." if state.approach=="witnessed" else ""
+		panel("INTERVIEW / YOUR DECISION","The signed statement is inside. Cruz reports a contractor asking her to alter a time, but identifies no killing. Quinn has concealed a witness request. There is enough to preserve testimony and investigate misconduct. There is not enough for Harry's Code."+"\n\n"+Lines.text("quinn_choice")+"\n\n"+Lines.text("dexter_monster")+witnessed_note,choices,"quinn")
 func encounter_next() -> void:
 	if state.advance():save()
 	encounter()
 func rash_interview() -> void:
 	state.rash=true;save()
-	panel("QUINN / PROVE IT",Lines.text("quinn_proof")+"\n\n"+"Quinn pushes the envelope away. The interview can continue if you return to the evidence. He will remember the accusation.",[choice("Withdraw the accusation and hear the message",encounter_next),choice("Pause the interview",host.close_panel)])
+	panel("QUINN / PROVE IT",Lines.text("quinn_proof")+"\n\n"+"The interview can continue if you return to the evidence. He will remember the accusation.",[choice("Withdraw the accusation and hear the message",encounter_next),choice("Pause the interview",host.close_panel)],"quinn")
 func confirm_leverage() -> void:
-	panel("HARRY / THE COST",Lines.text("harry_cost"),[choice("Keep the copy and accept the cost",decide.bind("leverage")),choice("Return to the interview decision",encounter)])
+	panel("HARRY / THE COST",Lines.text("harry_cost"),[choice("Keep the copy and accept the cost",decide.bind("leverage"),true),choice("Return to the interview decision",encounter)])
 func decide(value: String) -> void:
 	if not state.decide(value):return
 	save()
-	panel("INTERVIEW / "+ending_title(),"Quinn leaves the envelope on the table.\n\n"+(Lines.text("dexter_record") if value=="record" else Lines.text("dexter_debt"))+"\n\nThe meeting is over. Batista needs to know what happened. Then there is someone waiting at home.",[choice("Leave the interview",host.close_panel)])
+	sync_interview_documents(true)
+	panel("INTERVIEW / "+ending_title(),"The envelope remains on the table.\n\n"+(Lines.text("dexter_record") if value=="record" else Lines.text("dexter_debt"))+"\n\nThe meeting is over. Batista needs to know what happened. Then there is someone waiting at home.",[choice("Leave the interview",host.close_panel)],"quinn")
 func ending_title() -> String:return "ON THE RECORD" if state.outcome=="record" else "A PRIVATE DEBT"
 func aftermath(id: String) -> void:
 	state.react(id);save()

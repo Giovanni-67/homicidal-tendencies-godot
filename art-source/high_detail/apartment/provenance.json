@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "description": "Origin/envelope-compatible optional apartment High props; three models byte-identical in Metro scope. Low source untouched.",
+  "base_commit": "0859701c7274126970542b54cdf029c2dfa1d8b2",
+  "asset_total_bytes": 727792,
+  "metro_shared_total_bytes": 685808,
+  "selected_upstream_total_bytes": 2484652,
+  "assets": [
+    {
+      "runtime_id": "bookcaseOpen",
+      "file": "bookcaseOpen.glb",
+      "scopes": [
+        "apartment",
+        "metro"
+      ],
+      "bytes": 176988,
+      "sha256": "33b5474aedeaa54b9cbe8827f7b8454cf1b6f4dc7af904b6d694bb53fe803999",
+      "triangles": 1949,
+      "material_surfaces": 1,
+      "low_reference": {
+        "file": "assets/props/furniture/bookcaseOpen.glb",
+        "sha256": "750702218d68c062b15dfef6ab06a4014d1cfa8bd05f02e57c53b7e13bec157c",
+        "source": "https://kenney.nl/assets/furniture-kit",
+        "license": "CC0-1.0",
+        "creator": "Kenney"
+      },
+      "source": "oak_veneer_01",
+      "source_url": "https://polyhaven.com/a/oak_veneer_01",
+      "source_license": "CC0-1.0",
+      "source_license_url": "https://polyhaven.com/license",
+      "source_credit": [
+        "Jenelle van Heerden"
+      ],
+      "source_files": [
+        {
+          "asset": "oak_veneer_01",
+          "map": "Diffuse",
+          "file": "oak_veneer_01_Diffuse.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_diff_1k.jpg",
+          "bytes": 641756,
+          "sha256": "c14681f72f59f17bff568cae7a837641443b607b899f0c279cd64a5638f877a7"
+        },
+        {
+          "asset": "oak_veneer_01",
+          "map": "nor_gl",
+          "file": "oak_veneer_01_nor_gl.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_nor_gl_1k.jpg",
+          "bytes": 484844,
+          "sha256": "1297acf7b4476d5ccd83cc8b27be96aa6110f7a9c3a40be0bd767bf81b17db01"
+        }
+      ],
+      "adaptation": "Original Kenney four-level bookcase retained; merge duplicate vertices, bevel only sharp edges, direction-aware real oak veneer UVs and restrained roughness. Exact Low bounds and support planes remain."
+    },
+    {
+      "runtime_id": "books",
+      "file": "books.glb",
+      "scopes": [
+        "apartment",
+        "metro"
+      ],
+      "bytes": 466832,
+      "sha256": "6af840175dfdf04726ee6dbb8f8b088388d5902963f474fb9d8e487d6fc264af",
+      "triangles": 880,
+      "material_surfaces": 1,
+      "low_reference": {
+        "file": "assets/props/furniture/books.glb",
+        "sha256": "b8dc56e5d29f6fc1f4727fccb1b9642627fee9942c48060a00034e98df02701c",
+        "source": "https://kenney.nl/assets/furniture-kit",
+        "license": "CC0-1.0",
+        "creator": "Kenney"
+      },
+      "source": "book_pattern",
+      "source_url": "https://polyhaven.com/a/book_pattern",
+      "source_license": "CC0-1.0",
+      "source_license_url": "https://polyhaven.com/license",
+      "source_credit": [
+        "Rob Tuytel"
+      ],
+      "source_files": [
+        {
+          "asset": "book_pattern",
+          "map": "col1",
+          "file": "book_pattern_col1.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/book_pattern/book_pattern_col1_1k.jpg",
+          "bytes": 357132,
+          "sha256": "30661c007bd43e5fda5c11a8edb49e0949e19b1b55fdbe3baf7139fb3a0f8a70"
+        },
+        {
+          "asset": "book_pattern",
+          "map": "nor_gl",
+          "file": "book_pattern_nor_gl.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/book_pattern/book_pattern_nor_gl_1k.jpg",
+          "bytes": 178809,
+          "sha256": "db5d5a1e2bc68125857d3c0cc62502036a54168b646722892638b390ce0545d7"
+        },
+        {
+          "asset": "book_pattern",
+          "map": "page",
+          "file": "book_pattern_page.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/book_pattern/book_pattern_page_1k.jpg",
+          "bytes": 130916,
+          "sha256": "18eb2c0215e29b02e421abdbc2b5005288f4cbcd7098ff7b44781e3adff97ca0"
+        }
+      ],
+      "adaptation": "Original five separate hardbound volumes with covers, spines and page blocks. Match exact Low group footprint/height. Recolored actual woven cloth, actual photographed page crop and normal texture atlas; generic original spine typography."
+    },
+    {
+      "runtime_id": "lampRoundTable",
+      "file": "lampRoundTable.glb",
+      "scopes": [
+        "apartment",
+        "metro"
+      ],
+      "bytes": 41988,
+      "sha256": "36fe065127b01dd81da5afdec15cfa43092b48d6ef66ae4080705c4f6e47504d",
+      "triangles": 940,
+      "material_surfaces": 3,
+      "low_reference": {
+        "file": "assets/props/furniture/lampRoundTable.glb",
+        "sha256": "75bb644caaa3da003b4fcad7a931722dd61cd2858aab70cf660021d5061fa1b2",
+        "source": "https://kenney.nl/assets/furniture-kit",
+        "license": "CC0-1.0",
+        "creator": "Kenney"
+      },
+      "source": "terlenka",
+      "source_url": "https://polyhaven.com/a/terlenka",
+      "source_license": "CC0-1.0",
+      "source_license_url": "https://polyhaven.com/license",
+      "source_credit": [
+        "colormass (photography)",
+        "Rico Cilliers (processing)"
+      ],
+      "source_files": [
+        {
+          "asset": "terlenka",
+          "map": "Diffuse",
+          "file": "terlenka_Diffuse.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/terlenka/terlenka_diff_1k.jpg",
+          "bytes": 691195,
+          "sha256": "74c4333ed05e133928b0cf6d52e732135c8c0ce6dc8623efa590fb31b90f15c0"
+        }
+      ],
+      "adaptation": "Original lathed weighted base, stem/socket, opaque open cloth shell and interior bulb. Real photographed warm woven fabric. Match exact Low lamp envelope, no lights."
+    },
+    {
+      "runtime_id": "lampRoundFloor",
+      "file": "lampRoundFloor.glb",
+      "scopes": [
+        "apartment"
+      ],
+      "bytes": 41984,
+      "sha256": "1a431daae6bf975eada0f9b5610f4b0ca8915e1911bf5c0e10f01b23c91d3b54",
+      "triangles": 940,
+      "material_surfaces": 3,
+      "low_reference": {
+        "file": "assets/props/furniture/lampRoundFloor.glb",
+        "sha256": "50fe1b5b588edf15bfa9cc880f71a02a4fda6036350b24733d0ef4de5cc5e908",
+        "source": "https://kenney.nl/assets/furniture-kit",
+        "license": "CC0-1.0",
+        "creator": "Kenney"
+      },
+      "source": "terlenka",
+      "source_url": "https://polyhaven.com/a/terlenka",
+      "source_license": "CC0-1.0",
+      "source_license_url": "https://polyhaven.com/license",
+      "source_credit": [
+        "colormass (photography)",
+        "Rico Cilliers (processing)"
+      ],
+      "source_files": [
+        {
+          "asset": "terlenka",
+          "map": "Diffuse",
+          "file": "terlenka_Diffuse.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/terlenka/terlenka_diff_1k.jpg",
+          "bytes": 691195,
+          "sha256": "74c4333ed05e133928b0cf6d52e732135c8c0ce6dc8623efa590fb31b90f15c0"
+        }
+      ],
+      "adaptation": "Same original detailed lamp family with distinct floor-lamp dimensions. Exact Low envelope; no runtime light or collision."
+    }
+  ]
+}

@@ -5,11 +5,11 @@ const KEY="homicidal-tendencies-godot.forensics.v1"
 const FACTS={
 	"r3_slide":"R3: angular red-brown grains and blue fibres with parallel grooves, resolved at 400x.",
 	"control_slide":"T-19 reference: blue packing fibres with regular longitudinal grooves.",
-	"obverse":"Packet label: R3 residue / C9 field duplicate. This is not Q442.",
+	"obverse":"Packet label: R3 residue / C9 field duplicate. This is not the missing evidence package (seal Q442).",
 	"reverse":"Reverse label: T-19 packing stock / retained reference.",
 	"photos":"The field tag and packing-reference photograph both carry C9; their blue bands share a pattern."
 }
-const CONNECTIONS={"morphology":"The R3 and T-19 fibres share a visible structure; resemblance does not establish a unique source.","provenance":"The packet and photographic C9 markings agree; R3 and Q442 are distinct items."}
+const CONNECTIONS={"morphology":"The R3 and T-19 fibres share a visible structure; resemblance does not establish a unique source.","provenance":"The packet and photographic C9 markings agree; the R3 residue and missing evidence package (seal Q442) are distinct items."}
 var findings: Array[String]=[]
 var comparisons: Array[String]=[]
 var rejected:=false
@@ -18,10 +18,12 @@ var corrected:=false
 func add(id: String) -> bool:
 	if not FACTS.has(id) or id in findings:return false
 	findings.append(id);return true
-func slide(id: String, magnification: int, focus: float, observation: int) -> bool:
+static func resolved_field(id: String, magnification: int, focus: float) -> bool:
 	if id not in ["r3","control"] or magnification!=400 or not is_finite(focus):return false
 	var target:=.64 if id=="r3" else .32
-	if absf(focus-target)>.065 or observation!=(0 if id=="r3" else 1):return false
+	return absf(focus-target)<=.065
+func slide(id: String, magnification: int, focus: float, observation: int) -> bool:
+	if not resolved_field(id,magnification,focus) or observation!=(0 if id=="r3" else 1):return false
 	return add(id+"_slide")
 func inspect(yaw: float, zoom: float) -> bool:
 	if not is_finite(yaw) or not is_finite(zoom) or zoom<1.7:return false

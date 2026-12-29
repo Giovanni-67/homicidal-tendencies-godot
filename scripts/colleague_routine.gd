@@ -26,6 +26,8 @@ func configure(id: String, visual: Node3D, owner_node: Node, points: Array, phas
 	name="Colleague_"+id
 	collision_layer=10;collision_mask=13
 	set_meta("interaction",id);set_meta("label","Talk to "+actor.profile(id).name)
+	# Only ordinary conversational NPCs may use forgiving, visible aim assistance.
+	add_to_group("metro_talk_target")
 	var shape=CollisionShape3D.new();var capsule=CapsuleShape3D.new()
 	capsule.radius=.26;capsule.height=1.7;shape.shape=capsule;shape.position.y=.85;add_child(shape)
 	actor.set_meta("routine_controlled",true)

@@ -12,6 +12,8 @@ var comparisons: Array[String] = []
 var accused := false
 var corrected := false
 var trust := 2
+var hook_inferred := false
+var hook_choice := ""
 var definition: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/case.json"))
 func has(id: String) -> bool:
  return id in evidence
@@ -57,8 +59,22 @@ func advance(event: String) -> bool:
   stage=5
   return true
  return false
+func hook_ready() -> bool:
+ return stage==5 and supported()
+func record_hook_inference(value: String) -> bool:
+ if not hook_ready() or hook_inferred or value!="anticipated":return false
+ hook_inferred=true
+ return true
+func resolve_hook(value: String) -> bool:
+ if not hook_inferred or not hook_choice.is_empty() or value not in ["share","review"]:return false
+ hook_choice=value
+ return true
 func save_to(path: String) -> bool:
- var serialized=JSON.stringify({"version":2,"stage":stage,"evidence":evidence,"comparisons":comparisons,"accused":accused,"corrected":corrected,"trust":trust,"suspicion":suspicion})
+ var record={"version":2,"stage":stage,"evidence":evidence,"comparisons":comparisons,"accused":accused,"corrected":corrected,"trust":trust,"suspicion":suspicion}
+ # Old v2 fixtures need no rewrite or invented personal decision.
+ if hook_inferred:
+  record["hook_inferred"]=true;record["hook_choice"]=hook_choice
+ var serialized=JSON.stringify(record)
  # Godot's browser filesystem sync is asynchronous. Keep this tiny checkpoint
  # synchronous so a refresh immediately after a decision cannot roll it back.
  var browser_case=OS.has_feature("web") and path=="user://case.json"
@@ -106,9 +122,15 @@ func load_from(path: String) -> bool:
    if not candidate.advance("deduce_transfer"): return false
    if d.stage==5 and not candidate.advance("report"): return false
   if candidate.stage!=d.stage or candidate.trust!=d.get("trust") or candidate.suspicion!=d.suspicion: return false
+  var inferred=d.get("hook_inferred",false)
+  var decision=d.get("hook_choice","")
+  if not inferred is bool or not decision is String:return false
+  if inferred and not candidate.record_hook_inference("anticipated"):return false
+  if not decision.is_empty() and not candidate.resolve_hook(decision):return false
  else: return false
  stage=candidate.stage;evidence=candidate.evidence;comparisons=candidate.comparisons
  accused=candidate.accused;corrected=candidate.corrected;trust=candidate.trust;suspicion=candidate.suspicion
+ hook_inferred=candidate.hook_inferred;hook_choice=candidate.hook_choice
  refresh()
  return true
 func hint(tier: int) -> String:

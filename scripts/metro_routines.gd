@@ -11,6 +11,10 @@ var exchange_elapsed := 0.0
 var exchanging := false
 var exchanges := 0
 var audio_director: Node
+# The animated arm/hand envelope is wider than a torso collider. Keep
+# ordinary Metro routes clear of furniture without enlarging player collision
+# or changing the separate archive/field navigation clearance.
+const WALK_CLEARANCE := .48
 const STATIONS={
 	"batista":[[Vector3(.3,0,-1.5),"Reviewing documents",Vector3(1.5,1,-1.1)],[Vector3(1.5,0,-2.6),"Working",Vector3(0,1,-4.3)],[Vector3(4.2,0,.3),"Coworker exchange",Vector3(5.2,1,.5)]],
 	"debra":[[Vector3(6.5,0,1.2),"Reviewing documents",Vector3(8.4,1,3)],[Vector3(7.7,0,1.2),"Working",Vector3(9,1,3)],[Vector3(5.2,0,.5),"Coworker exchange",Vector3(4.2,1,.3)]],
@@ -32,7 +36,7 @@ func initialize(room: Node3D, target: CharacterBody3D) -> void:
 		colleagues[id]=body
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	navigation.build(office.get_world_3d().direct_space_state,Rect2(-12,-10,24,20))
+	navigation.build(office.get_world_3d().direct_space_state,Rect2(-12,-10,24,20),WALK_CLEARANCE)
 	ready_for_work=true
 func movement_slot(body: Node) -> bool:
 	var moving=0
@@ -73,9 +77,11 @@ func exchange_activity(body: Node3D) -> String:
 	return "Idle"
 
 func actor_for(id: String) -> Node3D:return colleagues[id].actor if colleagues.has(id) else null
-func face_speaker(id: String) -> void:
+func face_speaker(id: String,quiet_attention: bool=false) -> void:
 	speaker=id if colleagues.has(id) else ""
-	if colleagues.has(id):colleagues[id].held_until=colleagues[id].clock+3
+	if colleagues.has(id):
+		colleagues[id].held_until=colleagues[id].clock+3
+		if quiet_attention:colleagues[id].actor.cue_quiet_attention()
 func yield_point(body: CharacterBody3D) -> Vector3:
 	var best=Vector3.INF;var best_score=-INF
 	for offset in [Vector3(1.2,0,0),Vector3(-1.2,0,0),Vector3(0,0,1.2),Vector3(0,0,-1.2),Vector3(2,0,0),Vector3(-2,0,0),Vector3(0,0,2),Vector3(0,0,-2)]:

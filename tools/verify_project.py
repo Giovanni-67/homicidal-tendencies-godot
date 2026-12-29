@@ -16,27 +16,27 @@ TESTS = (
     "test_stealth", "test_wetland", "test_batching", "test_story", "test_reactive",
     "test_layout", "test_forensics", "test_audio", "test_polish_controls",
     "test_ui_polish", "test_audio_polish", "test_lab_set", "test_mission_status",
-    "test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery", "test_calibration",
+    "test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery", "test_calibration", "test_someone_knows", "test_after_hours", "test_dialogue_composition", "test_high_detail_pack", "test_v9_review_presentation", "test_responsive_viewport", "test_cast_presence",
 )
 ASSETS = (
     "verify_assets.py", "verify_prop_assets.py", "verify_cast_assets.py",
-    "verify_wetland_assets.py", "verify_polish_assets.py", "verify_interior_assets.py",
+    "verify_wetland_assets.py", "verify_marsh_foliage.py", "verify_polish_assets.py", "verify_interior_assets.py",
     "verify_forensic_assets.py", "verify_audio_assets.py", "build_dialogue.py",
 )
 GROUPS = {
-    "cast": {"test_cast", "test_lineup", "test_reactive", "test_ui_polish"},
-    "audio": {"test_audio", "test_audio_polish", "test_ui_polish", "test_finale_host"},
+    "cast": {"test_cast", "test_lineup", "test_reactive", "test_ui_polish", "test_dialogue_composition", "test_cast_presence"},
+    "audio": {"test_audio", "test_audio_polish", "test_ui_polish", "test_finale_host", "test_dialogue_composition"},
     "room": {"test_environment", "test_props", "test_collision", "test_batching",
-             "test_layout", "test_lab_set", "test_finale_host"},
-    "field": {"test_wetland", "test_collision", "test_environment", "test_mission_status"},
+             "test_layout", "test_lab_set", "test_finale_host", "test_v9_review_presentation"},
+    "field": {"test_wetland", "test_collision", "test_environment", "test_mission_status", "test_high_detail_pack", "test_v9_review_presentation"},
     "lab": {"test_forensics", "test_ui_polish", "test_mission_status", "test_checkpoint_integrity", "test_calibration"},
     "state": {"test_rules", "test_checkpoint_integrity", "test_persistence",
-              "test_story", "test_reactive", "test_mission_status", "test_forensics", "test_calibration",
-              "test_finale_state", "test_finale_flow", "test_finale_host"},
+              "test_story", "test_reactive", "test_mission_status", "test_forensics", "test_calibration", "test_someone_knows", "test_after_hours",
+              "test_finale_state", "test_finale_flow", "test_finale_host", "test_dialogue_composition"},
     "controls": {"test_rules", "test_persistence", "test_checkpoint_integrity",
-                 "test_polish_controls", "test_ui_polish", "test_collision", "test_finale_host"},
-    "finale": {"test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery", "test_calibration",
-               "test_story", "test_checkpoint_integrity", "test_mission_status", "test_ui_polish"},
+                 "test_polish_controls", "test_ui_polish", "test_collision", "test_finale_host", "test_dialogue_composition", "test_high_detail_pack", "test_v9_review_presentation"},
+    "finale": {"test_finale_state", "test_finale_flow", "test_finale_scenery", "test_finale_host", "test_courtroom_scenery", "test_calibration", "test_someone_knows", "test_after_hours",
+               "test_story", "test_checkpoint_integrity", "test_mission_status", "test_ui_polish", "test_v9_review_presentation"},
 }
 # Explicit mappings are conservative. New, central or unknown code receives
 # the entire native suite, not an accidental no-test result.
@@ -44,7 +44,7 @@ SCRIPT_GROUPS = {
     "cast_actor.gd": "cast", "cast_lineup.gd": "cast", "cast_library.gd": "cast",
     "audio_director.gd": "audio", "voice_lines.gd": "audio",
     "room_kit.gd": "room", "office.gd": "room", "apartment.gd": "room",
-    "wetland.gd": "field", "wetland_state.gd": "state",
+    "wetland.gd": "field", "wetland_state.gd": "state", "high_detail_pack.gd": "field",
     "forensic_workspace.gd": "lab", "forensic_state.gd": "state", "calibration_state.gd": "state", "calibration_flow.gd": "lab",
     "case_state.gd": "state", "story_state.gd": "state", "story_flow.gd": "state",
     "social_state.gd": "state", "relationship_state.gd": "state",
@@ -165,6 +165,14 @@ def run(command, strict=False, env=None):
         fail("Verification failed; inspect the first relevant diagnostic above.")
 
 
+def verify_export_exclusions():
+    """Generated exports and private playtest artifacts never belong in a game pack."""
+    config = (ROOT / "export_presets.cfg").read_text(encoding="utf-8")
+    match = re.search(r'(?m)^exclude_filter="([^"]*)"', config)
+    if not match or not {"exports/*", ".playtest/*"}.issubset(set(match.group(1).split(","))):
+        fail("The Web export must exclude old exports and private playtest artifacts.")
+    print("EXPORT EXCLUSIONS: PASS")
+
 def static_inventory():
     # Measure selected source/runtime files without duplicating assets or
     # traversing unrelated projects. Existing specialized verifiers enforce
@@ -230,6 +238,8 @@ def main():
         run(["git", "diff", "--cached", "--check"])
     elif not release and not args.paths and not args.base:
         run(["git", "diff", "HEAD", "--check"])
+    if release or args.export_web or "export_presets.cfg" in paths:
+        verify_export_exclusions()
     if assets:
         static_inventory()
         for script in ASSETS:
@@ -282,6 +292,7 @@ def main():
             env.pop(key, None)
         if route == "smoke":
             run(["node", "tools/mac-browser-smoke.cjs"], env=env)
+            run(["node", "tools/keyboard-focus-browser-route.cjs"], env=env)
         else:
             run(["node", "tools/nonlinear-browser-playtest.cjs", "--full-campaign"], env=env)
     print("VERIFICATION PASS (selected checks only; no deployment)")

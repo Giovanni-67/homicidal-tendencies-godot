@@ -21,8 +21,41 @@ module.exports=async({p,c,state,pick,go,turn,npc,shot,out,route})=>{
   const second=await p.screenshot({clip,path:path.join(out,label+'-water-after.png')});
   const digest=b=>require('node:crypto').createHash('sha256').update(b).digest('hex');
   assert.notEqual(digest(first),digest(second),label+': rendered water region must visibly change');
+  // Pixel change must be perceptible, not merely different compressed PNG
+  // bytes when only a few very dark pixels vary. Decode via browser canvas.
+  const stats=await p.evaluate(async ([a,b])=>{
+   async function pixels(data){
+    const img=new Image();img.src='data:image/png;base64,'+data;
+    await img.decode();
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+    const x=c.getContext('2d');x.drawImage(img,0,0);
+    return x.getImageData(0,0,c.width,c.height).data;
+   }
+   const x=await pixels(a),y=await pixels(b),count=x.length/4;
+   let delta=0,changed=0,luma=0;
+   for(let i=0;i<x.length;i+=4){
+    const u=.299*x[i]+.587*x[i+1]+.114*x[i+2];
+    const v=.299*y[i]+.587*y[i+1]+.114*y[i+2];
+    const d=Math.abs(u-v);delta+=d;changed+=d>2?1:0;luma+=u;
+   }
+   return {meanDelta:delta/count,meaningfulFraction:changed/count,meanLuma:luma/count};
+  },[first.toString('base64'),second.toString('base64')]);
+  assert(stats.meanDelta>1.0 && stats.meaningfulFraction>.07,label+': ripple motion should be visible: '+JSON.stringify(stats));
+  if(label==='harbor-arrival'){
+   const dock=await p.screenshot({clip:{x:610,y:790,width:280,height:90},path:path.join(out,'harbor-dock-visibility.png')});
+   const dockLuma=await p.evaluate(async data=>{
+    const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+    const x=c.getContext('2d');x.drawImage(img,0,0);
+    const d=x.getImageData(0,0,c.width,c.height).data;let sum=0;
+    for(let i=0;i<d.length;i+=4)sum+=.299*d[i]+.587*d[i+1]+.114*d[i+2];
+    return sum/(d.length/4);
+   },dock.toString('base64'));
+   assert(dockLuma>48,'Dock must remain readable in the nighttime arrival: '+dockLuma);
+   stats.dockLuma=dockLuma;
+  }
   assert.deepEqual((await state()).finale,snapshot);
-  waterMotionChecks.push({label,clip,before:digest(first),after:digest(second),checkpointUnchanged:true});
+  waterMotionChecks.push({label,clip,before:digest(first),after:digest(second),checkpointUnchanged:true,stats});
  }
  async function assertScene(kind,camera){const s=await state();assert.equal(s.finale_scene,kind);if(camera)assert.equal(s.finale_camera,camera);if(kind)assert.equal(s.player_active,false);}
  async function reloadResume(label,dialog,scene='',camera=''){
@@ -57,20 +90,33 @@ module.exports=async({p,c,state,pick,go,turn,npc,shot,out,route})=>{
  assert.deepEqual((await state()).finale.evidence,['referral']);await pick('Record the ledger');await waitDialog('');
  assert.deepEqual((await state()).finale.evidence,['referral','ledger']);
  await turn(0,-.1);await go(0,-5.3);await go(2,0);
- await toApartment();await turn(0,-.1);await go(0,-4.8);await go(2,4.9);await turn(0,-.32);await use();await waitDialog('THE LAST LEDGER / QUIET OBSERVATION');
- const symbols=['Circle','Diamond','Square'];
- const expected=async()=>{const m=(await state()).body.match(/MATCH:\s*(Circle|Diamond|Square)/);assert(m,'Visible symbolic prompt');return m[1];};
- await pick(await expected());assert.equal((await state()).finale.puzzle_step,1);
- // Deliberate mistakes only exercise the abstract puzzle's recovery; no
- // real-world observation or evasion is simulated.
- for(let i=0;i<3;i++){const correct=await expected();await pick(symbols.find(x=>x!==correct));await waitDialog('THE LAST LEDGER / QUIET OBSERVATION');}
- assert.equal((await state()).finale.puzzle_step,0);assert.equal((await state()).finale.mistakes,3);
- assert.deepEqual((await state()).finale.evidence,['referral','ledger']);
- for(let i=0;i<3;i++)await pick(await expected());
- await waitDialog('THE LAST LEDGER / ACCOUNT');assert.equal((await state()).finale.puzzle_step,3);
- assert.deepEqual((await state()).finale.evidence,['referral','ledger'],'Symbol matching does not collect the account');
+ await toApartment();await turn(0,-.1);await go(0,-4.8);await go(2,4.9);await turn(0,-.32);
+ const phoneBefore=(await state()).finale,phoneBytes=await durableFinale(),phonePrior=await legacyBytes();
+ await use();await waitDialog('THE LAST LEDGER / ANSWERING MACHINE');
+ assert.deepEqual((await state()).choices,["Read Cruz's message transcript","Put down receiver"]);
+ assert.match((await state()).body,/Transcript available.*Voice playback is unavailable/s);await shot('phone-message-menu');
+ assert.deepEqual((await state()).finale,phoneBefore);
+ await pick("Read Cruz's message transcript");await waitDialog('THE LAST LEDGER / ACCOUNT');
+ assert.match((await state()).body,/RECORDED MESSAGE \/ TRANSCRIPT/);
+ assert.match((await state()).body,/Elena Cruz.*Mercer/s);await shot('phone-witness-transcript');
+ assert.deepEqual((await state()).finale,phoneBefore,'Reading the actual transcript does not record the account');
+ assert.equal(await durableFinale(),phoneBytes);
+ await pick('Return to answering machine');await waitDialog('THE LAST LEDGER / ANSWERING MACHINE');
+ await pick('Put down receiver');await waitDialog('');
+ assert.deepEqual((await state()).finale,phoneBefore);assert.equal(await durableFinale(),phoneBytes);
+ await use();await waitDialog('THE LAST LEDGER / ANSWERING MACHINE');
+ await pick("Read Cruz's message transcript");await waitDialog('THE LAST LEDGER / ACCOUNT');
  await pick('Record the account');await waitDialog('');
  assert.deepEqual((await state()).finale.evidence,['referral','ledger','account']);
+ assert.equal((await state()).finale.puzzle_step,3);assert.equal((await state()).finale.mistakes,phoneBefore.mistakes);assert.equal((await state()).finale.beat,0);
+ assert.deepEqual(await legacyBytes(),phonePrior,'Account record cannot modify any earlier case');
+ const afterPhone=(await state()).finale,afterPhoneBytes=await durableFinale();
+ await use();await waitDialog('THE LAST LEDGER / ANSWERING MACHINE');
+ await pick("Read Cruz's message transcript");await waitDialog('THE LAST LEDGER / ACCOUNT');
+ assert((await state()).body.includes('RECORDED COPY'));assert(!(await state()).choices.includes('Record the account'));
+ await pick('Put down receiver');await waitDialog('');
+ assert.deepEqual((await state()).finale,afterPhone);assert.equal(await durableFinale(),afterPhoneBytes);
+
  await p.keyboard.press('j');await waitDialog('THE LAST LEDGER / NOTEBOOK');
  await pick('Compare the three recorded sources');assert((await state()).finale.compared);
  await pick('Continue The Last Ledger');await waitDialog('THE LAST LEDGER / YOUR DECISION');
@@ -89,19 +135,19 @@ module.exports=async({p,c,state,pick,go,turn,npc,shot,out,route})=>{
   assert.equal((await state()).finale.route,'');await pick('Return to the decision');await waitDialog('THE LAST LEDGER / YOUR DECISION');
   await pick('Choose private reckoning');await pick('Proceed with the private choice');await waitDialog('THE LAST LEDGER / THE ROOM');await assertScene('dark_room','FinaleCamera');await shot('dark-room');
   await reloadResume('dark-commit','THE LAST LEDGER / THE ROOM','dark_room','FinaleCamera');
-  await pick('Fade before the encounter');await waitDialog('THE LAST LEDGER / HARBOR ARRIVAL');await assertScene('harbor','HarborCamera');await shot('harbor-arrival');await assertWaterMotion('harbor-arrival',{x:1160,y:440,width:150,height:95});
+  await pick('Fade before the encounter');await waitDialog('THE LAST LEDGER / HARBOR ARRIVAL');await assertScene('harbor','HarborCamera');await shot('harbor-arrival');await assertWaterMotion('harbor-arrival',{x:1135,y:425,width:255,height:100});
   await reloadResume('harbor-arrival','THE LAST LEDGER / HARBOR ARRIVAL','harbor','HarborCamera');
-  await pick('Board the boat');await waitDialog('THE LAST LEDGER / REFLECTION');await assertScene('boat','BoatCamera');await shot('aboard-boat');await assertWaterMotion('aboard-boat',{x:1000,y:480,width:245,height:135});
+  await pick('Board the boat');await waitDialog('THE LAST LEDGER / REFLECTION');await assertScene('boat','BoatCamera');await shot('aboard-boat');await assertWaterMotion('aboard-boat',{x:640,y:470,width:220,height:100});
   await reloadResume('ordinary-boat-boarding','THE LAST LEDGER / REFLECTION','boat','BoatCamera');
-  await pick('Accept responsibility for your choice');await waitDialog('THE LAST LEDGER / AFTERMATH');await assertScene('');
-  await reloadResume('dark-reflection','THE LAST LEDGER / AFTERMATH');
+  await pick('Accept responsibility for your choice');await waitDialog('THE LAST LEDGER / AFTERMATH');await assertScene('boat','BoatCamera');await shot('harbor-aftermath');
+  await reloadResume('dark-reflection','THE LAST LEDGER / AFTERMATH','boat','BoatCamera');
  }
  await pick('Close The Last Ledger');
  await waitDialog(route==='official'?'THE LAST LEDGER / ON THE RECORD':'THE LAST LEDGER / A PRIVATE RECKONING');
- assert.equal((await state()).finale.ending,route);await assertScene('');await shot('fourth-ending');
+ assert.equal((await state()).finale.ending,route);await assertScene(route==='dark'?'boat':'',route==='dark'?'BoatCamera':undefined);await shot('fourth-ending');
  const finalRecord=await durableFinale();const finalState=(await state()).finale;
  assert.deepEqual(stablePrior(await state()),prior);assert.deepEqual(await legacyBytes(),previousBytes,'Finale modal decisions do not write prior records');
- await pick('Return to title');await waitDialog(title);assert((await state()).body.includes('INVESTIGATION COMPLETE'));
+ await pick('Return to title');await waitDialog(title);assert((await state()).body.includes('INVESTIGATION COMPLETE'));await assertScene('');await shot('completed-title');
  await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,{timeout:75000});await waitDialog(title);
  assert.deepEqual((await state()).finale,finalState);assert.equal(await durableFinale(),finalRecord);
  await c.storageState({path:path.join(out,'finale-ending-checkpoint.json')});

@@ -108,3 +108,51 @@ assert used=={r['path'] for r in inventory['textures']}
 assert used=={p.relative_to(ROOT).as_posix() for p in (ROOT/'assets/cast/textures').glob('*.png')},'Unused textures should stay in source-only archive'
 assert sum(r['bytes'] for r in inventory['models']+inventory['textures'])<45_000_000
 print('CAST SOURCE HASHES, SAFE REFERENCES, RIG, ANIMATION, TEXTURES AND SIZE: PASS')
+
+# The additional quiet jury silhouettes use four small original posed CC0
+# profiles, local resident textures only. No downloaded scene/rig/script.
+jury=json.loads((ROOT/'art-source/cast/court-jurors-v16-provenance.json').read_text())
+assert jury['schema']==1 and jury['license']=='CC0-1.0' and jury['scope']=='courtroom'
+for key,source_file in [('source_catalog_sha256_lf','selected-inputs.json'),('profiles_sha256_lf','court-jurors-v16.json')]:
+ assert hashlib.sha256((ROOT/'art-source/cast'/source_file).read_bytes().replace(b'\r\n',b'\n')).hexdigest()==jury[key]
+assert len(jury['original_models'])==7
+for record in jury['original_models']:
+ read_record(record,ROOT/record['path'])
+expected={'JurorOlive','JurorCharcoal','JurorOchre','JurorIndigo'}
+assert {r['id'] for r in jury['models']}==expected and len(jury['models'])==len(expected)
+assert {p.stem for p in (ROOT/'assets/court-extras').glob('Juror*.glb')}==expected
+assert len({r['sha256'] for r in jury['models']})==4
+texture_inventory={r['path']:r for r in inventory['textures']}
+totals=dict(bytes=0,triangles=0,surfaces=0)
+for record in jury['models']:
+ assert record['path']=='assets/court-extras/'+record['id']+'.glb'
+ blob=read_record(record,ROOT/record['path'])
+ assert blob[:4]==b'glTF' and struct.unpack_from('<II',blob,4)==(2,len(blob))
+ size=struct.unpack_from('<I',blob,12)[0];g=json.loads(blob[20:20+size]);binary=blob[28+size:]
+ assert len(g['buffers'])==1 and 'uri' not in g['buffers'][0] and g['buffers'][0]['byteLength']<=len(binary)
+ assert len(g['nodes'])==1 and len(g['meshes'])==1 and g['nodes'][0].get('mesh')==0
+ assert not any(k in g for k in ('skins','animations','extensionsUsed','extensionsRequired','cameras'))
+ assert not any('weights' in m for m in g['meshes'])
+ assert not any(k in g['nodes'][0] for k in ('skin','children','camera','extensions'))
+ paths=[]
+ for image in g['images']:
+  uri=PurePosixPath(image['uri'])
+  assert uri.parts==('..','cast','textures',uri.name) and uri.suffix=='.png' and ':' not in uri.name and '\\' not in uri.name
+  paths.append('assets/cast/textures/'+uri.name)
+ assert set(paths)=={r['path'] for r in record['reused_textures']}
+ for tex in record['reused_textures']:
+  assert tex['path'] in texture_inventory
+  assert tex['sha256']==texture_inventory[tex['path']]['sha256'] and tex['bytes']==texture_inventory[tex['path']]['bytes']
+  read_record(tex,ROOT/tex['path'])
+ tris=0;primitives=g['meshes'][0]['primitives']
+ for primitive in primitives:
+  assert set(primitive['attributes'])=={'POSITION','NORMAL','TEXCOORD_0'} and not primitive.get('targets')
+  vert=g['accessors'][primitive['attributes']['POSITION']]
+  indices=accessor(g,primitive['indices'],binary)
+  assert len(indices)%3==0 and max(indices)<vert['count'] and primitive.get('mode',4)==4
+  tris+=len(indices)//3
+ assert tris==record['triangles'] and len(primitives)==record['surfaces'] and tris<=7000 and len(primitives)<=7
+ totals['bytes']+=len(blob);totals['triangles']+=tris;totals['surfaces']+=len(primitives)
+assert totals=={'bytes':jury['total_model_bytes'],'triangles':jury['total_triangles'],'surfaces':jury['total_surfaces']}
+assert totals['bytes']<=1_000_000 and totals['triangles']<=25_000 and totals['surfaces']<=28
+print('COURT JURY ORIGINAL PROFILES, FOUR STATIC MESHES, RESIDENT TEXTURES, HASHES AND BUDGETS: PASS',totals)

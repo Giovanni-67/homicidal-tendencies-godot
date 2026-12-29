@@ -16,6 +16,15 @@ var exercise_unobserved := false
 var exercise_catches := 0
 var dirty := false
 var forensic_events: Array[String]=[]
+var chronology_response := ""
+func chronology_result(value: String) -> bool:
+	if value not in ["share","review"] or not chronology_response.is_empty():return false
+	chronology_response=value
+	if value=="review":
+		suspicion=minf(100,suspicion+8);scrutiny=minf(5,scrutiny+.75)
+	else:suspicion=maxf(0,suspicion-6)
+	if suspicion>=45:question_pending=true
+	dirty=true;return true
 func forensic_result(event: String) -> bool:
 	if event not in ["returned","corrected"] or event in forensic_events:return false
 	if event=="corrected" and "returned" not in forensic_events:return false
@@ -48,7 +57,9 @@ func answer(explain_work: bool) -> void:
 	else:suspicion=minf(100,suspicion+10);scrutiny=minf(5,scrutiny+.4)
 	dirty=true
 func record() -> Dictionary:
-	return {"version":1,"suspicion":suspicion,"scrutiny":scrutiny,"actions_recorded":actions_recorded,"question_pending":question_pending,"questions_answered":questions_answered,"work_credits":work_credits,"allegation_noted":allegation_noted,"exercise_carried":exercise_carried,"exercise_seen":exercise_seen,"exercise_caught":exercise_caught,"exercise_completed":exercise_completed,"exercise_unobserved":exercise_unobserved,"exercise_catches":exercise_catches,"forensic_events":forensic_events}
+	var result={"version":1,"suspicion":suspicion,"scrutiny":scrutiny,"actions_recorded":actions_recorded,"question_pending":question_pending,"questions_answered":questions_answered,"work_credits":work_credits,"allegation_noted":allegation_noted,"exercise_carried":exercise_carried,"exercise_seen":exercise_seen,"exercise_caught":exercise_caught,"exercise_completed":exercise_completed,"exercise_unobserved":exercise_unobserved,"exercise_catches":exercise_catches,"forensic_events":forensic_events}
+	if not chronology_response.is_empty():result["chronology_response"]=chronology_response
+	return result
 func save_to(path: String="user://social.json") -> bool:
 	var serialized := JSON.stringify(record())
 	var web := OS.has_feature("web") and path=="user://social.json"
@@ -85,6 +96,9 @@ func load_from(path: String="user://social.json") -> bool:
 		credits.append(id)
 	var events=data.get("forensic_events",[])
 	if not events is Array or events not in [[],["returned"],["returned","corrected"]]:return false
+	var response=data.get("chronology_response","")
+	if not response is String or response not in ["","share","review"]:return false
+	chronology_response=response
 	forensic_events.assign(events)
 	for key in ["suspicion","scrutiny","actions_recorded","questions_answered","exercise_catches","question_pending","allegation_noted","exercise_carried","exercise_seen","exercise_caught","exercise_completed","exercise_unobserved"]:set(key,data[key])
 	work_credits=credits;last_action=-1;dirty=false

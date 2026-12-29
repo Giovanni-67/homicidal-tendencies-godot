@@ -146,6 +146,36 @@ func verify() -> void:
 	driving_player.active=true
 	for frame in range(3):await physics_frame
 	expect(is_equal_approx(fixed_yaw,driving_player.yaw) and is_equal_approx(fixed_pitch,driving_player.pitch),"Releasing physical key clears look input")
+
+	# A browser blur can send the real keyup to a launcher or input instead
+	# of the canvas; do not rely on the engine receiving that release.
+	var lost_key:=InputEventKey.new()
+	lost_key.physical_keycode=controls.bindings.look_right
+	lost_key.pressed=true
+	Input.parse_input_event(lost_key)
+	Input.flush_buffered_events()
+	Input.action_press("forward")
+	for frame in range(5):await physics_frame
+	expect(Input.is_action_pressed("look_right") and Input.is_action_pressed("forward"),"Focus-loss fixture has held look and movement")
+	driving_player.set_browser_input_focus(false)
+	expect(not driving_player.gameplay_input_active() and not Input.is_action_pressed("look_right") and not Input.is_action_pressed("forward"),"Canvas blur gates gameplay and clears lost action releases")
+	for frame in range(2):await physics_frame
+	var blur_yaw:=driving_player.yaw
+	var blur_pitch:=driving_player.pitch
+	var blur_position:=Vector2(driving_player.position.x,driving_player.position.z)
+	for frame in range(8):await physics_frame
+	expect(is_equal_approx(blur_yaw,driving_player.yaw) and is_equal_approx(blur_pitch,driving_player.pitch) and blur_position.is_equal_approx(Vector2(driving_player.position.x,driving_player.position.z)),"No look or horizontal movement drifts while browser focus is elsewhere")
+	driving_player.set_browser_input_focus(true)
+	for frame in range(5):await physics_frame
+	expect(driving_player.gameplay_input_active() and is_equal_approx(blur_yaw,driving_player.yaw) and blur_position.is_equal_approx(Vector2(driving_player.position.x,driving_player.position.z)),"Returning focus alone never resurrects a held key")
+	Input.parse_input_event(lost_key)
+	Input.flush_buffered_events()
+	for frame in range(5):await physics_frame
+	expect(driving_player.yaw<blur_yaw-.05,"A fresh press of the same physical key works after focus returns")
+	var released:=lost_key.duplicate() as InputEventKey
+	released.pressed=false
+	Input.parse_input_event(released)
+	Input.flush_buffered_events()
 	driving_player.free()
 
 	var clipboard := fixture(Vector3(0, 1.3, -1.8), Vector3(.35,.35,.1), 2)
@@ -175,6 +205,37 @@ func verify() -> void:
 	await physics_frame
 	await physics_frame
 	expect(player.focus_hit().is_empty(), "Third-person view must not extend physical reach")
+	clipboard.queue_free()
+	await physics_frame
+	await physics_frame
+	player.third_person=false
+	player.camera.position=Vector3(0,1.62,0)
+	var npc:=fixture(Vector3(0,0,-2.3),Vector3(.45,1.7,.45),2)
+	(npc.get_child(0) as CollisionShape3D).position.y=.85
+	npc.set_meta("interaction","debra");npc.set_meta("label","Talk to Debra Morgan");npc.add_to_group("metro_talk_target")
+	await physics_frame;await physics_frame
+	var aim:=Vector3(.5,1.12,-2.3)
+	player.camera.look_at(aim)
+	var direct:=PhysicsRayQueryParameters3D.create(player.camera.global_position,player.camera.global_position-player.camera.global_basis.z*3.0,3)
+	expect(player.get_world_3d().direct_space_state.intersect_ray(direct).is_empty(),"Fixture: aim is a genuine near miss of the body collider")
+	expect(player.focus_hit().get("id","")=="debra","Visible coworker near-miss is a real actionable prompt")
+	var wall:=fixture(Vector3(0,1.1,-1.1),Vector3(.65,2.2,.2),1)
+	await physics_frame;await physics_frame
+	expect(player.focus_hit().is_empty(),"Aim assistance must not offer interactions through a wall")
+	wall.queue_free();await physics_frame;await physics_frame
+	npc.position.z=-3.3;player.camera.look_at(Vector3(.5,1.12,-3.3))
+	await physics_frame;await physics_frame
+	expect(player.focus_hit().is_empty(),"Assistance never extends physical reach")
+	npc.position=Vector3(-.48,0,-2.3)
+	var rival:=fixture(Vector3(.48,0,-2.3),Vector3(.45,1.7,.45),2)
+	(rival.get_child(0) as CollisionShape3D).position.y=.85
+	rival.set_meta("interaction","batista");rival.set_meta("label","Talk to Angel Batista");rival.add_to_group("metro_talk_target")
+	await physics_frame;await physics_frame;player.camera.look_at(Vector3(0,1.12,-2.3))
+	expect(player.focus_hit().is_empty(),"Equally aligned two-coworker ambiguity must not choose the wrong character")
+	var precise:=fixture(Vector3(0,1.3,-1.6),Vector3(.35,.35,.1),2)
+	precise.set_meta("interaction","clipboard");precise.set_meta("label","Read clipboard")
+	await physics_frame;await physics_frame;player.camera.look_at(precise.global_position)
+	expect(player.focus_hit().get("id","")=="clipboard","A precise document prompt wins over nearby NPC assistance")
 	if not failures:
 		print("POLISH CONTROLS: PASS")
 	quit(1 if failures else 0)

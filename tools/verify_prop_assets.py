@@ -101,7 +101,32 @@ def verify():
     expected = {item['path'] for asset in manifest for item in asset['files']}
     actual = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'assets/props/reviewed').rglob('*') if p.is_file() and not p.name.endswith(('.import', '.uid'))}
     assert expected == actual, 'Unexpected or missing imported content'
+    verify_office_equipment()
     print(f'Reviewed props: {len(manifest)} assets, {total:,} bytes; hashes, references, formats and budgets PASS')
+
+def verify_office_equipment():
+    """Pin original authored props separately from third-party asset inventory."""
+    provenance = json.loads((ROOT/'art-source/high_detail/metro/provenance-equipment.json').read_text(encoding='utf-8'))
+    assert provenance['schema'] == 1
+    assert {a['runtime_id'] for a in provenance['assets']} == {'officePrinter', 'officeNotepads'}
+    for asset in provenance['assets']:
+        assert asset['source_license'].startswith('Original project-authored')
+        assert asset['source_script'] == 'tools/build_office_equipment.py'
+        assert hashlib.sha256((ROOT/asset['source_script']).read_text(encoding='utf-8').encode('utf-8')).hexdigest() == asset['source_script_sha256']
+        for item, limit in [(asset, 4500), (asset['low_reference'], 250)]:
+            path = ROOT/item['path']
+            assert not path.is_symlink() and path.suffix == '.glb'
+            data = path.read_bytes()
+            assert len(data) == item['bytes'] and len(data) < 250_000
+            assert hashlib.sha256(data).hexdigest() == item['sha256']
+            assert inspect_model(path) == item['triangles'] <= limit
+            length = struct.unpack_from('<I', data, 12)[0]
+            model = json.loads(data[20:20+length])
+            assert len(model['meshes']) == 1 and not model.get('images')
+            assert not model.get('extensionsUsed') and not model.get('animations') and not model.get('skins')
+            assert len(model['meshes'][0]['primitives']) == item['material_surfaces'] <= 6
+    print('Original office equipment: pinned, static, self-contained Low + optional High GLBs PASS')
+
 
 if __name__ == '__main__':
     verify()

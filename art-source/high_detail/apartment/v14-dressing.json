@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "runtime_id": "apartment_lounge_dressing",
+  "file": "apartment_lounge_dressing.glb",
+  "scopes": [
+    "apartment"
+  ],
+  "bytes": 864212,
+  "sha256": "1e5a6dfdfdc7f8c2c80aa1d326ce5c7df7386ac3c77e28343c0d6f78833f3002",
+  "triangles": 4024,
+  "vertices": 8048,
+  "material_surfaces": 1,
+  "atlas_bytes": 556917,
+  "atlas_size": [
+    2048,
+    2048
+  ],
+  "bounds_min": [
+    -21.0,
+    -3.180000066757202,
+    -33.0
+  ],
+  "bounds_max": [
+    21.0,
+    5.880000114440918,
+    6.9019999504089355
+  ],
+  "region_triangles": {
+    "lounge_wall": 2,
+    "lounge_art": 224,
+    "reading_art": 224,
+    "bedroom_art": 112,
+    "entry_art": 448,
+    "television": 98,
+    "window_trim": 432,
+    "window_hardware": 192,
+    "exterior_buildings": 216,
+    "exterior_windows": 654,
+    "exterior_palms": 1410,
+    "exterior_ground": 12
+  },
+  "material": "opaque; one existing shade-family albedo texture, roughness .92, metallic0, double-sided",
+  "sources": [
+    {
+      "file": "art-source/high_detail/apartment/v14-reference/homer-palm-tree-nassau.jpg",
+      "sha256": "79c3135a884e956b9a3aed735ab3eedaa352d4ee53a2fef90c3e3b469b6a7296",
+      "bytes": 160843,
+      "source_dimensions": [
+        700,
+        1000
+      ],
+      "atlas_dimensions": [
+        540,
+        771
+      ],
+      "page": "https://www.metmuseum.org/art/collection/search/11131",
+      "image_url": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/11131/2030418/main-image",
+      "artist": "Winslow Homer",
+      "title": "Palm Tree, Nassau (1898; 10.228.6)",
+      "credit": "The Metropolitan Museum of Art, Amelia B. Lazarus Fund, 1910",
+      "license": "Public Domain / Met Open Access (CC0)",
+      "license_url": "https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources"
+    },
+    {
+      "file": "art-source/high_detail/apartment/v14-reference/homer-fishing-boats-key-west.jpg",
+      "sha256": "a7f1cab96d79aa5fb8cebe24e1695e7410ab8ffa23e32e72ab37bc50f93b1360",
+      "bytes": 156286,
+      "source_dimensions": [
+        1000,
+        643
+      ],
+      "atlas_dimensions": [
+        850,
+        543
+      ],
+      "page": "https://www.metmuseum.org/art/collection/search/11120",
+      "image_url": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/11120/29605/main-image",
+      "artist": "Winslow Homer",
+      "title": "Fishing Boats, Key West (1903; 10.228.1)",
+      "credit": "The Metropolitan Museum of Art, Amelia B. Lazarus Fund, 1910",
+      "license": "Public Domain / Met Open Access (CC0)",
+      "license_url": "https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources"
+    },
+    {
+      "file": "art-source/high_detail/apartment/v14-reference/homer-a-wall-nassau.jpg",
+      "sha256": "c9750228db3b8f7bf1c5c13faeba12e6cc59d46a864ec3623a43615b744a0a20",
+      "bytes": 192528,
+      "source_dimensions": [
+        1000,
+        702
+      ],
+      "atlas_dimensions": [
+        850,
+        597
+      ],
+      "page": "https://www.metmuseum.org/art/collection/search/11147",
+      "image_url": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/11147/29608/main-image",
+      "artist": "Winslow Homer",
+      "title": "A Wall, Nassau (1898; 10.228.9)",
+      "credit": "The Metropolitan Museum of Art, Amelia B. Lazarus Fund, 1910",
+      "license": "Public Domain / Met Open Access (CC0)",
+      "license_url": "https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources"
+    },
+    {
+      "file": "assets/materials/PaintedPlaster017_1K-JPG_Color.jpg",
+      "sha256": "ed8a69a6437de9d41d2cf380f7e6a216232fc4754f256c3405985c857547ffef",
+      "bytes": 378542,
+      "title": "Painted Plaster 017 (existing source; tinted derivative)",
+      "page": "https://ambientcg.com/view?id=PaintedPlaster017",
+      "license": "CC0-1.0",
+      "license_url": "https://docs.ambientcg.com/license/"
+    }
+  ],
+  "provenance": "Original visual-only geometry and procedural atlas swatches/screen; imported Met OA public-domain artworks and existing CC0 tinted plaster",
+  "license": "CC0-1.0 except public-domain museum sources (also unrestricted Met Open Access)"
+}

@@ -2,6 +2,8 @@ const assert=require('node:assert/strict');const fs=require('node:fs/promises');
 // All changes are player keyboard/mouse input. Canvas metadata is read-only.
 module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
  const use=async()=>{await p.keyboard.press('e');await p.waitForTimeout(300);};
+ const custodyVoice={batista:'I can stand behind our custody report',debra:'custody report that actually holds up',doakes:'what the custody report establishes',masuka:'paperwork agree with the lab'};
+ async function assertCustody(id){const body=(await state()).body;assert.match(body,/Cold Storage 2/);assert.match(body,/written follow-up/);assert(body.includes(custodyVoice[id]),'Distinct earned custody reaction: '+id);}
  async function corridor(){await turn(0,-.1);const s=await state();if(s.position[2]>6){await go(0,3.05);await go(2,0);}else if(s.position[0]<0){await go(0,-5.3);await go(2,0);}}
  async function approach(id){
   await corridor();
@@ -22,13 +24,13 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
  if(process.argv.includes('--conversations-only')){
   assert.equal(before.relationships.rapport.batista,1);
   await waitState(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).routines.ready,null,30000);
-  for(const id of ['batista','debra','masuka','doakes']){await approach(id);assert((await state()).dialog.toLowerCase().includes(id));assert.match((await state()).body,/custody report stands/);await shot('verified-'+id);await pick('End conversation');}
+  for(const id of ['batista','debra','masuka','doakes']){await approach(id);assert((await state()).dialog.toLowerCase().includes(id));await assertCustody(id);await shot('verified-'+id);await pick('End conversation');}
   await p.keyboard.press('Escape');const durable=(await state()).relationships;await p.reload();await waitState(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,60000);assert.deepEqual((await state()).relationships,durable);assert.equal((await state()).relationships.rapport.batista,1);assert((await state()).story.ended);await fs.writeFile(path.join(out,'reactive-results.json'),JSON.stringify({recoveryAndExactIdentities:true,physicalInput:true,final:await state()},null,2));console.log('EXACT NPC IDENTITIES AND RECOVERED RAPPORT PASS');return;
  }
  if(process.argv.includes('--hosted-reactive-smoke')){
   if((await state()).location==='apartment'){await turn(0,-.1);await go(0,-7);await go(2,5.4);await turn(Math.PI,-.1);await use();}
   await waitState(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).routines.ready,null,30000);
-  await approach('batista');assert.match((await state()).body,/late/);assert.match((await state()).body,/custody report stands/);await pick('Talk about how work is going');await pick('Acknowledge the concern honestly');await pick('End conversation');
+  await approach('batista');assert.match((await state()).body,/late/);await assertCustody('batista');await pick('Talk about how work is going');assert.match((await state()).body,/no evidence is added/);await pick('Acknowledge the concern honestly');await pick('End conversation');
   await corridor();await go(0,-2.4);await turn(-Math.PI/2,-.1);await p.keyboard.press('h');await waitState(()=>{const h=JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).harry;return h.visible&&h.opacity>=.99});await shot('hosted-harry');await p.keyboard.press('Escape');await waitState(()=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).harry.opacity===0);await pick('Resume');
   await approach('doakes');await pick("Discuss Doakes's concerns");await pick('Explain the recorded case work');assert(!(await state()).social.question_pending);await pick('End conversation');
   await p.reload();await waitState(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),null,60000);const final=await state();assert.equal(final.relationships.rapport.batista,1);assert.equal(final.story.outcome,before.story.outcome);assert(final.story.ended&&final.story.repaired);assert.equal(final.trust,before.trust);assert.equal(final.stage,5);assert(final.wetland.completed);
@@ -73,7 +75,7 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
  await corridor();await go(0,7.2);await turn(0,0);
  await waitState(()=>!!JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).relationships.pending,null,20000);
  const initiator=(await state()).relationships.pending.split(':')[0];await approach(initiator);
- assert.match((await state()).body,/custody report stands/);assert.match((await state()).body,/witnessed interview/);
+ await assertCustody(initiator);assert.match((await state()).body,/witnessed interview/);
  const actor=(await state()).routines.actors[initiator],player=(await state()).position;
  await p.waitForTimeout(600);const facing=(await state()).routines.actors[initiator].yaw;
  const dx=player[0]-actor.position[0],dz=player[2]-actor.position[2];assert((Math.sin(facing)*dx+Math.cos(facing)*dz)/Math.hypot(dx,dz)>.9);
@@ -81,7 +83,7 @@ module.exports=async({p,c,state,choose,pick,go,turn,shot,out})=>{
  const memory=(await state()).relationships;assert.equal(memory.rapport[initiator],1);assert(memory.responses.length>0);
  assert(!(await state()).choices.includes('Acknowledge the concern honestly'));await shot('reactive-conversation');await pick('End conversation');
  for(const id of ['batista','debra','masuka','doakes']){
-  await approach(id);assert.match((await state()).body,/custody report stands/);
+  await approach(id);await assertCustody(id);
   await shot('at-work-'+id);
   if(id==='doakes'){await pick("Discuss Doakes's concerns");await pick('Explain the recorded case work');assert(!(await state()).social.question_pending);}
   await pick('End conversation');

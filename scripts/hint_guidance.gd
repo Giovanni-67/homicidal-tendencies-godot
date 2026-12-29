@@ -13,7 +13,7 @@ static func progress_key(game: Node, topic: String) -> String:
 			progress = [story.evidence, story.compared, story.reviewed, story.approach, story.beat, story.outcome, story.reactions, story.repaired, story.ended]
 		"swamp", "field":
 			var field = game.wetland
-			progress = [field.evidence, field.compared, field.premature, field.finding, field.completed]
+			progress = [field.evidence, field.escorted, field.compared, field.premature, field.finding, field.completed]
 		"archive":
 			progress = [game.social.exercise_carried]
 		_:
@@ -27,7 +27,11 @@ static func content(game: Node, topic: String, tier: int) -> Dictionary:
 		"forensics":
 			return {"title":"HARRY / LABORATORY LIMITS", "body":game.forensics.hint(tier)}
 		"story":
-			return {"title":"HARRY / THE SECOND SIGNATURE", "body":game.story_flow.hint(tier)+"\n\nNext: "+game.story_objective()}
+			var body: String=game.story_flow.hint(tier)+"\n\nNext: "+game.story_objective()
+			if tier>=1 and game.location=="metro" and "callback" in game.story.evidence and not "trace_review" in game.story.evidence:
+				body+="\n\nLook for the RETAINED RECORDS cover on the west laboratory bench."
+				if tier==2:body+=" Select Read the retained duplicate review. The R3 microscope is optional."
+			return {"title":"HARRY / THE SECOND SIGNATURE", "body":body}
 		"swamp":
 			return {"title":"HARRY / MARSH REVIEW", "body":field_body(game, tier, true)}
 		"field":
@@ -62,7 +66,7 @@ static func field_body(game: Node, tier: int, on_site: bool) -> String:
 	if "cooler_tag" in field.evidence and "survey_log" in field.evidence:
 		return Lines.text("harry_marsh_3")+"\n\nNext: Compare the collected records in the field notebook."
 	if "cooler_tag" in field.evidence:
-		return Lines.text("harry_marsh_2")
+		return "Harry: Your supervised bank access is recorded. Read the survey log on the eastern platform." if field.escorted else "Harry: The survey log is on the eastern platform. Request supervised access at the boardwalk's East Bank sign before entering the closed bank."
 	if "survey_log" in field.evidence:
-		return Lines.text("harry_marsh_1")
-	return [Lines.text("harry_marsh_1"), Lines.text("harry_marsh_2"), Lines.text("harry_marsh_3")][tier]
+		return Lines.text("harry_marsh_1")+"\n\nNext: Check the cooler tag on the open west trail."
+	return Lines.text("harry_marsh_1")+"\n\nNext: Check the cooler tag on the open west trail. "+("Your supervised bank access is recorded." if field.escorted else "Request supervised access at the East Bank sign on the boardwalk.")

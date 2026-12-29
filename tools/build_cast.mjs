@@ -9,7 +9,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const modulePath=process.env.THREE_MODULE_PATH || path.resolve(root,'../homicidal-tendencies/node_modules/three/build/three.module.js');
 const args=process.argv.slice(2), mode=args[0]||'';
-if(!['','--prepare-edits','--portrait-audit','--portrait-trial'].includes(mode))throw Error('Unknown cast command; no output written');
+if(!['','--prepare-edits','--court-extras','--court-jurors','--court-high-pilot','--court-high-counsel','--portrait-audit','--portrait-trial'].includes(mode))throw Error('Unknown cast command; no output written');
 if(mode==='--prepare-edits'&&args.length!==1)throw Error('Unexpected cast build arguments');
 const source=path.join(root,'art-source/cast'), shipped=path.join(root,'assets/cast');
 let output=shipped;
@@ -227,7 +227,7 @@ function poses(rig,profile,time,walk=false,activity="Idle"){
     return {translation:pos.toArray(),rotation:q.toArray(),scale:scale.toArray()};
   });
 }
-function generate(profile){
+function generate(profile, writer=write){
   const p=shaped(profile),rig=makeRig(p),parts=[],outfit=fitted(profile.outfit,p),eye=fitted('high-poly',p),shoes=fitted(profile.shoes||'shoes02',p),lower=fitted(profile.lowerOutfit||profile.outfit,p);
   const hidden=new Set();for(const [a,b] of outfit.record.deleteVerts||[])for(let i=a;i<=b;i++)hidden.add(i);
   for(const [a,b] of lower.record.deleteVerts||[])for(let i=a;i<=b;i++)hidden.add(i);
@@ -477,7 +477,7 @@ function generate(profile){
     }
     if(hanging)for(const sign of [-1,1]){const y=profile.height*.85;const curve=new T.CatmullRomCurve3([V(sign*.055,y,garmentFront(sign*.055,y)),V(sign*.032,badgeY+.08,badgeZ+.004),V(0,badgeY+.04,badgeZ+.002)]);parts.push(rigidGeometry(new T.TubeGeometry(curve,10,neck?.0012:.0022,5,false),new T.Matrix4(),chest,material('ID-lanyard',null,neck?'#968059':'#202329')));}
   }
-  const result=write(profile,parts,rig);console.log(profile.id,result.bytes,'bytes',result.triangles,'triangles');return result;
+  const result=writer(profile,parts,rig);console.log(profile.id,result.bytes,'bytes',result.triangles,'triangles');return result;
 }
 function write(profile,parts,rig){
   const chunks=[],views=[],accessors=[],materials=[],images=[],textures=[],cache=new WeakMap();let length=0;
@@ -612,7 +612,13 @@ if(mode==='--portrait-trial'){
   fs.writeFileSync(path.join(output,'comparison.json'),JSON.stringify(report,null,2)+'\n');
   console.log('Scratch comparison:',output,'\n'+JSON.stringify(report,null,2));process.exit(0);
 }
-const results=profiles.map(generate);
+if(mode==='--court-extras'||mode==='--court-jurors'||mode==='--court-high-pilot'||mode==='--court-high-counsel'){
+  if(args.length!==1)throw Error('Usage: --court-extras, --court-jurors, --court-high-pilot or --court-high-counsel');
+  const {buildCourt}=await import('./build_court_extras.mjs');
+  await buildCourt({T,root,modulePath,meta,poses,generate,highCourt:mode==='--court-high-pilot',geometryOnly:mode==='--court-high-counsel',jurorsOnly:mode==='--court-jurors'});
+  process.exit(0); // Never rewrite main cast assets, roster or skin data in this mode.
+}
+const results=profiles.map(p=>generate(p));
 fs.writeFileSync(path.join(source,'skin-edits.json'),JSON.stringify(skinEdits));
 if(prepareOnly)process.exit(0);
 fs.writeFileSync(path.join(root,'data/cast.json'),JSON.stringify(results.map(({id,name,height,role,story_role,cast_group,location,path})=>({id,name,height,role,story_role,cast_group,location,model:'res://'+path})),null,2)+'\n');

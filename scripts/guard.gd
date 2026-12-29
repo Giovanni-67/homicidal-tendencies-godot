@@ -111,5 +111,11 @@ func _physics_process(delta: float) -> void:
 	else:velocity.y=-.1
 	move_and_slide()
 	model.set_motion(Vector2(velocity.x,velocity.z).length()>.1)
-	label.visible=mode not in ["Patrolling","Observing"]
+	refresh_status_label()
+
+func refresh_status_label() -> void:
+	# Returning to a patrol route is not an outstanding warning once the
+	# player's lawful supervised inspection has been authorized.
+	if not is_instance_valid(label):return
+	label.visible=not authorized and mode not in ["Patrolling","Observing"]
 	label.text=role_label+" / "+mode.to_upper()

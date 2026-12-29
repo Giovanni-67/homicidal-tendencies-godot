@@ -6,25 +6,32 @@ func _ready() -> void:
 	cream = wall_finish()
 	# Keep the cooler notes in the enamel and metal, not in every wall.
 	cream.albedo_color=Color("c9c6bc")
-	var floor_mat := Surfaces.surface("terrazzo",Color("adaea7"))
-	box(Vector3(0,-.12,0),Vector3(26,.2,22),floor_mat,true)
-	box(Vector3(4,-.014,0),Vector3(15,.015,15.2),Surfaces.surface("terrazzo",Color("d9d5c8")))
-	# Continuous circulation border frames the lighter bullpen floor.
-	var floor_border:=material(Color("969c94"))
-	for z in [-7.65,7.65]:box(Vector3(4,-.005,z),Vector3(15.26,.018,.26),floor_border)
-	for x in [-3.5,11.5]:box(Vector3(x,-.005,0),Vector3(.26,.018,15.04),floor_border)
+	_build_flush_precinct_floor()
 	for x in [-13,13]:box(Vector3(x,1.65,0),Vector3(.18,3.3,22),cream,true)
 	for z in [-11,11]:box(Vector3(0,1.65,z),Vector3(26,3.3,.18),cream,true)
 	ceiling(Vector2(26,22))
 	_interview_practical()
 	for x in [-3.5,4.2,10.7]:
 		for z in [-7.1,7.1]:box(Vector3(x,1.5,z),Vector3(.13,3,.13),material(Color("bbc5c1")),true)
-	fan(Vector3(3,2.9,-.4))
-	fan(Vector3(-8,2.9,-.5))
+	# The bullpen hangs from the ceiling underside; the west lab is a
+	# low-profile installation against the existing crossbeam underside.
+	fan(Vector3(3,2.9,-.4),3.24,"MetroFanBullpen")
+	fan(Vector3(-8,2.9,-.5),2.84,"MetroFanLab")
 	var divider := glass_partition(Vector3(-3.5,0,-7.1),7.8,true)
 	divider.name = "MainLabDivider"
 	glass_partition(Vector3(-3.5,0,6.1),9.8,true)
 	box(Vector3(-3.5,3.14,-1),Vector3(.12,.32,4.4),cream,true)
+	# The blinds are intentional opaque cover, not a doorway. Mark the existing
+	# central opening from the lab side instead of exposing NPCs through them.
+	mounted_sign("BullpenAisleIdentity","BULLPEN / EAST DESKS","",Vector3(-3.582,3.14,-1),Vector2(3.05,.27),-PI/2)
+	# The overhead label alone falls outside a level or portrait camera. An
+	# eye-height directional sign beside the closed glass actually identifies
+	# the nearby opening and east desks; it never replaces opaque blinds.
+	var route_base:=box(Vector3(-3.70,.022,1.98),Vector3(.26,.044,.22),dark)
+	route_base.name="BullpenWayfindingBase"
+	var route_post:=box(Vector3(-3.70,.818,1.98),Vector3(.05,1.548,.05),dark)
+	route_post.name="BullpenWayfindingPost"
+	mounted_sign("BullpenAisleEyeLevel","BULLPEN","LEFT OPENING\nDEBRA / EAST DESKS",Vector3(-3.7475,1.56,1.98),Vector2(1.24,.68),-PI/2)
 	mounted_sign("ForensicsLabel","FORENSICS / RECORDS","",Vector3(-3.41,2.35,2.6),Vector2(2.6,.32),PI/2)
 	# Office fronts: dark glazing and real door gaps, not opaque slabs.
 	for x in [0,4.5,9]:
@@ -122,6 +129,10 @@ func _ready() -> void:
 	box(Vector3(-8,1.45,-10.867),Vector3(7.9,.035,.033),handle_finish)
 	# Two reference binders occupy existing storage counters, away from case surfaces.
 	for x in [-10.55,-5.42]:furnishing("books",Vector3(x,1.0,-10.28),.43)
+	# Generic non-interactive equipment, fitted only to free rear counter
+	# surfaces. The lab's case folders and working optical bench stay clear.
+	metro_equipment("officePrinter",Vector3(-9,1.0,-10.04),.46)
+	metro_equipment("officeNotepads",Vector3(-7,1.0,-9.91),.40)
 	desk(Vector3(-8,0,3),"DEXTER MORGAN")
 	desk(Vector3(-8,0,-6),"VINCE MASUKA")
 	var folder_finish:=material(Color("b79962"))
@@ -131,8 +142,9 @@ func _ready() -> void:
 	folder_cover.name="CustodyFolderCover"
 	box(Vector3(-8.61,.844,3.018),Vector3(.16,.012,.045),folder_finish)
 	box(Vector3(-8.47,.851,3.13),Vector3(.21,.002,.063),paper)
+	evidence_cover_label("file","CUSTODY",Vector3(-8.47,.854,3.13))
 	interact("file","Read chain-of-custody file",Vector3(-8.5,.85,3.2),Vector3(.5,.12,.4))
-	box(Vector3(-7.35,.802,-5.8),Vector3(.4,.004,.35),paper)
+	labeled_evidence_paper("sample","INTAKE\nRECEIPT",Vector3(-7.35,.8,-5.8),Vector2(.40,.35))
 	interact("sample","Examine dispatch and lab receipt",Vector3(-7.35,.87,-5.8),Vector3(.5,.28,.4))
 	# A shared case table anchors the central space without closing either aisle.
 	var shared_case:=furnishing("tableRound",Vector3(1.5,0,-1.1),1.2)
@@ -145,17 +157,17 @@ func _ready() -> void:
 	actor("matthews",Vector3(0,0,-9.5),PI,true)
 	actor("quinn",Vector3(4.5,0,-1.5))
 	actor("lundy",Vector3(4.5,0,-9.5))
-	imported("res://assets/props/chemistry_set/chemistry_set_1k.gltf",Vector3(-12,1.02,-2),.85)
-	var industrial := imported("res://assets/props/reviewed/industrial_microscope/industrial_microscope_1k.gltf",Vector3(-12,.99,1),0,.65)
+	imported("res://assets/props/chemistry_set/chemistry_set_1k.gltf",Vector3(-12,1.0,-2),.85)
+	var industrial := imported("res://assets/props/reviewed/industrial_microscope/industrial_microscope_1k.gltf",Vector3(-12,1.0,1),0,.65)
 	industrial.rotation.y = PI/2
 	industrial.add_to_group("lab_instrument")
-	interact("lab_microscope","Examine retained slides",Vector3(-12,1.3,1),Vector3(.7,.65,.65))
-	interact("trace_packet","Examine retained R3 packet",Vector3(-12,1.18,-6),Vector3(.6,.45,.5))
+	interact("lab_microscope","Use optical bench (optional)",Vector3(-12,1.3,1),Vector3(.7,.65,.65))
+	interact("trace_packet","Examine sealed packet (optional)",Vector3(-12,1.18,-6),Vector3(.6,.45,.5))
 	interact("lab_computer","Use laboratory computer",Vector3(-8,1.1,2.78),Vector3(.65,.6,.2))
-	var microscope := imported("res://assets/props/reviewed/vintage_microscope/vintage_microscope_1k.gltf",Vector3(-12,.99,-4.2),0,.48)
+	var microscope := imported("res://assets/props/reviewed/vintage_microscope/vintage_microscope_1k.gltf",Vector3(-12,1.0,-4.2),0,.48)
 	microscope.rotation.y = 0
 	microscope.add_to_group("lab_instrument")
-	interact("lab_microscope","Examine retained slides",Vector3(-12,1.2,-4.2),Vector3(.6,.5,.6))
+	interact("lab_microscope","Use optical bench (optional)",Vector3(-12,1.2,-4.2),Vector3(.6,.5,.6))
 	# Small interview room built into the southeastern end of the precinct.
 	var room := box(Vector3(8.2,1.65,6.3),Vector3(5.4,3.3,.12),cream,true)
 	room.name = "InterviewRoom"
@@ -163,6 +175,7 @@ func _ready() -> void:
 	# The existing exterior wall at x=13 is the room boundary. The former inner
 	# wall at x=12.5 created an inaccessible half-metre strip with no purpose.
 	box(Vector3(9,.8,8.7),Vector3(2.2,.08,1.1),wood,true)
+	interview_documents()
 	for x in [8.2,9.8]:
 		for z in [8.35,9.05]:box(Vector3(x,.4,z),Vector3(.06,.8,.06),dark)
 	chair(Vector3(9,0,7.7),false,0)
@@ -222,35 +235,49 @@ func _ready() -> void:
 	interact("go_home","Leave for Dexter's apartment",Vector3(3.6,1.3,10.8),Vector3(1.6,2.5,.12))
 
 	# Existing work surfaces carry the new records; no new prop pack is needed.
+	# Derive prompts from the same authored document titles as the notebook.
+	var record_titles := {}
+	for source_path in ["res://data/case.json","res://data/wetland.json"]:
+		var definition: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(source_path))
+		for id in definition.documents:record_titles[id]=definition.documents[id].title
+	var cover_titles:Dictionary={"lab":"ANALYSIS\nREPORT","field_lead":"FIELD\nORIGIN","transfer":"COLD STORAGE\nTRANSFER","access":"ACCESS\nLOG","duty":"DUTY\nSHEET"}
 	for record in [["lab",Vector3(-11.8,1.02,-.5)],["field_lead",Vector3(-11.8,1.02,-2.2)],["transfer",Vector3(-.6,.82,3.0)],["access",Vector3(3.9,.82,3.0)],["duty",Vector3(8.4,.82,3.0)]]:
-		box(record[1],Vector3(.35,.012,.27),paper)
-		interact(record[0],"Read "+record[0]+" record",record[1]+Vector3(0,.08,0),Vector3(.42,.18,.34))
+		# Keep the interaction's existing reach/position while seating its
+		# physical, titled folder flush with the actual desk or bench.
+		var surface:Vector3=record[1]-Vector3(0,.02,0)
+		labeled_evidence_paper(record[0],cover_titles[record[0]],surface,Vector2(.35,.27),PI/2 if record[0] in ["lab","field_lead"] else 0.0)
+		interact(record[0],"Read "+str(record_titles[record[0]]).to_lower(),record[1]+Vector3(0,.08,0),Vector3(.42,.18,.34))
+		# These two formerly flat papers are easy to miss at normal standing
+		# pitch. Add a readable upright physical face to the same record body.
+		if record[0]=="transfer":
+			evidence_upright_holder(get_child(get_child_count()-1) as StaticBody3D,Vector3(-.6,.8,2.79),"COLD STORAGE\nTRANSFER",.43,.49,0.0)
+		elif record[0]=="field_lead":
+			evidence_upright_holder(get_child(get_child_count()-1) as StaticBody3D,Vector3(-11.51,1.0,-2.2),"FIELD ORIGIN\nSUPPLEMENT",.42,.42,PI/2)
 	mounted_sign("FieldTravelIdentity","FIELD TRAVEL","MILE NINE",Vector3(4.95,1.35,10.85),Vector2(.95,.7),PI)
 	interact("wetland_travel","Review Mile Nine travel",Vector3(5.2,1.3,10.6),Vector3(.9,.8,.2))
 	# Storage stays at the perimeter, clear of authored work points and evidence.
 	for z in [-4.6,-2.8]:
 		var storage:=furnishing("bookcaseOpen",Vector3(12.35,0,z),1.05,PI/2)
 		prop_collision(storage)
-		for y in [.45,.9,1.35]:
-			var books:=furnishing("books",Vector3(12.25,y,z),.55,PI/2)
-			books.name="DepartmentBinders"
+		_shelve_binders(storage,12.30,z,.55,PI/2)
 	room_board("ShiftBoard","HOMICIDE / SHIFT","Statements to follow up\nCompare notes at shared desks\nPrivate interviews: room 01",Vector3(12.88,2.0,.8),-PI/2)
 	for x in [0,4.5,9]:
 		var files:=furnishing("cabinetTelevisionDoors",Vector3(x,0,-5.45),1.6)
 		files.name="CaseFileCredenza"+str(int(x));files.scale.y=.85/files.get_meta("prop_size").y
 		prop_collision(files)
 		furnishing("books",Vector3(x+.4,.85,-5.45),.4)
+		if x<9:metro_equipment("officeNotepads",Vector3(x-.42,.85,-5.45),.40)
 	for x in [-9.4,-7.8]:
 		var records:=furnishing("bookcaseOpen",Vector3(x,0,10.35),1.05)
 		records.scale.y=2.1/records.get_meta("prop_size").y;prop_collision(records)
-		for y in [.4,.92,1.44]:furnishing("books",Vector3(x,y,10.35),.45)
+		_shelve_binders(records,x,10.35,.45,0.0)
 	mounted_sign("RecordsIdentity","RECORDS / ROUTING","",Vector3(-8.6,2.7,10.88),Vector2(3.4,.32),PI)
 	wall_clock(Vector3(12.86,2.5,-6.4),-PI/2)
 	mounted_sign("LabSafety","LABORATORY PRACTICE","Seal specimens before transfer\nRecord analyst and collection time",Vector3(-12.87,2.55,5.7),Vector2(1.8,.8),PI/2)
 	mounted_sign("InterviewProcedure","INTERVIEW RECORD","Log entry and exit times\nConfirm recording and witness",Vector3(8.8,2.1,10.88),Vector2(1.6,.8),PI)
 	# Real lamp models and small labelled specimens dress the existing lab bench.
 	for z in [-3.5,1.65]:
-		furnishing("lampRoundTable",Vector3(-12.35,1.01,z),.3)
+		furnishing("lampRoundTable",Vector3(-12.35,1.0,z),.3)
 	# The lab already has a ceiling pool. Share one of its two fills with
 	# the closed interview room, preserving the total number of lights.
 	room_fill(Vector3(-12.1,1.5,-3.5),Color("e8eee9"),.24,2.6,false)
@@ -273,8 +300,156 @@ func _ready() -> void:
 	_interview_acoustic_panel()
 	# A dark skirting rail grounds walls without adding obstacles.
 	for x in [-12.85,12.85]:box(Vector3(x,.065,0),Vector3(.04,.13,21.7),dark)
+	# Add only supported, non-interactive local tabletop scenery.
+	preload("res://scripts/metro_dressing.gd").new().build(self)
+	finish_interior_books()
 	batch_static_boxes()
 	batch_static_props()
+
+# Optional packs do not change the actual Metro, only its decorative
+# static furnishing meshes. The inherited helper preserves the Low batches.
+func set_high_detail(enabled: bool, pack: Node) -> bool:
+	return set_room_high_detail(enabled,pack,["bookcaseOpen","books","lampRoundTable","officePrinter","officeNotepads"])
+
+func metro_equipment(id: String, pos: Vector3, width: float) -> void:
+	var prop:=imported("res://assets/props/office_equipment/"+id+".glb",pos,width)
+	prop.name=id
+	prop.add_to_group("metro_office_equipment")
+	prop.set_meta("room_high_shadow_off",true)
+	# Existing fixtures generate the room shadows; small desktop equipment
+	# casts no extra shadow-pass geometry on the default Low profile.
+	for visual in prop.find_children("*","MeshInstance3D",true,false):
+		visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func interview_documents() -> void:
+	# Presentation-only paper on the existing table. Keeping this small group
+	# separate from static batches lets the authored interview beat show it.
+	var documents:=Node3D.new()
+	documents.name="InterviewDocuments"
+	add_child(documents)
+	var kit=preload("res://scripts/scenic_geometry.gd")
+	kit.place(documents,"Envelope",kit.boxes([[Vector3(.34,.014,.23),Vector3(9.38,.847,8.58)]]),material(Color("bba87c")),Vector3.ZERO)
+	kit.place(documents,"EnvelopeLabel",kit.boxes([
+		[Vector3(.16,.001,.07),Vector3(9.39,.8545,8.60)],
+		[Vector3(.31,.001,.008),Vector3(9.38,.8545,8.49)]
+	]),material(Color("eee7d4")),Vector3.ZERO)
+	kit.place(documents,"ReviewCopies",kit.boxes([
+		[Vector3(.30,.006,.23),Vector3(8.74,.843,8.69)],
+		[Vector3(.30,.006,.23),Vector3(8.68,.849,8.72)],
+	]),paper,Vector3.ZERO)
+	set_interview_documents(false,0)
+
+func set_interview_documents(present: bool, beat: int) -> void:
+	var documents:=get_node_or_null("InterviewDocuments") as Node3D
+	if documents==null:return
+	documents.visible=present
+	documents.get_node("ReviewCopies").visible=present and beat>=1
+
+# Short cover titles identify otherwise identical document props. The original
+# interactions own their collider and evidence; the titles are visual only.
+func evidence_cover_label(id: String, title: String, pos: Vector3, yaw: float = 0.0) -> Label3D:
+	var label:=Label3D.new()
+	label.name="EvidenceCover_"+id
+	label.text=title
+	label.position=pos
+	label.rotation=Vector3(-PI/2,yaw,0)
+	label.font_size=26
+	label.pixel_size=.0012
+	label.modulate=Color("263a3a")
+	label.outline_size=0
+	label.shaded=false
+	label.no_depth_test=false
+	label.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	label.visibility_range_end=5.0
+	label.add_to_group("interaction_document_cover")
+	add_child(label)
+	return label
+
+func labeled_evidence_paper(id: String, title: String, surface: Vector3, extent: Vector2, yaw: float = 0.0) -> void:
+	var backing:=box(surface+Vector3.UP*.006,Vector3(extent.x,.012,extent.y),material(Color("a4b3a3")))
+	backing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var face:=box(surface+Vector3.UP*.015,Vector3(extent.x-.03,.006,extent.y-.03),paper)
+	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	evidence_cover_label(id,title,surface+Vector3.UP*.020,yaw)
+
+# A small desk clipboard holder identifies the real physical record. Its
+# additional shape matches the visible face, remains on the original
+# interaction-only body, and retains the same reach/occlusion/ID contract.
+func evidence_upright_holder(target:StaticBody3D, surface:Vector3, title:String, width:float, height:float, yaw:float)->void:
+	var holder:=Node3D.new()
+	holder.name="EvidenceHolder_"+str(target.get_meta("interaction"))
+	holder.position=surface
+	holder.rotation.y=yaw
+	add_child(holder)
+	var base:=door_detail(holder,Vector3(0,.012,0),Vector3(width+.025,.024,.12),dark,"HolderBase")
+	base.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var center:=Vector3(0,.024+height*.5,0)
+	var board:=door_detail(holder,center,Vector3(width,height,.025),dark,"HolderBoard")
+	board.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var face:=door_detail(holder,center+Vector3(0,0,.016),Vector3(width-.024,height-.024,.006),paper,"HolderPaper")
+	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var label:=Label3D.new()
+	label.name="HolderTitle"
+	label.text=title
+	label.font_size=32;label.pixel_size=.0017
+	label.modulate=Color("263a3a");label.outline_size=0;label.shaded=false
+	label.position=center+Vector3(0,0,.022)
+	label.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	label.visibility_range_end=5.0
+	holder.add_child(label)
+	var hit:=CollisionShape3D.new()
+	hit.name="VisibleDocumentHolder"
+	var shape:=BoxShape3D.new();shape.size=Vector3(width,height,.048);hit.shape=shape
+	hit.position=target.to_local(holder.to_global(center))
+	hit.rotation.y=yaw
+	target.add_child(hit)
+
+func set_lab_record_label(title: String) -> void:
+	var label:=get_node_or_null("EvidenceCover_lab") as Label3D
+	if label!=null and label.text!=title:label.text=title
+
+# The outside band, narrow inlay and lighter bullpen are cut from one slab.
+# Coplanar faces share edges instead of covering each other. Only the original
+# full-width slab is solid; a player never steps onto a decorative ledge.
+func _build_flush_precinct_floor() -> void:
+	var exterior:=Surfaces.surface("terrazzo",Color("adaea7"))
+	var inside:=Surfaces.surface("terrazzo",Color("d9d5c8"))
+	var border:=material(Color("969c94"))
+	var slab:=box(Vector3(0,-.1,0),Vector3(26,.2,22),exterior,true)
+	slab.name="PrecinctFloorSolid"
+	slab.visible=false
+	var mesh:=ArrayMesh.new()
+	var x0:=-3.63;var x1:=-3.37;var x2:=11.37;var x3:=11.63
+	var z0:=-7.78;var z1:=-7.52;var z2:=7.52;var z3:=7.78
+	# Each Vector4 is xmin, zmin, xmax, zmax; triangle winding faces up.
+	var finishes: Array[Material]=[exterior,border,inside]
+	var patches: Array=[
+		[Vector4(-13,-11,13,z0),Vector4(-13,z3,13,11),Vector4(-13,z0,x0,z3),Vector4(x3,z0,13,z3)],
+		[Vector4(x0,z0,x3,z1),Vector4(x0,z2,x3,z3),Vector4(x0,z1,x1,z2),Vector4(x2,z1,x3,z2)],
+		[Vector4(x1,z1,x2,z2)]
+	]
+	for n in patches.size():
+		var face:=SurfaceTool.new();face.begin(Mesh.PRIMITIVE_TRIANGLES)
+		face.set_material(finishes[n])
+		for rect: Vector4 in patches[n]:
+			var a:=Vector3(rect.x,0,rect.y);var b:=Vector3(rect.z,0,rect.y)
+			var c:=Vector3(rect.z,0,rect.w);var d:=Vector3(rect.x,0,rect.w)
+			for corner in [a,b,c,a,c,d]:
+				face.set_normal(Vector3.UP);face.add_vertex(corner)
+		face.commit(mesh)
+	var finish:=MeshInstance3D.new()
+	finish.name="FlushTerrazzoInlay";finish.mesh=mesh
+	add_child(finish)
+
+# The approved bookcaseOpen mesh has horizontal shelf tops at 0.13, 0.37
+# and 0.61 in its original 0.88-high asset. Anchor bottom-pivoted binders
+# to the modeled surfaces after each cabinet's individual scale is set.
+func _shelve_binders(unit: Node3D, x: float, z: float, width: float, yaw: float) -> void:
+	var source_height:float=unit.get_meta("prop_size").y*unit.scale.y/.88
+	for level: float in [.13,.37,.61]:
+		var books:=furnishing("books",Vector3(x,unit.position.y+level*source_height,z),width,yaw)
+		books.add_to_group("shelved_binders")
+		books.name="DepartmentBinders"
 
 # Color and intensity tuning applies only to the precinct. Retain the
 # inherited rig's shadow settings and four ceiling-linked local pools.

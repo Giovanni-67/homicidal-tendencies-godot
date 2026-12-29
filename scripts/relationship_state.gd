@@ -2,7 +2,7 @@ extends RefCounted
 const CheckpointIO = preload("res://scripts/checkpoint_io.gd")
 const KEY := "homicidal-tendencies-godot.relationships.v1"
 const IDS := ["batista","debra","doakes","masuka"]
-const TOPICS := ["custody","correction","signature_record","signature_private","analysis","scrutiny","forensic_returned","forensic_corrected"]
+const TOPICS := ["custody","correction","signature_record","signature_private","analysis","scrutiny","forensic_returned","forensic_corrected","chronology"]
 var rapport := {"batista":0,"debra":0,"doakes":0,"masuka":0}
 var responses: Array[String]=[]
 var offered: Array[String]=[]

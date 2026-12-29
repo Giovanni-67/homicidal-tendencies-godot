@@ -13,7 +13,15 @@ var bindings: Dictionary = DEFAULTS.duplicate()
 var text_scale: float = 1.0
 var sensitivity: float = 1.0
 var invert_mouse_y: bool = false
+# Low is the persistent default. An old Auto value is not High consent.
+var low_graphics: bool = true
+var high_graphics_opt_in: bool = false
+# Distinguishes old/new default settings from an explicit persisted preference.
+var graphics_preference_present: bool = false
 var hints_enabled: bool = true
+# Compact objective HUD by default. Explicit saved visibility preferences
+# still restore the full optional control legend without changing key handling.
+var hud_movement_help: bool = false
 var ambient_volume: float = .65
 var master_volume: float = .8
 var dialogue_volume: float = 1.0
@@ -26,7 +34,8 @@ func _init(save_path: String = "user://controls.cfg") -> void:
 	# The browser filesystem is asynchronous. Prefer the complete, synchronous
 	# checkpoint, but fall back to the preceding native config + legacy mix.
 	var web := _uses_web_checkpoint()
-	if web and _restore_web_config(JavaScriptBridge.eval("(()=>{try{return localStorage.getItem("+JSON.stringify(CONTROLS_KEY)+")}catch(e){return null}})()")):
+	var web_raw: Variant=JavaScriptBridge.eval("(()=>{try{return localStorage.getItem("+JSON.stringify(CONTROLS_KEY)+")}catch(e){return null}})()") if web else null
+	if web and _restore_web_config(web_raw):
 		apply()
 		return
 	var cfg := ConfigFile.new()
@@ -44,6 +53,10 @@ func _init(save_path: String = "user://controls.cfg") -> void:
 					var level = parsed.data.get(channel)
 					if (level is float or level is int) and is_finite(level): set(channel,clampf(level,0,1))
 	apply()
+	# Persist the fresh real-device default, without rewriting an existing
+	# legacy/malformed record or writing test-owned paths on construction.
+	if path=="user://controls.cfg" and load_result==ERR_FILE_NOT_FOUND and web_raw==null:
+		save()
 
 func _uses_web_checkpoint() -> bool:
 	return OS.has_feature("web") and path=="user://controls.cfg"
@@ -63,9 +76,29 @@ func _load_config(cfg: ConfigFile) -> void:
 	else:
 		invert_mouse_y = false
 		load_warning = "Invalid saved settings; defaults restored where needed."
+	var graphics_value = cfg.get_value("settings", "low_graphics", true)
+	var high_value = cfg.get_value("settings", "high_graphics_opt_in", false)
+	graphics_preference_present=cfg.has_section_key("settings","low_graphics") or cfg.has_section_key("settings","high_graphics_opt_in")
+	# Legacy Auto (low=false) is not affirmative permission to download
+	# optional assets. Only the new, consistent explicit High key opts in.
+	high_graphics_opt_in=false
+	low_graphics=true
+	if graphics_value is bool and high_value is bool:
+		if high_value and not graphics_value and cfg.has_section_key("settings","high_graphics_opt_in"):
+			high_graphics_opt_in=true
+			low_graphics=false
+		elif high_value:
+			load_warning="Invalid graphics preference; Low restored."
+	else:
+		load_warning="Invalid saved settings; defaults restored where needed."
 	var hints_value = cfg.get_value("settings", "hints", true)
 	if hints_value is bool: hints_enabled = hints_value
 	else: load_warning = "Invalid saved settings; defaults restored where needed."
+	var help_value = cfg.get_value("settings", "hud_movement_help", false)
+	if help_value is bool: hud_movement_help=help_value
+	else:
+		hud_movement_help=false
+		load_warning="Invalid saved settings; defaults restored where needed."
 	for channel in LEVELS:
 		var value = cfg.get_value("settings",channel,get(channel))
 		if (value is float or value is int) and is_finite(value): set(channel,clampf(value,0,1))
@@ -76,6 +109,12 @@ func _valid_mirror(cfg: ConfigFile) -> bool:
 	# Legacy complete mirrors are valid without the new field; reject a
 	# malformed value if supplied, rather than shadowing a valid config.
 	if cfg.has_section_key("settings","invert_mouse_y") and not cfg.get_value("settings","invert_mouse_y") is bool: return false
+	if cfg.has_section_key("settings","low_graphics") and not cfg.get_value("settings","low_graphics") is bool: return false
+	if cfg.has_section_key("settings","hud_movement_help") and not cfg.get_value("settings","hud_movement_help") is bool: return false
+	if cfg.has_section_key("settings","high_graphics_opt_in"):
+		var high = cfg.get_value("settings","high_graphics_opt_in")
+		if not high is bool: return false
+		if high and (not cfg.has_section_key("settings","low_graphics") or cfg.get_value("settings","low_graphics")!=false):return false
 	for field in ["text_scale","sensitivity"] + LEVELS:
 		if not cfg.has_section_key("settings",field): return false
 		var value = cfg.get_value("settings",field)
@@ -143,6 +182,15 @@ func _valid_keys(candidate: Dictionary,actions: Array) -> bool:
 func _valid(candidate: Dictionary) -> bool:
 	return _valid_keys(candidate,DEFAULTS.keys())
 
+func request_high_graphics(enabled: bool) -> bool:
+	high_graphics_opt_in=enabled
+	low_graphics=not enabled
+	graphics_preference_present=true
+	return true
+
+func requested_graphics_mode() -> String:
+	return "high" if high_graphics_opt_in else "low"
+
 func apply() -> void:
 	for action in DEFAULTS:
 		if not InputMap.has_action(action): InputMap.add_action(action)
@@ -157,7 +205,10 @@ func _config() -> ConfigFile:
 	cfg.set_value("settings", "text_scale", text_scale)
 	cfg.set_value("settings", "sensitivity", sensitivity)
 	cfg.set_value("settings", "invert_mouse_y", invert_mouse_y)
+	cfg.set_value("settings", "low_graphics", not high_graphics_opt_in)
+	cfg.set_value("settings", "high_graphics_opt_in", high_graphics_opt_in)
 	cfg.set_value("settings", "hints", hints_enabled)
+	cfg.set_value("settings", "hud_movement_help", hud_movement_help)
 	for channel in LEVELS: cfg.set_value("settings",channel,get(channel))
 	return cfg
 

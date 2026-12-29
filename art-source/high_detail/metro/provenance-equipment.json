@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "description": "Two original, static, self-contained office equipment variants. No external photos, maps, logos, animations or imported scripts. Shared Metro bookcase/books/lamp provenance is recorded separately under art-source/high_detail/apartment/provenance.json.",
+  "assets": [
+    {
+      "runtime_id": "officePrinter",
+      "file": "officePrinter.glb",
+      "scope": "metro",
+      "source": "Original generic office prop; generated entirely in project by tools/build_office_equipment.py",
+      "source_credit": [
+        "Dexter project"
+      ],
+      "source_license": "Original project-authored; no third-party source or assets",
+      "source_script": "tools/build_office_equipment.py",
+      "source_script_sha256": "a307e650d1d51b3f5813f4d16b51ac5a109ca623086586dc3a23a39afbf5fb1e",
+      "path": "art-source/high_detail/metro/officePrinter.glb",
+      "bytes": 193156,
+      "sha256": "0e652328139b6367c89820a741b708fd8f2faddf547dad9cd1f17419396610ec",
+      "triangles": 3756,
+      "material_surfaces": 6,
+      "low_reference": {
+        "path": "assets/props/office_equipment/officePrinter.glb",
+        "bytes": 17648,
+        "sha256": "289d94ef8b3d2c9a2fa661ed1f932ba1703774543372d2b2b9ee350d62182cbb",
+        "triangles": 180,
+        "material_surfaces": 6
+      }
+    },
+    {
+      "runtime_id": "officeNotepads",
+      "file": "officeNotepads.glb",
+      "scope": "metro",
+      "source": "Original generic office prop; generated entirely in project by tools/build_office_equipment.py",
+      "source_credit": [
+        "Dexter project"
+      ],
+      "source_license": "Original project-authored; no third-party source or assets",
+      "source_script": "tools/build_office_equipment.py",
+      "source_script_sha256": "a307e650d1d51b3f5813f4d16b51ac5a109ca623086586dc3a23a39afbf5fb1e",
+      "path": "art-source/high_detail/metro/officeNotepads.glb",
+      "bytes": 83468,
+      "sha256": "3f97f707f7bcde2f355a956e02d9c42524cbf2476e849b0818e9025987295566",
+      "triangles": 1280,
+      "material_surfaces": 6,
+      "low_reference": {
+        "path": "assets/props/office_equipment/officeNotepads.glb",
+        "bytes": 12816,
+        "sha256": "68372673440b66d820ed8d97712b2ea3f8683a54b535e11b9b8389b68f397f5a",
+        "triangles": 108,
+        "material_surfaces": 6
+      }
+    }
+  ]
+}

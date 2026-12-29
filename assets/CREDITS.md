@@ -12,6 +12,8 @@ Imported models and textures are copied selectively from the preserved projects.
 
 The original source manifests retain URLs and hashes for selected originals and some files not copied into this project. reuse-manifest.json identifies copied character files. The vinyl floor shader and investigation text are original work. Television stills are visual references only and are not distributed in the game. Exact Metro floor-plan accuracy has not been established.
 
+The V11 apartment original rug artwork and two CC0 upholstery-map derivatives are documented in [apartment surface provenance](materials/apartment/README.md), including exact source and output hashes.
+
 ## Reviewed office/lab replacements (2026-11-15)
 
 Individual asset downloads only. Source model bytes are unchanged; placement pivots, uniform scale and orientation are set in Godot. Visitor-chair upholstery has an in-game charcoal material override. Embedded monitor/mouse textures were extracted by the importer. No model bundle, downloaded code or executable is included.
@@ -69,3 +71,7 @@ Selected Kenney Nature Kit vegetation, Wolfgang_ crickets, Peludo water foley an
 The cast performs original lines synthesized with stock voices from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache-2.0 weights), using [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT) and [converted ONNX and voice data](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). Only the rendered Ogg speech ships. The [production manifest](audio/voices/manifest.json) records captions, speaker, duration, synthesis fingerprint and file SHA-256 for each recording. The toolchain and model hashes are in [voice_audition.py](../tools/voice_audition.py) and [the temporary dependency lock](../tools/voice-requirements.txt). No actor voice models, show recordings or commercial music were used.
 
 Kenney supplied twelve CC0 effects from [Interface Sounds](https://kenney.nl/assets/interface-sounds) and [RPG Audio](https://kenney.nl/assets/rpg-audio). The seven other cues are original project creations under CC0, including the slow tension score, passing traffic, ventilation and lab equipment. See the [source and checksum ledger](audio/sources.json), [interface license](audio/LICENSE-Kenney-interface-sounds.txt), [RPG license](audio/LICENSE-Kenney-rpg-audio.txt) and [original synthesis code](../tools/build_immersion_audio.py).
+
+## Static courtroom supporting cast
+
+Seven original judge, counsel, respondent, uniformed officer and gallery profiles use the same pinned CC0 MakeHuman/MPFB core anatomy, clothing, hair and shared textures credited above. The new characters are not based on actors. [Build, provenance and performance](../docs/COURT-EXTRAS.md).

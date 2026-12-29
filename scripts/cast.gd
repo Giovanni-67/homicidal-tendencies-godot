@@ -27,9 +27,16 @@ var posture_pitch := 0.0
 var posture_head_roll := 0.0
 var posture_blend := 0.0
 var idle_shift_blend := 0.0
+var rest_arm_blend := 0.0
+var rest_left := Vector3.ZERO
+var rest_right := Vector3.ZERO
+var rest_left_forearm := Vector3.ZERO
+var rest_right_forearm := Vector3.ZERO
+var breathing_phase := 0.0
 var look_target: Node3D
 var attention_target: Node3D
 var attention_blend := 0.0
+var quiet_attention_started := -10.0
 var pose_clock := 0.0
 var blink_targets: Array[Dictionary]=[]
 var blink_seed: int=0
@@ -161,6 +168,20 @@ func setup_identity(id: String) -> void:
 		"rita": posture_pitch=.014;posture_head_roll=.035
 		"lundy": posture_pitch=.028;posture_head_roll=.012
 		"harry": posture_pitch=-.018;posture_head_roll=.018
+	# Give the most visible colleagues different relaxed shoulder/arm
+	# positions. These are target vectors for the existing rig, not new
+	# animations, props, or fixed hand placement through a body.
+	match id:
+		"debra": rest_left=Vector3(.19,-1,.07);rest_right=Vector3(-.11,-1,.25)
+		"batista": rest_left=Vector3(.15,-1,.24);rest_right=Vector3(-.24,-1,.05)
+		"doakes": rest_left=Vector3(.13,-1,.09);rest_right=Vector3(-.16,-1,.12)
+		"masuka":
+			rest_left=Vector3(.22,-1,.16);rest_right=Vector3(-.14,-1,.07)
+			rest_left_forearm=Vector3(.07,-1,.12);rest_right_forearm=Vector3(.12,-.67,.74)
+		"rita":
+			rest_left=Vector3(.14,-1,.23);rest_right=Vector3(-.19,-1,.04)
+			rest_left_forearm=Vector3(-.12,-.62,.78);rest_right_forearm=Vector3(-.09,-1,.16)
+	breathing_phase=gesture_phase*1.31
 	setup(record.model,record.height)
 	apply_material_finish(id)
 	if id in ["batista","debra","masuka","doakes","matthews"]:
@@ -268,9 +289,13 @@ func apply_material_finish(id: String) -> void:
 			if not finishes.has(key):
 				var finish: StandardMaterial3D=original.duplicate()
 				match original.resource_name:
-					"skin": finish.roughness=.69;finish.metallic_specular=.31
+					"skin":
+						# Preserve each authored skin color/texture. Vary reflectance
+						# subtly rather than baking artificial complexion changes.
+						finish.roughness=.80 if id in ["masuka","rita"] else .69
+						finish.metallic_specular=.17 if id in ["masuka","rita"] else .28 if id in ["debra","doakes"] else .31
 					"eyes": finish.roughness=.30;finish.metallic_specular=.40
-					"hair": finish.roughness=.46 if id in ["debra","rita"] else .56;finish.metallic_specular=.33
+					"hair": finish.roughness=.63 if id=="rita" else .46 if id=="debra" else .56;finish.metallic_specular=.24 if id=="rita" else .33
 					"eyebrows": finish.roughness=.86;finish.metallic_specular=.22
 					"shirt","shirt-placket","undershirt":
 						finish.roughness=.92 if id in ["dexter","doakes","harry"] else .84
@@ -279,7 +304,9 @@ func apply_material_finish(id: String) -> void:
 					"formal-suit":
 						finish.roughness=.82;finish.metallic_specular=.28
 						if id=="matthews":finish.albedo_texture=matthews_tie_texture(original.albedo_texture)
-					"dress": finish.roughness=.78;finish.metallic_specular=.30
+					"dress":
+						finish.roughness=.86 if id=="rita" else .78
+						finish.metallic_specular=.25 if id=="rita" else .30
 					"hat":
 						finish.roughness=.93;finish.metallic_specular=.21
 						# The Godot glTF importer retains Batista's COLOR_0 array
@@ -362,9 +389,20 @@ func view_origin() -> Vector3:
 		return skeleton.to_global(skeleton.get_bone_global_pose(bone_ids.Head).origin)+Vector3.UP*.08
 	return global_position+Vector3.UP*1.6
 
+func cue_quiet_attention() -> void:
+	quiet_attention_started=pose_clock
+
+static func quiet_attention_weight(seconds: float)->float:
+	return smoothstep(0.0,.22,seconds)*(1.0-smoothstep(.42,1.05,seconds))
+
 func set_attention_target(listener: Node3D = null) -> void:
 	# Nearby players can attract a silent reader's attention. Do not assign
 	# or clear audio-owned speaking focus here.
+	# The fixed apartment actor and Masuka should acknowledge a newly
+	# acquired listener once. Repeated routine updates and short panel
+	# replacements must not create a distracting nod loop.
+	if is_instance_valid(listener) and listener!=attention_target and not is_instance_valid(look_target) and get_meta("cast_id","") in ["masuka","rita"] and pose_clock-quiet_attention_started>2.5:
+		cue_quiet_attention()
 	attention_target=listener
 
 func set_speaking(value: bool, listener: Node3D = null) -> void:
@@ -395,6 +433,34 @@ func point_arm(joint: String, next: String, direction: Vector3) -> void:
 	if natural.length_squared()<.000001:return
 	var arc := Quaternion(natural.normalized(),direction.normalized())
 	if arc.get_angle()>.0001: rotate_pose(joint,arc.get_axis(),arc.get_angle())
+
+func relax_upper_arm(side: String, direction: Vector3, blend: float) -> void:
+	if direction.is_zero_approx() or blend<=.001:return
+	var joint:=side+"Arm"
+	var next:=side+"ForeArm"
+	if not bone_ids.has(joint) or not bone_ids.has(next):return
+	var natural := skeleton.get_bone_global_pose(bone_ids[next]).origin-skeleton.get_bone_global_pose(bone_ids[joint]).origin
+	if natural.length_squared()<.000001:return
+	var arc:=Quaternion(natural.normalized(),direction.normalized())
+	# Limited additive shoulder adjustment: the source animation still owns
+	# the elbow and hand. A small target angle avoids swinging through torso.
+	if arc.get_angle()>.0001:rotate_pose(joint,arc.get_axis(),minf(.19,arc.get_angle())*blend)
+
+# The old source clip bent both elbows by effectively identical amounts
+# (native measured <0.01 degree difference throughout quiet idle). A
+# bounded, role-specific relaxed forearm lets one hand rest and the other
+# remain expressive. No changes to walking, held documents, or legs.
+func relax_forearm(side:String,direction:Vector3,blend:float)->void:
+	if direction.is_zero_approx() or blend<=.001:return
+	var joint:=side+"ForeArm"
+	var next:=side+"Hand"
+	if not bone_ids.has(joint) or not bone_ids.has(next):return
+	var natural:=skeleton.get_bone_global_pose(bone_ids[next]).origin-skeleton.get_bone_global_pose(bone_ids[joint]).origin
+	if natural.length_squared()<.000001:return
+	var arc:=Quaternion(natural.normalized(),direction.normalized())
+	# Keep most of the authored gesture on the speaking hand.
+	var strength:=blend*(1.0-.45*speech_blend if side==gesture_side and speaking else 1.0)
+	if arc.get_angle()>.0001:rotate_pose(joint,arc.get_axis(),minf(.86,arc.get_angle())*strength)
 
 static func quiet_weight_shift(time: float,phase: float) -> float:
 	# Deliberate settle/hold/settle, not a constant rocking motion. The
@@ -439,6 +505,20 @@ func apply_pose(elapsed: float) -> void:
 	var weight_shift := quiet_weight_shift(pose_clock,gesture_phase*1.7)*(.065+.018*gesture_energy)*idle_shift_blend
 	rotate_pose("Spine1",Vector3.FORWARD,weight_shift)
 	rotate_pose("Head",Vector3.FORWARD,-weight_shift*.72)
+	# Background actors keep their source footsteps/reading entirely intact.
+	# During quiet standing or conversation, asymmetry and a slow small
+	# upper-body breath keep the shared base stance from reading as copies.
+	var relaxed := planted and activity in ["Idle","Talk"] and not reading
+	rest_arm_blend=lerpf(rest_arm_blend,1.0 if relaxed else 0.0,1.0-exp(-elapsed*4.5)) if planted else 0.0
+	if relaxed:
+		relax_upper_arm("Left",rest_left,rest_arm_blend)
+		relax_upper_arm("Right",rest_right,rest_arm_blend)
+		relax_forearm("Left",rest_left_forearm,rest_arm_blend)
+		relax_forearm("Right",rest_right_forearm,rest_arm_blend)
+		if not rest_left.is_zero_approx():
+			var breath := sin(pose_clock*1.35+breathing_phase)*.013*rest_arm_blend
+			rotate_pose("Spine2",Vector3.RIGHT,breath)
+			rotate_pose("Head",Vector3.RIGHT,-breath*.42)
 	# When a body is already being reoriented by the routine, allow only
 	# the smaller residual head movement. Fixed readers and staff can
 	# turn further without changing their feet or collision.
@@ -487,7 +567,15 @@ func apply_pose(elapsed: float) -> void:
 	if emphasis>.001:
 		rotate_pose("Head",Vector3.RIGHT,(.085 if beat_kind==1 else .065)*emphasis*beat_strength)
 		if beat_kind!=1 and not reading and not moving and crouch_amount<.01:
-			rotate_pose(gesture_side+"ForeArm",Vector3.RIGHT,(-.10 if beat_kind==2 else -.14)*emphasis*beat_strength)
+			# A small coordinated shoulder/elbow emphasis reads as a human
+			# conversational movement instead of an isolated wrist twitch.
+			# Only Masuka's existing speaking hand is changed; the other arm,
+			# paused beats, locomotion and evidence-holding remain untouched.
+			if get_meta("cast_id","")=="masuka":
+				rotate_pose(gesture_side+"Arm",Vector3.RIGHT,(-.07 if beat_kind==2 else -.12)*emphasis*beat_strength)
+				rotate_pose(gesture_side+"ForeArm",Vector3.RIGHT,(-.21 if beat_kind==2 else -.32)*emphasis*beat_strength)
+			else:
+				rotate_pose(gesture_side+"ForeArm",Vector3.RIGHT,(-.10 if beat_kind==2 else -.14)*emphasis*beat_strength)
 			rotate_pose("Head",Vector3.FORWARD,.025*emphasis*beat_strength)
 	elif not moving and not reading:
 		if activity=="Talk":
@@ -496,15 +584,23 @@ func apply_pose(elapsed: float) -> void:
 			rotate_pose("Head",Vector3.RIGHT,nod)
 		else:
 			rotate_pose("Head",Vector3.UP,sin(phase*.45)*.035)
+	if facing_listener and not moving:
+		# A restrained one-shot acknowledgement, not speech or lip-sync.
+		rotate_pose("Head",Vector3.RIGHT,.115*quiet_attention_weight(pose_clock-quiet_attention_started))
 	if not reading:
 		rotate_pose("Neck",Vector3.RIGHT,gaze_pitch*.30)
 		rotate_pose("Head",Vector3.RIGHT,gaze_pitch*.70)
 
 	if reading:
+		# Masuka is still holding the actual evidence sheet while listening
+		# to Dexter. Lower it gently instead of freezing both elbows at their
+		# reading angle. The shared grip resolves from both real hands below;
+		# no detached prop, foot motion, or new collision/route state.
+		var page_attention:=maxf(attention_blend,speech_blend) if get_meta("cast_id","")=="masuka" and not seated else 0.0
 		for side in ["Left","Right"]:
 			var sign_x := 1.0 if side == "Left" else -1.0
 			point_arm(side+"Arm",side+"ForeArm",Vector3(.15*sign_x,-1,.35))
-			point_arm(side+"ForeArm",side+"Hand",Vector3(-.45*sign_x,.35,1))
+			point_arm(side+"ForeArm",side+"Hand",Vector3(-.45*sign_x,lerpf(.35,-.16,page_attention),1))
 		# Resolve the paper position after all spine/arm offsets, not before
 		# the head turn. This keeps the prop attached during spoken exchanges.
 		if bone_ids.has("LeftHand") and bone_ids.has("RightHand"):

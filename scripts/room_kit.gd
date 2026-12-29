@@ -18,6 +18,11 @@ var lab_strip_diffuser: StandardMaterial3D
 # A compact, source-local mesh can be reused by every copy of a static prop.
 # Original assets remain on disk and their scene nodes/pivots are unchanged.
 var compact_prop_meshes: Dictionary={}
+# Optional room decoration is visual-only. Saved positions, original props and
+# collision/interaction nodes stay alive while mutually exclusive batches swap.
+var high_detail_active := false
+var room_high_batches: Array[MultiMeshInstance3D]=[]
+var room_high_hidden: Array[Node3D]=[]
 func batch_static_boxes() -> void:
 	# Only direct, stationary opaque boxes. Keep their original nodes/colliders
 	# for interactions and physics; moving doors, imported art and glass stay separate.
@@ -70,7 +75,11 @@ func batch_static_props() -> void:
 				if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED:opaque=false;break
 				materials.append(mat.get_rid())
 			if not opaque:continue
-			var key:=str([visual.mesh.get_rid(),materials,visual.cast_shadow,visual.layers])
+			var source: String=prop.get_meta("prop_source")
+			# Keep each model ID separable when an optional room pack replaces it.
+			# Repeated identical props still share one batch per existing material.
+			visual.set_meta("static_prop_source",source)
+			var key:=str([source,visual.mesh.get_rid(),materials,visual.cast_shadow,visual.layers])
 			if not groups.has(key):groups[key]=[]
 			groups[key].append(visual)
 	for visuals in groups.values():
@@ -84,9 +93,116 @@ func batch_static_props() -> void:
 			var batch:=MultiMeshInstance3D.new();batch.name="StaticPropBatch"
 			batch.multimesh=instances;batch.material_override=first.get_active_material(surface)
 			batch.cast_shadow=first.cast_shadow;batch.layers=first.layers
+			batch.set_meta("static_prop_source",first.get_meta("static_prop_source"))
 			batch.add_to_group("static_prop_batch");add_child(batch)
 			for i in range(visuals.size()):instances.set_instance_transform(i,global_transform.affine_inverse()*visuals[i].global_transform)
 		for visual in visuals:visual.visible=false
+# Room-specific wrappers provide their fixed registry IDs. A status/payload
+# failure never partially hides the original Low scene.
+func set_room_high_detail(enabled: bool, pack: Node, ids: Array) -> bool:
+	if enabled==high_detail_active:return true
+	if not enabled:
+		for batch in room_high_batches:
+			if is_instance_valid(batch):batch.free()
+		for visual in room_high_hidden:
+			if is_instance_valid(visual):visual.visible=true
+		room_high_batches.clear()
+		room_high_hidden.clear()
+		high_detail_active=false
+		return true
+	if not is_instance_valid(pack) or not pack.has_method("make_scene"):return false
+	var placements: Dictionary={}
+	var hide: Array[Node3D]=[]
+	for node in get_children():
+		if node is MultiMeshInstance3D and node.visible:
+			var source: String=node.get_meta("static_prop_source","")
+			if source.get_file().get_basename() in ids:hide.append(node)
+		if not node is Node3D:continue
+		var source: String=node.get_meta("prop_source","")
+		var id:=source.get_file().get_basename()
+		if not id in ids:continue
+		if not placements.has(id):placements[id]=[]
+		placements[id].append(node)
+		# A visible leaf that did not get batched is replaced; a hidden leaf
+		# stays hidden again on return to Low, not duplicated over the batch.
+		for visual in node.find_children("*","MeshInstance3D",true,false):
+			if visual.visible:hide.append(visual)
+	var pending: Array[MultiMeshInstance3D]=[]
+	for id in ids:
+		var source: Node3D=pack.make_scene(id)
+		if not is_instance_valid(source) or not placements.has(id):
+			if is_instance_valid(source):source.free()
+			for batch in pending:batch.free()
+			return false
+		var replacement:=room_detail_batches(id,source,placements[id])
+		if replacement.is_empty():
+			for batch in pending:batch.free()
+			return false
+		pending.append_array(replacement)
+	for visual in hide:visual.visible=false
+	for batch in pending:add_child(batch)
+	room_high_hidden=hide
+	room_high_batches=pending
+	high_detail_active=true
+	return true
+
+func room_detail_batches(id: String, source: Node3D, placements: Array) -> Array[MultiMeshInstance3D]:
+	# Keep the old fitted envelope (including rotated and vertically rescaled
+	# shelves), independent of each optional asset's original source origin.
+	source.visible=false
+	add_child(source)
+	var meshes:=source.find_children("*","MeshInstance3D",true,false)
+	if source is MeshInstance3D:meshes.push_front(source)
+	var bounds:=AABB()
+	var first:=true
+	var triangles:=0
+	var surfaces:=0
+	for visual: MeshInstance3D in meshes:
+		if visual.mesh==null:continue
+		var local: Transform3D=source.global_transform.affine_inverse()*visual.global_transform
+		var a: AABB=local*visual.get_aabb()
+		bounds=a if first else bounds.merge(a)
+		first=false
+		for index in visual.mesh.get_surface_count():
+			var arrays: Array=visual.mesh.surface_get_arrays(index)
+			var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
+			triangles+=int((indices.size() if not indices.is_empty() else vertices.size())/3.0)
+			surfaces+=1
+	# The source registry is prepared offline; runtime also has a finite
+	# per-model geometry/material budget and rejects malformed empty bounds.
+	if first or bounds.size.x<.0001 or bounds.size.y<.0001 or bounds.size.z<.0001 or triangles<1 or triangles>12000 or surfaces>12:
+		source.free()
+		return []
+	var result: Array[MultiMeshInstance3D]=[]
+	for visual: MeshInstance3D in meshes:
+		if visual.mesh==null:continue
+		var relative:=source.global_transform.affine_inverse()*visual.global_transform
+		for surface in visual.mesh.get_surface_count():
+			var selected:=ArrayMesh.new()
+			selected.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,visual.mesh.surface_get_arrays(surface))
+			var multi:=MultiMesh.new()
+			multi.transform_format=MultiMesh.TRANSFORM_3D
+			multi.mesh=selected
+			multi.instance_count=placements.size()
+			var batch:=MultiMeshInstance3D.new()
+			batch.name="HighRoom_"+id
+			batch.multimesh=multi
+			batch.material_override=visual.get_active_material(surface)
+			batch.set_meta("room_high_id",id)
+			if placements[0].get_meta("room_high_shadow_off",false):
+				batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for i in placements.size():
+				var placement: Node3D=placements[i]
+				var target_size: Vector3=placement.get_meta("prop_size")
+				var fit: Vector3=target_size/bounds.size
+				var center:=Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
+				var normalize:=Transform3D(Basis.from_scale(fit),-center*fit)
+				multi.set_instance_transform(i,global_transform.affine_inverse()*placement.global_transform*normalize*relative)
+			result.append(batch)
+	source.free()
+	return result
+
 func material(color: Color, emission: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -437,6 +553,19 @@ func furnishing(id: String, pos: Vector3, width: float, yaw: float = 0.0) -> Nod
 			mesh.set_surface_override_material(index,mat)
 	return prop
 
+# The four source surfaces are distinct leaves and covers, but the original
+# pack uses toy-like mint/pink in real interior light. Share a clothbound
+# palette across printed matter in these two rooms, before static batching.
+func finish_interior_books() -> void:
+	var finishes:Dictionary={"carpetdarker":material(Color("763f3c")),"carpetwhite":material(Color("e6dcc3")),"plant":material(Color("385b57")),"metal":material(Color("63707a"))}
+	for prop in get_children():
+		if not str(prop.get_meta("prop_source","")).ends_with("/books.glb"):continue
+		for visual in prop.find_children("*","MeshInstance3D",true,false):
+			for index in visual.mesh.get_surface_count():
+				var source:Material=visual.mesh.surface_get_material(index)
+				var finish:Material=finishes.get(source.resource_name.to_lower())
+				if finish!=null:visual.set_surface_override_material(index,finish)
+
 func task_light(pos: Vector3, warm: bool = false) -> void:
 	var lamp:=OmniLight3D.new()
 	lamp.position=pos
@@ -530,22 +659,42 @@ func mounted_sign(id: String, title: String, lines: String, pos: Vector3, size: 
 		var header_pane:=door_detail(holder,Vector3(0,header_center,.025),Vector3(size.x-.06,header_height,.004),header,"SignHeader")
 		header_pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
-func fan(pos: Vector3) -> void:
-	cylinder(pos,.035,.4,cream)
-	cylinder(pos-Vector3(0,.22,0),.13,.14,dark)
-	var rotor := Node3D.new()
-	rotor.position = pos-Vector3(0,.3,0)
-	add_child(rotor)
-	for i in range(4):
-		var blade := MeshInstance3D.new()
-		var m := BoxMesh.new()
-		m.size = Vector3(.18,.035,.9)
-		blade.mesh = m
-		blade.material_override = dark
-		blade.position = Vector3(sin(i*PI/2)*.48,0,cos(i*PI/2)*.48)
-		blade.rotation.y = i*PI/2
-		rotor.add_child(blade)
-	var tween := create_tween().set_loops()
+# Original low-cost fitted ceiling fan. Both hubs remain at the original
+# blade height; only the rod length changes with the actual support plane.
+func fan_cylinder(parent:Node3D,id:String,y:float,top:float,bottom:float,height:float,finish:Material)->MeshInstance3D:
+	var visual:=MeshInstance3D.new();visual.name=id
+	var mesh:=CylinderMesh.new();mesh.top_radius=top;mesh.bottom_radius=bottom
+	mesh.height=height;mesh.radial_segments=12;mesh.rings=0
+	visual.mesh=mesh;visual.material_override=finish;visual.position.y=y
+	parent.add_child(visual)
+	return visual
+
+func fan(pos:Vector3,support_y:float,id:String)->void:
+	var fixture:=Node3D.new();fixture.name=id;fixture.position=Vector3(pos.x,0,pos.z)
+	add_child(fixture)
+	var finish:=material(Color("9ba5a0"));finish.roughness=.78;finish.metallic=.12
+	var motor:=material(Color("5f706e"));motor.roughness=.72;motor.metallic=.15
+	var blade_finish:=material(Color("788884"));blade_finish.roughness=.86;blade_finish.metallic=.05
+	fan_cylinder(fixture,"Canopy",support_y-.032,.145,.085,.064,finish)
+	var motor_top:=2.76
+	var rod_end:=support_y-.064
+	fan_cylinder(fixture,"Stem",(motor_top+rod_end)*.5,.033,.033,rod_end-motor_top+.010,finish)
+	fan_cylinder(fixture,"Motor",2.68,.115,.148,.16,motor)
+	var rotor:=Node3D.new();rotor.name="Rotor";rotor.position.y=2.59;fixture.add_child(rotor)
+	fan_cylinder(rotor,"Hub",-.015,.18,.15,.09,motor)
+	# Slightly pitched/tapered paddle sections, attached at radius .155
+	# inside the hub, with all four rotating as a single visible surface.
+	var rings:Array=[]
+	for spec:Array in [[.155,.084,.023],[.34,.205,.033],[.92,.164,.025]]:
+		var z:float=spec[0];var half:float=spec[1]*.5;var thick:float=spec[2]*.5
+		var pitch:=.13*half
+		rings.append([Vector3(-half,-pitch-thick,z),Vector3(half,pitch-thick,z),Vector3(half,pitch+thick,z),Vector3(-half,-pitch+thick,z)])
+	var paddle: ArrayMesh=preload("res://scripts/scenic_geometry.gd").loft(rings)
+	var blades:=SurfaceTool.new();blades.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(4):blades.append_from(paddle,0,Transform3D(Basis(Vector3.UP,float(i)*PI*.5),Vector3.ZERO))
+	var visual:=MeshInstance3D.new();visual.name="Blades";visual.mesh=blades.commit()
+	visual.material_override=blade_finish;rotor.add_child(visual)
+	var tween:=create_tween().set_loops()
 	tween.tween_property(rotor,"rotation:y",TAU,3.0).from(0.0)
 func glass_partition(pos: Vector3, length: float, along_z: bool = false, blinds: bool = true) -> Node3D:
 	var glass := material(Color(.68,.79,.78,.12))

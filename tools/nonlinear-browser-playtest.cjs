@@ -11,10 +11,13 @@ const resumePrivateEnding=process.argv.includes('--resume-private-ending');
 const finaleOfficial=process.argv.includes('--resume-finale-official'),finaleDark=process.argv.includes('--resume-finale-dark');
 const resumeFinale=finaleOfficial||finaleDark;
 const resumeCourtReview=process.argv.includes('--resume-court-review');
+const resumeAfterHours=process.argv.includes('--resume-after-hours');
+const resumeEncounter=process.argv.includes('--resume-after-hours-encounter');
+const resumeKnows=process.argv.includes('--resume-someone-knows')||resumeAfterHours;
 const resumeCalibration=process.argv.includes('--resume-calibration');
-if(resumeCalibration){
- const allowed=new Set(['--serve-local','--resume-calibration']);
- if(process.argv.slice(2).some(x=>!allowed.has(x))||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!/^\d{1,5}$/.test(process.env.TEST_PORT||'')||Number(process.env.TEST_PORT)<1||Number(process.env.TEST_PORT)>65535||!process.argv.includes('--serve-local')){console.error('Calibration review requires an earned local checkpoint, matching TEST_PORT and no other route flags.');process.exit(2);}
+if(resumeCalibration||resumeKnows||resumeEncounter){
+ const allowed=new Set(['--serve-local',resumeEncounter?'--resume-after-hours-encounter':resumeAfterHours?'--resume-after-hours':resumeKnows?'--resume-someone-knows':'--resume-calibration']);
+ if(process.argv.slice(2).some(x=>!allowed.has(x))||process.env.TEST_PROFILE||!process.env.TEST_STORAGE_STATE||!/^\d{1,5}$/.test(process.env.TEST_PORT||'')||Number(process.env.TEST_PORT)<1||Number(process.env.TEST_PORT)>65535||!process.argv.includes('--serve-local')){console.error('Optional vignette requires an earned local checkpoint, matching TEST_PORT and no other route flags.');process.exit(2);}
 }
 const resumeApartmentVisual=process.argv.includes('--resume-apartment-visual');
 if(resumeApartmentVisual){
@@ -85,8 +88,8 @@ if(process.argv.includes('--dialogue-continuity')){
  if(conflict||process.env.TEST_PROFILE||process.env.TEST_STORAGE_STATE||!process.argv.includes('--serve-local')){console.error('Dialogue continuity requires a fresh, local browser context and no alternate-route flags.');process.exit(2);}
 }
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
-(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || (fullCampaign?path.join('.playtest','campaign-'+Date.now()):'.playtest'));await fs.mkdir(out,{recursive:true});if(fullCampaign)await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:false,scope:"first-three-chapters",stages:[]},null,2));const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:(compactForensics||resumeCalibration)?1280:1440,height:(compactForensics||resumeCalibration)?800:900}}):await b.newContext({viewport:{width:(compactForensics||resumeCalibration)?1280:1440,height:(compactForensics||resumeCalibration)?800:900},...(process.env.TEST_STORAGE_STATE?{storageState:process.env.TEST_STORAGE_STATE}:{})});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
-const state=()=>p.locator('canvas').getAttribute('data-game-state').then(JSON.parse);const shot=async n=>{await p.waitForTimeout(200);await p.screenshot({path:path.join(out,n+'.png')});};const choose=async n=>{for(let i=0;i<n;i++)await p.keyboard.press('Tab');await p.keyboard.press('Enter');await p.waitForTimeout(300)};const walk=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k);await p.waitForTimeout(100)};
+(async()=>{const out=path.resolve(process.env.TEST_OUTPUT || (fullCampaign?path.join('.playtest','campaign-'+Date.now()):'.playtest'));await fs.mkdir(out,{recursive:true});if(fullCampaign)await fs.writeFile(path.join(out,'campaign-progress.json'),JSON.stringify({complete:false,scope:"first-three-chapters",stages:[]},null,2));const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};const b=process.env.TEST_PROFILE?null:await chromium.launch(options);const c=process.env.TEST_PROFILE?await chromium.launchPersistentContext(path.resolve(process.env.TEST_PROFILE),{...options,viewport:{width:(compactForensics||resumeCalibration||resumeKnows||resumeEncounter)?1280:1440,height:(compactForensics||resumeCalibration||resumeKnows||resumeEncounter)?800:900}}):await b.newContext({viewport:{width:(compactForensics||resumeCalibration||resumeKnows||resumeEncounter)?1280:1440,height:(compactForensics||resumeCalibration||resumeKnows||resumeEncounter)?800:900},...(process.env.TEST_STORAGE_STATE?{storageState:process.env.TEST_STORAGE_STATE}:{})});const p=await c.newPage();const errors=[],logs=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')logs.push(m.text())});
+const state=()=>p.locator('canvas').getAttribute('data-game-state').then(JSON.parse);const shot=async n=>{await p.waitForTimeout(200);await p.screenshot({path:path.join(out,n+'.png'),timeout:process.argv.includes('--home-desk-review')?60000:10000});};const choose=async n=>{for(let i=0;i<n;i++)await p.keyboard.press('Tab');await p.keyboard.press('Enter');await p.waitForTimeout(300)};const walk=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k);await p.waitForTimeout(100)};
 async function go(axis,target){
  console.log('GO',axis,target);
  let previousDistance=Infinity,blocked=0;
@@ -230,7 +233,7 @@ async function doc(id){
  await turn(0,-.1);
  if(['transfer','access','duty'].includes(id)){await go(0,3.05);await go(2,0);}else if(id==='sample'){await go(2,-2.3);await go(0,-5.3);}else if(id==='file'){await go(0,-5.3);}else await go(0,-5.3);
 }
-async function npc(id,alternateDialog=""){
+async function npc(id,alternateDialog="",checkAssistedPrompt=false){
  // Current coworkers move and the central case table occupies the early
  // prototype's fixed approach. Use the clear aisle and read-only actor
  // position, with physical keyboard and mouse input for every interaction.
@@ -249,7 +252,16 @@ async function npc(id,alternateDialog=""){
   await go(2,Math.max(-1.2,Math.min(.9,b[2]+1.1)));
   const s=await state(),target=s.routines.actors[id].position;
   const dx=target[0]-s.position[0],dz=target[2]-s.position[2];
-  await turn(Math.atan2(-dx,-dz),Math.atan2(1.15-s.camera_position[1],Math.hypot(dx,dz)));
+  const exactYaw=Math.atan2(-dx,-dz),pitch=Math.atan2(1.15-s.camera_position[1],Math.hypot(dx,dz));
+  await turn(exactYaw,pitch);
+  if(checkAssistedPrompt){
+   // A slight horizontal miss must still produce the ACTUAL visible interact prompt.
+   // The native geometry checks establish that the center ray misses the target.
+   await turn(exactYaw+(attempt%2?-.18:.18),pitch);
+   try{await p.waitForFunction(id=>JSON.parse(document.querySelector('canvas').getAttribute('data-game-state')).interact_prompt?.toLowerCase().includes(id),id,{timeout:2000});}
+   catch{continue}
+   await shot('npc-'+id+'-assisted-prompt');
+  }
   await p.keyboard.press('e');await p.waitForTimeout(300);
   const actual=(await state()).dialog;
   if(actual.toLowerCase().includes(id)||(alternateDialog&&actual===alternateDialog))return;
@@ -281,13 +293,25 @@ let local;try{
  if(process.argv.includes("--dialogue-continuity"))await require("./audio-browser-route.cjs").installContinuityProbe(p);
  await p.goto(local?.url||process.argv.slice(2).find(v=>/^https?:/.test(v))||'http://127.0.0.1:8910/');
  await p.waitForFunction(()=>!!document.querySelector('canvas')?.getAttribute('data-game-state'),{},{timeout:60000});
- if(resumeCalibration){
+ if(resumeCalibration||resumeKnows||resumeEncounter){
    const bytes=await fs.readFile(process.env.TEST_STORAGE_STATE),storage=JSON.parse(bytes),companion=path.dirname(process.env.TEST_STORAGE_STATE);
    assert(storage.origins.some(o=>o.origin===new URL(local.url).origin),'Calibration checkpoint origin must match local TEST_PORT');
+   if(resumeEncounter){
+     assert.equal(path.basename(process.env.TEST_STORAGE_STATE),'after-hours-encounter-checkpoint.json');
+     const provenance=JSON.parse(await fs.readFile(path.join(companion,'result.json'),'utf8'));
+     assert(provenance.physicalInput&&provenance.caseProgressInjectedByRoute===false&&!provenance.errors.length&&!provenance.logs.length);
+     await require('./after-hours-browser-route.cjs').direct({p,state,pick,npc,shot});
+     assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);
+     await fs.writeFile(path.join(out,'result.json'),JSON.stringify({physicalInput:true,caseProgressInjectedByRoute:false,checkpointSha256:require('node:crypto').createHash('sha256').update(bytes).digest('hex'),errors,logs,final:await state()},null,2));return;
+   }
    assert.equal(path.basename(process.env.TEST_STORAGE_STATE),'story-entry-checkpoint.json');
    const evidence=JSON.parse(await fs.readFile(path.join(companion,'campaign-progress.json'),'utf8'));
    assert(evidence.complete&&evidence.stages.some(x=>x.label==='missing-sample-completed-reloaded'&&x.stage===5)&&evidence.stages.some(x=>x.label==='mile-nine-completed-reloaded'&&x.wetlandComplete));
-   await require('./calibration-browser-route.cjs')({p,state,pick,go,turn,shot,out,settings150});
+   if(resumeKnows){
+     const stance=process.env.TEST_KNOWS_STANCE;assert(['open','boundary'].includes(stance),'TEST_KNOWS_STANCE must be open or boundary');
+     await require('./someone-knows-browser-route.cjs')({p,state,pick,npc,shot,settings150,stance});
+     if(resumeAfterHours)await require('./after-hours-browser-route.cjs')({p,state,pick,npc,shot,out});
+   }else await require('./calibration-browser-route.cjs')({p,state,pick,go,turn,shot,out,settings150});
    assert.deepEqual(errors,[]);assert.deepEqual(logs,[]);
    await fs.writeFile(path.join(out,'result.json'),JSON.stringify({physicalInput:true,caseProgressInjectedByRoute:false,checkpointSha256:require('node:crypto').createHash('sha256').update(bytes).digest('hex'),errors,logs,final:await state()},null,2));return;
  }
@@ -454,8 +478,8 @@ let local;try{
   await turn(0,-.1);await go(0,-2);await go(2,-8.4);await turn(0,-.55);
   await p.keyboard.press('e');await p.waitForTimeout(300);assert.match((await state()).dialog,/COOLER/);await pick('Next page');await pick('Record document and close');await shot('wetland-cooler');
   await p.keyboard.press('j');await p.waitForTimeout(300);
-  await pick('Finding: unrelated survey container');assert.match((await state()).dialog,/NEEDS SUPPORT/);await pick('Back to field notebook');
-  if(process.argv.includes('--wetland-caught')){await pick('Claim: Q442 was dumped here');await pick('Review the field notebook');}
+  assert(!(await state()).choices.includes('Finding: unrelated survey container'),'Supported finding must not be previewed before comparing both sources');
+  if(process.argv.includes('--wetland-caught')){await pick('Claim: missing evidence package (seal Q442) was dumped here');await pick('Review the field notebook');}
   await pick('Close notebook');
   await turn(0,-.1);await go(0,0);await go(2,-14.3);await go(0,7);
   if(process.argv.includes('--wetland-caught')){

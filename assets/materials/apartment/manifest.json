@@ -1,0 +1,34 @@
+[
+  {
+    "file": "home_sofa_taupe.jpg",
+    "size": [
+      768,
+      768
+    ],
+    "bytes": 145447,
+    "sha256": "1e1987e4cb111791fc6655235caa15f86ec81d19363e10d91612d51867273f19",
+    "source": "sofa_02/textures/sofa_02_diff_2k.jpg",
+    "source_sha256": "d37c3c65d2bc4dfb9c61b8355cc0e5e0e92e34ae6affa819daa1cabe03d9e135"
+  },
+  {
+    "file": "home_chair_sage.jpg",
+    "size": [
+      768,
+      768
+    ],
+    "bytes": 94497,
+    "sha256": "eb5382a05442fe02d0d426c9fd4a0ef263ea50019563b1c5146a8feb71d16980",
+    "source": "modern_arm_chair_01/textures/modern_arm_chair_01_pillow_diff_2k.jpg",
+    "source_sha256": "20a8b41bd14552643c1355587ec1198cb8c5f1f7dea50dc71dbb0f6a826adfc1"
+  },
+  {
+    "file": "home_living_rug.jpg",
+    "size": [
+      768,
+      608
+    ],
+    "bytes": 87794,
+    "sha256": "c9aeb1b8032f1a510b82663e854496099c235333e33a9be9ae66a4f425f2acff",
+    "source": "original-procedural"
+  }
+]

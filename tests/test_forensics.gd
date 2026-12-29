@@ -7,6 +7,11 @@ func reader_text(node: Node) -> String:
 	var text: String = node.text if node is Label else ""
 	for child in node.get_children():text+="\n"+reader_text(child)
 	return text
+func press_physical_key(code:Key)->void:
+	var key:=InputEventKey.new();key.physical_keycode=code;key.keycode=code;key.pressed=true
+	Input.parse_input_event(key);Input.flush_buffered_events();await process_frame
+	key=key.duplicate();key.pressed=false
+	Input.parse_input_event(key);Input.flush_buffered_events();await process_frame
 func _initialize() -> void:call_deferred("verify")
 func case_fingerprint(s: RefCounted) -> Array:
 	return [s.stage,s.trust,s.accused,s.corrected,s.evidence.duplicate(),s.comparisons.duplicate(),s.notes.duplicate()]
@@ -90,6 +95,57 @@ func verify() -> void:
 	check(game.forensic_screen.widgets.has("focus") and game.forensic_screen.widgets.has("magnification"),"Microscope has actual focus and power controls")
 	check(not game.forensic_screen.widgets.object.disabled and not game.forensic_screen.widgets.photos.disabled and not game.forensic_screen.widgets.report.disabled and not game.forensic_screen.widgets.harry.disabled and not game.forensic_screen.widgets.slides.is_item_disabled(0),"Filing the original report unlocks all existing addendum interactions")
 	var screen=game.forensic_screen
+	# Opening or focusing the scope is not an observation. The answer must be
+	# intentionally selected; its feedback belongs beside the controls.
+	var original_forensics: RefCounted=game.forensics
+	game.forensics=State.new();screen.record=game.forensics
+	check(screen.observation<0 and screen.widgets.observation.get_item_text(0).begins_with("Choose") and screen.widgets.observation.is_item_disabled(0),"No answer is preselected when the optical bench opens")
+	check(screen.widgets.record_slide.disabled,"Recording is unavailable until an explicit observation is chosen")
+	check(screen.message.get_parent()==screen.widgets.record_slide.get_parent(),"Optical result feedback belongs beside the record action")
+	check(screen.widgets.scope_resolution.text.begins_with("LOW POWER"),"Optical power feedback is readable next to the focus adjustment")
+	var magnification: OptionButton=screen.widgets.magnification
+	var response: OptionButton=screen.widgets.observation
+	magnification.select(2);magnification.item_selected.emit(2)
+	screen.widgets.focus.value=12
+	check(screen.widgets.scope_resolution.text.contains("Adjust fine focus"),"400x without sufficient focus remains unresolved")
+	screen.widgets.focus.value=64
+	check(screen.widgets.scope_resolution.text.ends_with("Field resolved."),"Readout uses the same resolution gate as the actual optical finding")
+	screen.record_slide()
+	check(game.forensics.findings.is_empty(),"Even clearly resolved optics cannot grant a finding without an explicit answer")
+	check(screen.message.text.contains("Choose"),"Missing choice is explained beside the record action")
+	screen.widgets.focus.grab_focus()
+	await press_physical_key(KEY_TAB)
+	check(response.has_focus(),"Physical Tab moves from fine focus to the unanswered observation")
+	await press_physical_key(KEY_ENTER)
+	check(response.get_popup().visible and screen.observation<0 and response.get_popup().get_focused_item()==1,"Opening the answer menu highlights its first option but does not select it")
+	await press_physical_key(KEY_DOWN);await press_physical_key(KEY_DOWN);await press_physical_key(KEY_ENTER)
+	check(response.selected==3 and screen.observation==2,"Physical arrows and Enter deliberately select the third optical description")
+	check(not screen.widgets.record_slide.disabled and response.get_node(response.focus_next)==screen.widgets.record_slide,"Explicit selection enables record and updates keyboard traversal")
+	screen.widgets.record_slide.pressed.emit()
+	check(game.forensics.findings.is_empty() and screen.message.text.contains("does not match"),"A deliberate incorrect answer is rejected with local feedback")
+	response.select(1);response.item_selected.emit(1)
+	screen.widgets.focus.value=15
+	screen.widgets.record_slide.pressed.emit()
+	check(game.forensics.findings.is_empty() and screen.message.text.contains("lacks fine detail"),"A correct answer at misaligned focus remains insufficient")
+	screen.widgets.focus.value=64
+	check(game.forensics.findings.is_empty(),"Adjusting focus cannot record automatically")
+	screen.widgets.record_slide.pressed.emit()
+	check(game.forensics.findings==["r3_slide"] and screen.message.text.begins_with("RECORDED"),"Only the deliberate supported observation records evidence")
+	var earned_record: Dictionary=game.forensics.record().duplicate(true)
+	screen.widgets.record_slide.pressed.emit()
+	check(game.forensics.record()==earned_record and screen.message.text.contains("already"),"Repeated recording cannot duplicate an observation")
+	screen.switch_slide("control");screen.widgets.focus.value=32
+	check(response.selected==0 and screen.observation<0 and screen.widgets.record_slide.disabled and response.get_node(response.focus_next)==screen.widgets.close,"Slide switch resets the selected answer and skips disabled Record in keyboard order")
+	screen.record_slide()
+	check(game.forensics.record()==earned_record,"Changing to the reference slide cannot silently record an answer")
+	response.select(2);response.item_selected.emit(2);screen.widgets.record_slide.pressed.emit()
+	check(game.forensics.findings==["r3_slide","control_slide"],"Both slides still accept their intentionally chosen supported descriptions")
+	var loaded_optics=State.new()
+	check(loaded_optics.load_from("user://forensics.json") and loaded_optics.record()==game.forensics.record(),"Existing version-1 checkpoint persists deliberate observations exactly")
+	screen.switch_slide("r3")
+	check(screen.observation<0 and response.selected==0 and screen.message.text.contains("already"),"Revisiting earned slide clears the selection, preserves the finding")
+	game.forensics=original_forensics;screen.record=game.forensics
+	magnification.select(0);magnification.item_selected.emit(0);screen.widgets.focus.value=15
 	screen.switch_slide("r3");screen.widgets.focus.value=61
 	screen.switch_slide("control");screen.widgets.focus.value=24
 	screen.switch_slide("r3")
@@ -124,6 +180,13 @@ func verify() -> void:
 		check(close_rect.size.x>200 and close_rect.size.y<100 and visible_rect.encloses(close_rect),"Close action retains a readable width and stays visible: "+page)
 		for nav_id in ["scope","object","photos","records","report","harry"]:
 			check(visible_rect.encloses(screen.widgets[nav_id].get_global_rect()),"Navigation stays visible: "+nav_id)
+		if page=="scope":
+			var record_rect: Rect2=screen.widgets.record_slide.get_global_rect()
+			var result_rect: Rect2=screen.message.get_global_rect()
+			var focus_rect: Rect2=screen.widgets.focus.get_global_rect()
+			var resolution_rect: Rect2=screen.widgets.scope_resolution.get_global_rect()
+			check(visible_rect.encloses(record_rect) and visible_rect.encloses(resolution_rect) and result_rect.position.x==record_rect.position.x and result_rect.position.y-record_rect.end.y<20,"At 150% result stays immediately under Record inside viewport")
+			check(resolution_rect.position.x==focus_rect.position.x and resolution_rect.position.y-focus_rect.end.y<20 and screen.widgets.scope_resolution.get_theme_font_size("font_size")>=30,"At 150% readable resolution stays beside the focus control")
 		if page=="photos":
 			var toggle_rect: Rect2=screen.widgets.photo_detail.get_global_rect()
 			check(toggle_rect.size.x>200 and toggle_rect.size.y<100,"Photo toolbar action cannot collapse into a tall narrow column")

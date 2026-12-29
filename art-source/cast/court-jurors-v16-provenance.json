@@ -1,0 +1,233 @@
+{
+  "schema": 1,
+  "scope": "courtroom",
+  "base_revision": "323653c12032ccc231b1530ccaefb6e9c893db1f",
+  "license": "CC0-1.0",
+  "art_source": "Existing reviewed MPFB/HumanForge CC0 anatomy, garments and shared texture catalog; four original fictional profiles",
+  "source_catalog_sha256_lf": "b17c9e30f420e022ebe0ae2173443e3e1e9dbdca9c653f7417e1b8a74f347b73",
+  "profiles_sha256_lf": "dcb161084a6c58789c29d6d1b609e09fc188293ae0e0bae0819ab7eecc08b4cd",
+  "license_record": "art-source/cast/LICENSE.ASSETS.md",
+  "authoring": "node tools/build_cast.mjs --court-jurors",
+  "original_models": [
+    {
+      "path": "assets/court-extras/CounselAttorney.glb",
+      "sha256": "296c2d1364ff9cf6a4464566d0f79c369bb9f8943dcb5e1c2881b3fdf0ac4d0c",
+      "bytes": 213428
+    },
+    {
+      "path": "assets/court-extras/CourtOfficer.glb",
+      "sha256": "6af270deee26b7f0ad00ddc23b7a132513f7a5bc595b056473f0b86b4838e553",
+      "bytes": 251008
+    },
+    {
+      "path": "assets/court-extras/GalleryObserver2.glb",
+      "sha256": "b83511ac2ffbaff13398e8177a84744e01ae66a5f1ebaae2ec4038990284f70b",
+      "bytes": 206960
+    },
+    {
+      "path": "assets/court-extras/GalleryObserver3.glb",
+      "sha256": "fcccc4bae761141561abdafc0611840c7f083a135d810eab9682f3c4aefc9297",
+      "bytes": 207932
+    },
+    {
+      "path": "assets/court-extras/Judge.glb",
+      "sha256": "8d61b0aec9c406b0e001d36894ccaaebd70cc6dd799047256fafa80b3179d176",
+      "bytes": 303736
+    },
+    {
+      "path": "assets/court-extras/Mercer.glb",
+      "sha256": "179a91cb00feb5033fe9bfcff8dd861dc1bad7a064019de6a0b0a9c4d3157789",
+      "bytes": 293780
+    },
+    {
+      "path": "assets/court-extras/RespondentAttorney.glb",
+      "sha256": "5bdd28f84d18a5e29b3e1cea0de4cc6a21d6f358f737a3054c9164edd0a16f83",
+      "bytes": 214712
+    }
+  ],
+  "models": [
+    {
+      "id": "JurorCharcoal",
+      "path": "assets/court-extras/JurorCharcoal.glb",
+      "sha256": "e1798406313b344f16aafa359fa527e089bf90084549f00917bdef29a049957b",
+      "bytes": 144624,
+      "triangles": 5191,
+      "surfaces": 7,
+      "reused_textures": [
+        {
+          "path": "assets/cast/textures/doakes_skin.png",
+          "sha256": "c24178590fad9984a2eeeb93fe8f97f1518c88a5d5bd84f115450c07d5befc25",
+          "bytes": 474601
+        },
+        {
+          "path": "assets/cast/textures/clothes-male_casualsuit01_white.png",
+          "sha256": "c6f6239cb18a5384c09a7a72d3daef990dd252006e39f0f316d42fd360a9e333",
+          "bytes": 174135
+        },
+        {
+          "path": "assets/cast/textures/clothes-male_casualsuit01.png",
+          "sha256": "409f409bbe321a210f12c48c1d5a518b3f9cbc36a8646f31329d5502920b902b",
+          "bytes": 339349
+        },
+        {
+          "path": "assets/cast/textures/brown.png",
+          "sha256": "79b5982559defac9fd2777fbec9b4fa9918d0b2c6d9e3f95805cf0f55c006c13",
+          "bytes": 127430
+        },
+        {
+          "path": "assets/cast/textures/eyebrows-eyebrow002.png",
+          "sha256": "ec181e8d5c9a0b13f6916297d93a2570df84abe94fc5ba53b721f91a3c1de5cc",
+          "bytes": 40082
+        },
+        {
+          "path": "assets/cast/textures/clothes-shoes01.png",
+          "sha256": "3efb666d2cfe3d21b3ebd65e722306186e4445e678a996e41e841695eeba2cbf",
+          "bytes": 1154483
+        },
+        {
+          "path": "assets/cast/textures/hair-short02.png",
+          "sha256": "e13650f4a15b569f253fc150e2e1c9840c89459981d38553c70680351566b600",
+          "bytes": 750052
+        }
+      ]
+    },
+    {
+      "id": "JurorIndigo",
+      "path": "assets/court-extras/JurorIndigo.glb",
+      "sha256": "9233d59a866595701833e7718ca3047e9da605c3a1268668399c2799e572ccda",
+      "bytes": 156320,
+      "triangles": 5280,
+      "surfaces": 7,
+      "reused_textures": [
+        {
+          "path": "assets/cast/textures/old_caucasian_male_1k.png",
+          "sha256": "cdac0bfc6080f53baae59420b05d27d3e1ba49706dfd550a885ec965b3d0c425",
+          "bytes": 1014877
+        },
+        {
+          "path": "assets/cast/textures/clothes-male_casualsuit01_white.png",
+          "sha256": "c6f6239cb18a5384c09a7a72d3daef990dd252006e39f0f316d42fd360a9e333",
+          "bytes": 174135
+        },
+        {
+          "path": "assets/cast/textures/clothes-male_casualsuit01.png",
+          "sha256": "409f409bbe321a210f12c48c1d5a518b3f9cbc36a8646f31329d5502920b902b",
+          "bytes": 339349
+        },
+        {
+          "path": "assets/cast/textures/brown.png",
+          "sha256": "79b5982559defac9fd2777fbec9b4fa9918d0b2c6d9e3f95805cf0f55c006c13",
+          "bytes": 127430
+        },
+        {
+          "path": "assets/cast/textures/eyebrows-eyebrow002.png",
+          "sha256": "ec181e8d5c9a0b13f6916297d93a2570df84abe94fc5ba53b721f91a3c1de5cc",
+          "bytes": 40082
+        },
+        {
+          "path": "assets/cast/textures/clothes-shoes01.png",
+          "sha256": "3efb666d2cfe3d21b3ebd65e722306186e4445e678a996e41e841695eeba2cbf",
+          "bytes": 1154483
+        },
+        {
+          "path": "assets/cast/textures/hair-short01.png",
+          "sha256": "2b61474ac8d05792fb433ff87114860e5cbb6bc8f1e0510418772a2233f365b8",
+          "bytes": 1571047
+        }
+      ]
+    },
+    {
+      "id": "JurorOchre",
+      "path": "assets/court-extras/JurorOchre.glb",
+      "sha256": "bddbf8f8eb2e250c9336d31f1e69dd76438dc88eb91631fa490684429268cc5d",
+      "bytes": 156600,
+      "triangles": 5381,
+      "surfaces": 7,
+      "reused_textures": [
+        {
+          "path": "assets/cast/textures/young_caucasian_female2_1k.png",
+          "sha256": "c3b3d34b68195b4d6ec7955b3e56d4be03ce1e5973e8dd87ef7a508d58ff6648",
+          "bytes": 619112
+        },
+        {
+          "path": "assets/cast/textures/clothes-male_casualsuit01_white.png",
+          "sha256": "c6f6239cb18a5384c09a7a72d3daef990dd252006e39f0f316d42fd360a9e333",
+          "bytes": 174135
+        },
+        {
+          "path": "assets/cast/textures/clothes-male_casualsuit01.png",
+          "sha256": "409f409bbe321a210f12c48c1d5a518b3f9cbc36a8646f31329d5502920b902b",
+          "bytes": 339349
+        },
+        {
+          "path": "assets/cast/textures/brown.png",
+          "sha256": "79b5982559defac9fd2777fbec9b4fa9918d0b2c6d9e3f95805cf0f55c006c13",
+          "bytes": 127430
+        },
+        {
+          "path": "assets/cast/textures/eyebrows-eyebrow002.png",
+          "sha256": "ec181e8d5c9a0b13f6916297d93a2570df84abe94fc5ba53b721f91a3c1de5cc",
+          "bytes": 40082
+        },
+        {
+          "path": "assets/cast/textures/clothes-shoes01.png",
+          "sha256": "3efb666d2cfe3d21b3ebd65e722306186e4445e678a996e41e841695eeba2cbf",
+          "bytes": 1154483
+        },
+        {
+          "path": "assets/cast/textures/hair-long01.png",
+          "sha256": "f3b9f58a68bd89ec28926c1fb32ca2ab0935ce1323fd42b0f74ce4de6f1927c1",
+          "bytes": 502350
+        }
+      ]
+    },
+    {
+      "id": "JurorOlive",
+      "path": "assets/court-extras/JurorOlive.glb",
+      "sha256": "31c16aa233758777495bfea04fe669175aae72d9e5e1edc13f1737cc4e8112de",
+      "bytes": 133896,
+      "triangles": 4642,
+      "surfaces": 7,
+      "reused_textures": [
+        {
+          "path": "assets/cast/textures/young_caucasian_female2_1k.png",
+          "sha256": "c3b3d34b68195b4d6ec7955b3e56d4be03ce1e5973e8dd87ef7a508d58ff6648",
+          "bytes": 619112
+        },
+        {
+          "path": "assets/cast/textures/clothes-male_casualsuit01_white.png",
+          "sha256": "c6f6239cb18a5384c09a7a72d3daef990dd252006e39f0f316d42fd360a9e333",
+          "bytes": 174135
+        },
+        {
+          "path": "assets/cast/textures/clothes-male_casualsuit01.png",
+          "sha256": "409f409bbe321a210f12c48c1d5a518b3f9cbc36a8646f31329d5502920b902b",
+          "bytes": 339349
+        },
+        {
+          "path": "assets/cast/textures/brown.png",
+          "sha256": "79b5982559defac9fd2777fbec9b4fa9918d0b2c6d9e3f95805cf0f55c006c13",
+          "bytes": 127430
+        },
+        {
+          "path": "assets/cast/textures/eyebrows-eyebrow002.png",
+          "sha256": "ec181e8d5c9a0b13f6916297d93a2570df84abe94fc5ba53b721f91a3c1de5cc",
+          "bytes": 40082
+        },
+        {
+          "path": "assets/cast/textures/clothes-shoes01.png",
+          "sha256": "3efb666d2cfe3d21b3ebd65e722306186e4445e678a996e41e841695eeba2cbf",
+          "bytes": 1154483
+        },
+        {
+          "path": "assets/cast/textures/hair-short04.png",
+          "sha256": "9be1ec86821697478afeceb7e70e98479d84757a79c056a145c1a7c58902c064",
+          "bytes": 1039545
+        }
+      ]
+    }
+  ],
+  "total_model_bytes": 591440,
+  "total_triangles": 20494,
+  "total_surfaces": 28
+}

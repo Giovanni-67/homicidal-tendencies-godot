@@ -1,4 +1,13 @@
 extends SceneTree
+# A local deterministic model provider exercises the exact optional visual
+# replacement contract without a network request or mounting an unrelated pack.
+class MockRoomPack extends Node:
+	var rejected: String=""
+	func make_scene(id: String) -> Node3D:
+		if id==rejected:return null
+		var path: String="res://assets/props/office_equipment/" if id.begins_with("office") else "res://assets/props/furniture/"
+		return load(path+id+".glb").instantiate()
+
 func _initialize() -> void:
 	call_deferred("verify")
 func fail(message: String) -> void:
@@ -78,9 +87,11 @@ func verify() -> void:
 	if get_nodes_in_group("lab_instrument").size() != 2:
 		fail("Both lab instrument silhouettes must be replaced")
 		return
+	var top:MeshInstance3D=office.get_node("LabWestWorktop")
+	var worktop_y:float=top.position.y+top.get_aabb().end.y
 	for instrument in get_nodes_in_group("lab_instrument"):
 		var a := bounds(instrument)
-		if a.size.y < .4 or a.size.y > .7 or absf(a.position.y-.99) > .01:
+		if a.size.y < .4 or a.size.y > .7 or absf(a.position.y-worktop_y) > .001:
 			fail("Tabletop microscopes must fit a standing operator: "+str(a))
 			return
 	# The active receipt sits on Masuka's desk at this fixed world location.
@@ -102,5 +113,61 @@ func verify() -> void:
 			if finish.metallic>.5 or finish.albedo_texture==null or not finish.normal_enabled:
 				fail("Stool finish must retain its reviewed texture and normal maps with a softer metal response")
 				return
+	# Printer and the three note groups sit on the existing supports. They are
+	# not case clues, solids, markers, or newly shadow-casting scenery.
+	var equipment:=get_nodes_in_group("metro_office_equipment")
+	if equipment.size()!=4:
+		fail("Four small, fitted office equipment placements expected");return
+	for prop: Node3D in equipment:
+		var a:=bounds(prop)
+		if a.size.x<.39 or a.size.x>.48 or absf(a.position.y-prop.position.y)>.002 or not prop.find_children("*","CollisionObject3D",true,false).is_empty() or prop.has_meta("interaction"):
+			fail("Equipment must keep a grounded, non-interactive tabletop envelope: "+str(a));return
+		if prop.position.x<-3.5:
+			var support:=Vector3(-9,1.0,-10) if prop.name=="officePrinter" else Vector3(-7,1.0,-10)
+			if absf(a.position.y-1.0)>.002 or a.position.x<support.x-.95 or a.end.x>support.x+.95 or a.position.z<support.z-.65 or a.end.z>support.z+.65:
+				fail("Rear worktop equipment protrudes from the original counter");return
+		else:
+			var credenza: Node3D=office.get_node_or_null("CaseFileCredenza0" if prop.position.x<1.0 else "CaseFileCredenza4")
+			var support:=bounds(credenza)
+			if absf(a.position.y-.85)>.002 or a.position.x<support.position.x-.002 or a.end.x>support.end.x+.002 or a.position.z<support.position.z-.002 or a.end.z>support.end.z+.002:
+				fail("Bullpen notepad does not fit the existing credenza");return
+		for visual: MeshInstance3D in prop.find_children("*","MeshInstance3D",true,false):
+			if visual.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				fail("Small desktop decor must not add a shadow pass");return
+	var pack:=MockRoomPack.new()
+	root.add_child(pack)
+	var states: Dictionary={}
+	for node in office.find_children("*","GeometryInstance3D",true,false):states[node]=node.visible
+	var contacts: Array=office.find_children("*","CollisionObject3D",true,false)
+	var transforms: Array=[]
+	for node in contacts:transforms.append(node.transform)
+	pack.rejected="officeNotepads"
+	if office.set_high_detail(true,pack) or office.high_detail_active or not office.room_high_batches.is_empty():
+		fail("Failed optional asset must leave all Low visuals active");return
+	for node in states:
+		if node.visible!=states[node]:fail("Failed optional swap altered a Low visual");return
+	pack.rejected=""
+	if not office.set_high_detail(true,pack) or not office.high_detail_active:
+		fail("Complete registered room asset set must swap atomically");return
+	var counts: Dictionary={}
+	for batch in office.room_high_batches:
+		var id: String=batch.get_meta("room_high_id")
+		counts[id]=batch.multimesh.instance_count
+		if id.begins_with("office") and batch.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			fail("High tabletop meshes may not add shadow passes");return
+	if counts.get("officePrinter")!=1 or counts.get("officeNotepads")!=3 or counts.size()!=5:
+		fail("High replacement must preserve every model placement and draw shared instances");return
+	for node in office.room_high_hidden:
+		if node.visible or not states.get(node,false):
+			fail("Only originally visible Low batches or leaves should be hidden");return
+	if office.find_children("*","CollisionObject3D",true,false)!=contacts:
+		fail("Optional decoration recreated or removed original contact nodes");return
+	for i in contacts.size():
+		if contacts[i].transform!=transforms[i]:fail("Optional decoration moved an original contact");return
+	if not office.set_high_detail(false,pack) or office.high_detail_active or not office.room_high_batches.is_empty():
+		fail("Switching back must remove every optional mesh");return
+	for node in states:
+		if node.visible!=states[node]:fail("Returning to Low must restore exact prior leaf/batch visibility");return
+	pack.free()
 	print("REPEATED PROP SCALE, GROUNDING AND SEPARATION: PASS")
 	quit(0)

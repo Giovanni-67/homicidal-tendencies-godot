@@ -100,6 +100,40 @@ func verify_imported_blink(actor, id: String) -> void:
 	actor.process_mode=Node.PROCESS_MODE_INHERIT
 	print("ACTUAL IMPORTED BLINK TARGETS ", label,": ",actor.blink_targets.size())
 
+func verify_relaxed_stance(actor, id: String) -> void:
+	actor.set_motion(false)
+	actor.rest_arm_blend=0.0
+	actor.sample_pose(0.0)
+	var before_left: Vector3=actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftHand).origin
+	var before_right: Vector3=actor.skeleton.get_bone_global_pose(actor.bone_ids.RightHand).origin
+	var foot: Vector3=actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftFoot).origin
+	var other_foot: Vector3=actor.skeleton.get_bone_global_pose(actor.bone_ids.RightFoot).origin
+	actor.rest_arm_blend=1.0
+	actor.sample_pose(0.0)
+	var left_shift: float=before_left.distance_to(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftHand).origin)
+	var right_shift: float=before_right.distance_to(actor.skeleton.get_bone_global_pose(actor.bone_ids.RightHand).origin)
+	assert(maxf(left_shift,right_shift)>.004 and maxf(left_shift,right_shift)<.14,"A real restrained asymmetrical arm stance: "+id)
+	assert(foot.distance_to(actor.skeleton.get_bone_global_pose(actor.bone_ids.LeftFoot).origin)<.001 and other_foot.distance_to(actor.skeleton.get_bone_global_pose(actor.bone_ids.RightFoot).origin)<.001,"Idle upper-body stance preserves planted feet: "+id)
+	# Only these two user-reviewed identities have a specifically authored
+	# forearm relaxation. Limit actual quaternion delta, not an abstract
+	# profile value; all other actors preserve the original forearm rule.
+	for side:String in ["LeftForeArm","RightForeArm"]:
+		var index:int=actor.bone_ids[side]
+		if id in ["masuka","rita"]:
+			assert(actor.original_rotations.has(index),id+" owns the intended local resting forearm")
+			var original:Quaternion=actor.original_rotations[index]
+			var changed:Quaternion=actor.skeleton.get_bone_pose_rotation(index)
+			assert(original.angle_to(changed)>.015 and original.angle_to(changed)<=.861,id+" bounded actual relaxed forearm delta")
+		else:assert(not actor.original_rotations.has(index),"All other source forearms remain unmodified by resting posture")
+	actor.set_motion(true)
+	actor.sample_pose(.05)
+	assert(actor.rest_arm_blend==0.0 and not actor.original_rotations.has(actor.bone_ids.LeftArm) and not actor.original_rotations.has(actor.bone_ids.RightArm) and not actor.original_rotations.has(actor.bone_ids.LeftForeArm) and not actor.original_rotations.has(actor.bone_ids.RightForeArm),"Walking owns the complete original arm pose: "+id)
+	actor.set_activity("Work")
+	actor.sample_pose(.30)
+	assert(not actor.original_rotations.has(actor.bone_ids.LeftForeArm) and not actor.original_rotations.has(actor.bone_ids.RightForeArm),"Work keeps its source forearms: "+id)
+	actor.set_motion(false)
+	print("RELAXED CAST HAND SHIFTS ",id," ",left_shift," / ",right_shift)
+
 func _initialize() -> void:
 	call_deferred("verify")
 func verify() -> void:
@@ -302,6 +336,7 @@ func verify() -> void:
 	root.add_child(reader)
 	reader.setup_identity("debra")
 	verify_imported_blink(reader,"debra")
+	verify_relaxed_stance(reader,"debra")
 	reader.seat_for_review()
 	reader.set_speaking(true,listener)
 	var page: Mesh=reader.review_paper.mesh
@@ -342,6 +377,7 @@ func verify() -> void:
 		root.add_child(candidate)
 		candidate.setup_identity(id)
 		verify_imported_blink(candidate,id)
+		if id in ["batista","doakes","masuka","rita"]:verify_relaxed_stance(candidate,id)
 		if id=="batista":
 			candidate.set_activity("Talk")
 			candidate.set_speaking(true,listener)

@@ -1,0 +1,443 @@
+{
+  "schema": 1,
+  "license": "CC0-1.0",
+  "base_source": "bfa32cddb58896380ef983eaf5601fbc64f57482",
+  "upstream_license": "https://static.makehumancommunity.org/about/license.html",
+  "original_source_record": "art-source/cast/selected-inputs.json",
+  "original_source_sha256": "b560892892e4743fc17d7bb86922846c6e61bfe9ea4d703127067211d44b0b5b",
+  "court_profiles_sha256": "06416aec4023c96841ee6c446c05038c7dd687ac3e9d727d4eb717cdc6bd87d9",
+  "original_profile_license": "art-source/cast/LICENSE.ASSETS.md",
+  "scope": "courtroom",
+  "visual_quality_status": "V11 reposed matched Low/High; review actual camera separately, no independent hardware performance claim.",
+  "asset_total_bytes": 3483900,
+  "assets": {
+    "judge_high": {
+      "file": "judge_high.glb",
+      "original_role": "Judge",
+      "license": "CC0-1.0",
+      "sha256": "540d7187ea31537cebd9262f136342a63c15d8885a6d9bfeb865429773a97868",
+      "bytes": 2079472,
+      "baseline_sha256": "8d61b0aec9c406b0e001d36894ccaaebd70cc6dd799047256fafa80b3179d176",
+      "baseline_bytes": 303736,
+      "low_geometry": {
+        "min": [
+          -0.3212856650352478,
+          0.37864550948143005,
+          -0.1653665453195572
+        ],
+        "max": [
+          0.3110792636871338,
+          1.7633315324783325,
+          0.5651606917381287
+        ],
+        "triangles": 10163,
+        "surfaces": [
+          {
+            "material": "skin",
+            "triangles": 5332
+          },
+          {
+            "material": "formal-suit",
+            "triangles": 3290
+          },
+          {
+            "material": "eyes",
+            "triangles": 326
+          },
+          {
+            "material": "eyebrows",
+            "triangles": 42
+          },
+          {
+            "material": "shoes",
+            "triangles": 398
+          },
+          {
+            "material": "hair",
+            "triangles": 525
+          },
+          {
+            "material": "glasses-frame",
+            "triangles": 246
+          },
+          {
+            "material": "bench-collar",
+            "triangles": 4
+          }
+        ]
+      },
+      "geometry": {
+        "min": [
+          -0.3212856650352478,
+          0.37864550948143005,
+          -0.1653665453195572
+        ],
+        "max": [
+          0.3110792636871338,
+          1.7633315324783325,
+          0.5651606917381287
+        ],
+        "triangles": 21704,
+        "surfaces": [
+          {
+            "material": "skin",
+            "triangles": 10665
+          },
+          {
+            "material": "formal-suit",
+            "triangles": 7777
+          },
+          {
+            "material": "eyes",
+            "triangles": 918
+          },
+          {
+            "material": "eyebrows",
+            "triangles": 98
+          },
+          {
+            "material": "shoes",
+            "triangles": 862
+          },
+          {
+            "material": "hair",
+            "triangles": 840
+          },
+          {
+            "material": "glasses-frame",
+            "triangles": 540
+          },
+          {
+            "material": "bench-collar",
+            "triangles": 4
+          }
+        ]
+      },
+      "max_extent_delta_mm": 0.0,
+      "embedded_images": [
+        {
+          "name": "old_caucasian_male_1k.png",
+          "source_path": "assets/cast/textures/old_caucasian_male_1k.png",
+          "license": "CC0-1.0",
+          "source_sha256": "cdac0bfc6080f53baae59420b05d27d3e1ba49706dfd550a885ec965b3d0c425",
+          "source_bytes": 1014877,
+          "source_dimensions": [
+            1024,
+            1024
+          ],
+          "embedded_sha256": "c94bfa7febbdc1102c438c8fc386fcd0d06c97a9bee040a99bb4e79c1c7f91f5",
+          "embedded_bytes": 190238,
+          "embedded_dimensions": [
+            1024,
+            1024
+          ],
+          "encoding": "opaque JPEG Q92"
+        },
+        {
+          "name": "brown.png",
+          "source_path": "assets/cast/textures/brown.png",
+          "license": "CC0-1.0",
+          "source_sha256": "79b5982559defac9fd2777fbec9b4fa9918d0b2c6d9e3f95805cf0f55c006c13",
+          "source_bytes": 127430,
+          "source_dimensions": [
+            512,
+            512
+          ],
+          "embedded_sha256": "79b5982559defac9fd2777fbec9b4fa9918d0b2c6d9e3f95805cf0f55c006c13",
+          "embedded_bytes": 127430,
+          "embedded_dimensions": [
+            512,
+            512
+          ],
+          "encoding": "lossless original PNG"
+        },
+        {
+          "name": "eyebrows-eyebrow002.png",
+          "source_path": "assets/cast/textures/eyebrows-eyebrow002.png",
+          "license": "CC0-1.0",
+          "source_sha256": "ec181e8d5c9a0b13f6916297d93a2570df84abe94fc5ba53b721f91a3c1de5cc",
+          "source_bytes": 40082,
+          "source_dimensions": [
+            256,
+            256
+          ],
+          "embedded_sha256": "ec181e8d5c9a0b13f6916297d93a2570df84abe94fc5ba53b721f91a3c1de5cc",
+          "embedded_bytes": 40082,
+          "embedded_dimensions": [
+            256,
+            256
+          ],
+          "encoding": "lossless original PNG"
+        },
+        {
+          "name": "clothes-shoes01.png",
+          "source_path": "assets/cast/textures/clothes-shoes01.png",
+          "license": "CC0-1.0",
+          "source_sha256": "3efb666d2cfe3d21b3ebd65e722306186e4445e678a996e41e841695eeba2cbf",
+          "source_bytes": 1154483,
+          "source_dimensions": [
+            1024,
+            1024
+          ],
+          "embedded_sha256": "c71c3cb8a9cffc9fccdfdbf217380bc2179f87d8d3c710888377c6419500fd65",
+          "embedded_bytes": 73215,
+          "embedded_dimensions": [
+            512,
+            512
+          ],
+          "encoding": "opaque JPEG Q92"
+        },
+        {
+          "name": "hair-short04.png",
+          "source_path": "assets/cast/textures/hair-short04.png",
+          "license": "CC0-1.0",
+          "source_sha256": "9be1ec86821697478afeceb7e70e98479d84757a79c056a145c1a7c58902c064",
+          "source_bytes": 1039545,
+          "source_dimensions": [
+            1024,
+            1024
+          ],
+          "embedded_sha256": "9be1ec86821697478afeceb7e70e98479d84757a79c056a145c1a7c58902c064",
+          "embedded_bytes": 1039545,
+          "embedded_dimensions": [
+            1024,
+            1024
+          ],
+          "encoding": "lossless original PNG"
+        }
+      ],
+      "static_mesh": true,
+      "external_uris": false,
+      "raw_authoring_sha256": "bfdd41fd60579676c23f3080a7987cb82be607c04db8d981055497d198b21c95",
+      "raw_authoring_bytes": 608568
+    },
+    "gallery_observer_high": {
+      "file": "gallery_observer_high.glb",
+      "original_role": "GalleryObserver2",
+      "license": "CC0-1.0",
+      "sha256": "9409fc7be996d7b1be8c2e02806b6e2c1d02b184c9e717af8032bbb89c0c0b62",
+      "bytes": 1404428,
+      "baseline_sha256": "b83511ac2ffbaff13398e8177a84744e01ae66a5f1ebaae2ec4038990284f70b",
+      "baseline_bytes": 206960,
+      "low_geometry": {
+        "min": [
+          -0.24550284445285797,
+          0.3790361285209656,
+          -0.1015782505273819
+        ],
+        "max": [
+          0.25510820746421814,
+          1.6784166097640991,
+          0.542149007320404
+        ],
+        "triangles": 7374,
+        "surfaces": [
+          {
+            "material": "skin",
+            "triangles": 3598
+          },
+          {
+            "material": "shirt",
+            "triangles": 1180
+          },
+          {
+            "material": "trousers",
+            "triangles": 766
+          },
+          {
+            "material": "eyes",
+            "triangles": 244
+          },
+          {
+            "material": "eyebrows",
+            "triangles": 24
+          },
+          {
+            "material": "shoes",
+            "triangles": 248
+          },
+          {
+            "material": "hair",
+            "triangles": 1314
+          }
+        ]
+      },
+      "geometry": {
+        "min": [
+          -0.24550284445285797,
+          0.3790361285209656,
+          -0.1015782505273819
+        ],
+        "max": [
+          0.25510820746421814,
+          1.6784166097640991,
+          0.542149007320404
+        ],
+        "triangles": 15186,
+        "surfaces": [
+          {
+            "material": "skin",
+            "triangles": 7352
+          },
+          {
+            "material": "shirt",
+            "triangles": 2621
+          },
+          {
+            "material": "trousers",
+            "triangles": 1535
+          },
+          {
+            "material": "eyes",
+            "triangles": 612
+          },
+          {
+            "material": "eyebrows",
+            "triangles": 57
+          },
+          {
+            "material": "shoes",
+            "triangles": 463
+          },
+          {
+            "material": "hair",
+            "triangles": 2546
+          }
+        ]
+      },
+      "max_extent_delta_mm": 0.0,
+      "embedded_images": [
+        {
+          "name": "young_caucasian_female2_1k.png",
+          "source_path": "assets/cast/textures/young_caucasian_female2_1k.png",
+          "license": "CC0-1.0",
+          "source_sha256": "c3b3d34b68195b4d6ec7955b3e56d4be03ce1e5973e8dd87ef7a508d58ff6648",
+          "source_bytes": 619112,
+          "source_dimensions": [
+            1024,
+            1024
+          ],
+          "embedded_sha256": "7461fd9a3aadc2a23aea3e04f95f4cbce137415858f7feff9d0cb7e71b5f1d66",
+          "embedded_bytes": 129071,
+          "embedded_dimensions": [
+            1024,
+            1024
+          ],
+          "encoding": "opaque JPEG Q92"
+        },
+        {
+          "name": "clothes-male_casualsuit01_white.png",
+          "source_path": "assets/cast/textures/clothes-male_casualsuit01_white.png",
+          "license": "CC0-1.0",
+          "source_sha256": "c6f6239cb18a5384c09a7a72d3daef990dd252006e39f0f316d42fd360a9e333",
+          "source_bytes": 174135,
+          "source_dimensions": [
+            1024,
+            1024
+          ],
+          "embedded_sha256": "987d28f8d82ef8a060f677f2980bad2e033a3cad94524d452852af712e6f592d",
+          "embedded_bytes": 40989,
+          "embedded_dimensions": [
+            1024,
+            1024
+          ],
+          "encoding": "opaque JPEG Q92"
+        },
+        {
+          "name": "clothes-male_casualsuit01.png",
+          "source_path": "assets/cast/textures/clothes-male_casualsuit01.png",
+          "license": "CC0-1.0",
+          "source_sha256": "409f409bbe321a210f12c48c1d5a518b3f9cbc36a8646f31329d5502920b902b",
+          "source_bytes": 339349,
+          "source_dimensions": [
+            1024,
+            1024
+          ],
+          "embedded_sha256": "b9b281bf4ec8ee2994c78f1654b13c84239701676205b83d48c5a12b6e8ebbdd",
+          "embedded_bytes": 91227,
+          "embedded_dimensions": [
+            1024,
+            1024
+          ],
+          "encoding": "opaque JPEG Q92"
+        },
+        {
+          "name": "brown.png",
+          "source_path": "assets/cast/textures/brown.png",
+          "license": "CC0-1.0",
+          "source_sha256": "79b5982559defac9fd2777fbec9b4fa9918d0b2c6d9e3f95805cf0f55c006c13",
+          "source_bytes": 127430,
+          "source_dimensions": [
+            512,
+            512
+          ],
+          "embedded_sha256": "79b5982559defac9fd2777fbec9b4fa9918d0b2c6d9e3f95805cf0f55c006c13",
+          "embedded_bytes": 127430,
+          "embedded_dimensions": [
+            512,
+            512
+          ],
+          "encoding": "lossless original PNG"
+        },
+        {
+          "name": "eyebrows-eyebrow002.png",
+          "source_path": "assets/cast/textures/eyebrows-eyebrow002.png",
+          "license": "CC0-1.0",
+          "source_sha256": "ec181e8d5c9a0b13f6916297d93a2570df84abe94fc5ba53b721f91a3c1de5cc",
+          "source_bytes": 40082,
+          "source_dimensions": [
+            256,
+            256
+          ],
+          "embedded_sha256": "ec181e8d5c9a0b13f6916297d93a2570df84abe94fc5ba53b721f91a3c1de5cc",
+          "embedded_bytes": 40082,
+          "embedded_dimensions": [
+            256,
+            256
+          ],
+          "encoding": "lossless original PNG"
+        },
+        {
+          "name": "clothes-shoes01.png",
+          "source_path": "assets/cast/textures/clothes-shoes01.png",
+          "license": "CC0-1.0",
+          "source_sha256": "3efb666d2cfe3d21b3ebd65e722306186e4445e678a996e41e841695eeba2cbf",
+          "source_bytes": 1154483,
+          "source_dimensions": [
+            1024,
+            1024
+          ],
+          "embedded_sha256": "c71c3cb8a9cffc9fccdfdbf217380bc2179f87d8d3c710888377c6419500fd65",
+          "embedded_bytes": 73215,
+          "embedded_dimensions": [
+            512,
+            512
+          ],
+          "encoding": "opaque JPEG Q92"
+        },
+        {
+          "name": "hair-long01.png",
+          "source_path": "assets/cast/textures/hair-long01.png",
+          "license": "CC0-1.0",
+          "source_sha256": "f3b9f58a68bd89ec28926c1fb32ca2ab0935ce1323fd42b0f74ce4de6f1927c1",
+          "source_bytes": 502350,
+          "source_dimensions": [
+            1024,
+            1024
+          ],
+          "embedded_sha256": "f3b9f58a68bd89ec28926c1fb32ca2ab0935ce1323fd42b0f74ce4de6f1927c1",
+          "embedded_bytes": 502350,
+          "embedded_dimensions": [
+            1024,
+            1024
+          ],
+          "encoding": "lossless original PNG"
+        }
+      ],
+      "static_mesh": true,
+      "external_uris": false,
+      "raw_authoring_sha256": "acebedc1db0af5f24aba158c94c346409a259924d642ab21df4fb6f87e2e58d4",
+      "raw_authoring_bytes": 399520
+    }
+  }
+}

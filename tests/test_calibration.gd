@@ -64,6 +64,35 @@ func verify()->void:
 	# A valid earned-state fixture, not a claim that this test played chapters 1-4.
 	for id in ["file","sample","lab","transfer","debra"]:game.state.collect(id)
 	check(game.state.compare("identifiers") and game.state.compare("custody") and game.state.advance("deduce_transfer") and game.state.advance("report"),"Valid filed custody checkpoint")
+	# Dedicated private review is context only. A missing field prerequisite
+	# cannot grant progress, and unrelated optional stories do not take over.
+	check(not game.review_entry_matches("calibration-review"),"Calibration shortcut rejects an incomplete Mile Nine checkpoint")
+	var prior_field=game.wetland
+	game.wetland=preload("res://scripts/wetland_state.gd").new()
+	for id in ["field_lead","cooler_tag","survey_log"]:check(game.wetland.collect(id),"Valid direct review field source "+id)
+	check(game.wetland.compare() and game.wetland.conclude(),"Valid completed Mile Nine review prerequisite")
+	game.wetland.completed=true
+	game.wetland.location="metro"
+	game.review_entry_pending="calibration-review"
+	var before_review:=snapshot(game)
+	var before_calibration:Dictionary=game.calibration.record()
+	var before_pose:Vector3=game.player.global_position
+	game.show_main_menu()
+	check(game.review_entry_matches("calibration-review") and game.visible_body.begins_with("PRIVATE REVIEW CHECKPOINT / Calibration Review"),"Dedicated Calibration title matches the selected checkpoint")
+	game.start_case()
+	check(game.review_entry_pending.is_empty() and game.review_entry_active=="calibration-review","Continue consumes the explicit review marker without replacing it with another optional story")
+	var review_status:String=game.mission_status()
+	check(review_status.begins_with("PRIVATE REVIEW / CALIBRATION REVIEW") and "laboratory computer" in review_status and "Case records" in review_status and not ("Someone Knows" in review_status) and not ("Batista" in review_status),"Dedicated review HUD directs to the actual optional computer")
+	check(game.route_interaction_label({"id":"lab_computer"})=="Use laboratory computer (Calibration Review)","Computer prompt identifies the active review instead of the unrelated R3 task")
+	check(game.player.global_position.is_equal_approx(before_pose) and snapshot(game)==before_review and game.calibration.record()==before_calibration,"Selecting the private review never repositions at Debra or writes/grants a record")
+	game.calibration_read_warning="test unreadable archive"
+	check("Retry" in game.mission_status() and "laboratory computer" in game.mission_status(),"Unreadable optional record keeps its own recovery direction")
+	game.calibration_read_warning=""
+	# Closing the optional entry context restores the ordinary campaign
+	# objective; the physical computer still owns availability below.
+	game.review_entry_active=""
+	check(not ("PRIVATE REVIEW / CALIBRATION REVIEW" in game.mission_status()),"Ordinary campaign HUD is unchanged without the private marker")
+	game.wetland=prior_field
 	var legacy_prefix:="user://calibration-legacy-test/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(legacy_prefix))
 	check(game.write_case_snapshot(legacy_prefix),"Persist a legacy checkpoint without optional data")

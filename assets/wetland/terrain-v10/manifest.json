@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "method": "tools/build_marsh_terrain.py",
+  "base_geometry_sha": "1e074c725d284c64995d0f5b26828bf6da4aa534",
+  "reference_only": [
+    "https://www.nps.gov/bicy/planyourvisit/kirby-storter-roadside-park.htm",
+    "https://www.nps.gov/ever/learn/nature/freshwaterslough.htm",
+    "https://www.nps.gov/thingstodo/walk-the-anhinga-trail.htm",
+    "https://www.nps.gov/ever/learn/nature/marlprairie.htm"
+  ],
+  "assets": [
+    {
+      "file": "marsh_fields.png",
+      "bytes": 99115,
+      "sha256": "6aa0e5365ae516122ec5bf75496fec79702167f6f822ade2489f0d86591453cf",
+      "size": [
+        256,
+        256
+      ],
+      "origin": "original deterministic procedural data; no third-party image pixels",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "marsh_depth.png",
+      "bytes": 8902,
+      "sha256": "18eaa1042d45d6923fdd9abcc6174472a67780bf99bd7b1e6d457963e99826ed",
+      "size": [
+        224,
+        288
+      ],
+      "origin": "original deterministic procedural data; no third-party image pixels",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "marsh_clouds.png",
+      "bytes": 11644,
+      "sha256": "d876f505d8ffc5854aa92337f1ce0291bd228f1067dacea39497bf9e5425c66c",
+      "size": [
+        512,
+        256
+      ],
+      "origin": "original deterministic procedural data; no third-party image pixels",
+      "license": "CC0-1.0"
+    }
+  ],
+  "total_bytes": 119661
+}

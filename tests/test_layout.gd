@@ -32,6 +32,23 @@ func verify() -> void:
 			var title_bounds: AABB=title.transform*title.get_aabb()
 			var header_bounds: AABB=header.transform*header.get_aabb()
 			check(title_bounds.position.y>=header_bounds.position.y+.005 and title_bounds.end.y<=header_bounds.end.y-.005,"Full heading glyph height fits its contrasting backing: "+str(sign_node.name))
+	var aisle:=office.get_node_or_null("BullpenAisleIdentity") as Node3D
+	check(is_instance_valid(aisle) and aisle.get_meta("title","")=="BULLPEN / EAST DESKS" and aisle.global_basis.z.dot(Vector3.LEFT)>.99 and aisle.position.y>=2.98 and aisle.find_children("*","CollisionObject3D",true,false).is_empty(),"Lab-facing sign is fitted above the real hallway, without a collider or interaction")
+	var closed:=PhysicsRayQueryParameters3D.create(Vector3(-4,1.6,-6),Vector3(-3,1.6,-6),16)
+	check(not office.get_world_3d().direct_space_state.intersect_ray(closed).is_empty(),"Original lab blinds still block opaque sight, preserving perception")
+	check(ray(office,Vector3(-4,1.6,-1),Vector3(-3,1.6,-1)).is_empty(),"Real central opening remains physically traversable")
+	var wayfinding:=office.get_node_or_null("BullpenAisleEyeLevel") as Node3D
+	var post:=office.get_node_or_null("BullpenWayfindingPost") as MeshInstance3D
+	var foot:=office.get_node_or_null("BullpenWayfindingBase") as MeshInstance3D
+	check(wayfinding!=null and post!=null and foot!=null,"Lab has a visible eye-level path marker with actual supports")
+	if wayfinding!=null and post!=null and foot!=null:
+		var sign_bounds:AABB=wayfinding.global_transform*wayfinding.get_child(0).get_aabb()
+		var post_bounds:AABB=post.global_transform*post.get_aabb()
+		var foot_bounds:AABB=foot.global_transform*foot.get_aabb()
+		check(absf(foot_bounds.position.y)<.002 and absf(post_bounds.position.y-foot_bounds.end.y)<.002 and absf(sign_bounds.end.x-post_bounds.position.x)<.002,"Eye-level marker stands on the floor and physical post, not in the air")
+		check(sign_bounds.position.z>=1.2 and wayfinding.position.y>1.3 and wayfinding.position.y<1.8 and wayfinding.global_basis.z.dot(Vector3.LEFT)>.99,"Lab-facing label beside closed partition stays clear of open aisle")
+		check("DEBRA / EAST DESKS" in wayfinding.get_meta("content","") and wayfinding.find_children("*","CollisionObject3D",true,false).is_empty(),"Label tells player where to go, not how to interact through blinds")
+	check(ray(office,Vector3(-5.3,1.4,-.4),Vector3(1.3,1.4,-.4)).is_empty(),"New wayfinding never blocks the existing lab exit")
 	for height in [.08,3.14]:check(not ray(office,Vector3(0,height,-7.5),Vector3(0,height,-8.7)).is_empty(),"Glass front plinth/header closes the former strip gap")
 	check(not ray(office,Vector3(2.4,1.4,-9.3),Vector3(3.4,1.4,-9.3)).is_empty(),"Command and federal rooms have a proper side boundary")
 	for x in [2.25,6.75]:check(ray(office,Vector3(x,1.4,-7.4),Vector3(x,1.4,-8.9)).is_empty(),"Office entries remain open")

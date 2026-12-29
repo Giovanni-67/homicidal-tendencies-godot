@@ -2,11 +2,11 @@ extends RefCounted
 var graph := AStar3D.new()
 var spacing := .4 # Represents the archive's 0.9m aisles with capsule clearance.
 var path_requests := 0
-func build(space: PhysicsDirectSpaceState3D, bounds: Rect2) -> void:
+func build(space: PhysicsDirectSpaceState3D, bounds: Rect2, clearance_radius: float = .31) -> void:
 	graph.clear()
 	var cells := {}
 	var capsule := CapsuleShape3D.new()
-	capsule.radius=.31;capsule.height=1.75
+	capsule.radius=clearance_radius;capsule.height=1.75
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape=capsule;query.collision_mask=1;query.margin=.025
 	for x in range(int(bounds.size.x/spacing)+1):

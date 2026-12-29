@@ -1,0 +1,350 @@
+[
+  {
+    "id": "JurorOlive",
+    "name": "juror, olive",
+    "height": 1.64,
+    "skin": "young_caucasian_female2_1k",
+    "outfit": "male_casualsuit01",
+    "whiteTop": true,
+    "shirt": "#78816b",
+    "pants": "#3d4441",
+    "hair": "short04",
+    "hairColor": "#66574c",
+    "morphs": {
+      "macro/sexF": 1,
+      "macro/ageOldF": 0.63,
+      "macro/weightUpF": 0.37,
+      "head/head-round": 0.23,
+      "chin/chin-width-decr": 0.24
+    },
+    "pose": [
+      -1.48,
+      1.54,
+      -0.51,
+      -0.65,
+      0.025,
+      0.1,
+      0.02
+    ],
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.0982,
+          0.6206,
+          0.275
+        ],
+        "direction": [
+          -0.2,
+          -0.1,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          8,
+          10
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.108,
+          0.6383,
+          0.2946
+        ],
+        "direction": [
+          0.12,
+          -0.15,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          5,
+          10
+        ]
+      }
+    },
+    "skinTint": "#edc9ad",
+    "hairShape": [
+      1.03,
+      1.13,
+      1.04
+    ]
+  },
+  {
+    "id": "JurorCharcoal",
+    "name": "juror, charcoal",
+    "height": 1.75,
+    "skin": "doakes_skin",
+    "outfit": "male_casualsuit01",
+    "whiteTop": true,
+    "shirt": "#596166",
+    "pants": "#3a4044",
+    "hair": "short02",
+    "hairColor": "#292625",
+    "morphs": {
+      "macro/sexM": 1,
+      "macro/africanM": 0.68,
+      "macro/ageOldM": 0.55,
+      "macro/weightUpM": 0.18,
+      "head/head-round": 0.22,
+      "chin/chin-height-incr": 0.28
+    },
+    "pose": [
+      -1.48,
+      1.52,
+      -0.32,
+      -0.6,
+      -0.01,
+      -0.12,
+      0.015
+    ],
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.14,
+          0.69,
+          0.27
+        ],
+        "direction": [
+          -0.15,
+          -0.08,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          7,
+          11
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.105,
+          0.68,
+          0.31
+        ],
+        "direction": [
+          0.3,
+          -0.1,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          8,
+          10
+        ]
+      }
+    }
+  },
+  {
+    "id": "JurorOchre",
+    "name": "juror, ochre",
+    "height": 1.7,
+    "skin": "young_caucasian_female2_1k",
+    "outfit": "male_casualsuit01",
+    "whiteTop": true,
+    "shirt": "#a79479",
+    "pants": "#504945",
+    "hair": "long01",
+    "hairColor": "#6f4b40",
+    "morphs": {
+      "macro/sexF": 1,
+      "macro/ageOldF": 0.31,
+      "macro/weightUpF": 0.13,
+      "head/head-round": 0.4,
+      "chin/chin-width-decr": 0.1
+    },
+    "pose": [
+      -1.44,
+      1.51,
+      -0.6,
+      -0.54,
+      0.04,
+      -0.28,
+      -0.025
+    ],
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.1018,
+          0.6434,
+          0.285
+        ],
+        "direction": [
+          -0.2,
+          -0.1,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          8,
+          10
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.112,
+          0.6617,
+          0.3054
+        ],
+        "direction": [
+          0.12,
+          -0.15,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          5,
+          10
+        ]
+      }
+    },
+    "hairTailCompress": 0.72,
+    "skinTint": "#d5b297",
+    "hairShape": [
+      0.96,
+      1.02,
+      1.03
+    ]
+  },
+  {
+    "id": "JurorIndigo",
+    "name": "juror, indigo",
+    "height": 1.69,
+    "skin": "old_caucasian_male_1k",
+    "outfit": "male_casualsuit01",
+    "whiteTop": true,
+    "shirt": "#66788e",
+    "pants": "#48494a",
+    "hair": "short01",
+    "hairColor": "#a4a098",
+    "morphs": {
+      "macro/sexM": 1,
+      "macro/caucasianM": 0.67,
+      "macro/ageOldM": 0.74,
+      "macro/weightUpM": 0.28,
+      "head/head-round": 0.34,
+      "chin/chin-width-decr": 0.15
+    },
+    "pose": [
+      -1.47,
+      1.53,
+      -0.42,
+      -0.46,
+      0.01,
+      0.17,
+      0.0
+    ],
+    "handPlacement": {
+      "left": {
+        "wrist": [
+          0.1352,
+          0.6663,
+          0.2607
+        ],
+        "direction": [
+          -0.15,
+          -0.08,
+          1
+        ],
+        "across": [
+          -1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          7,
+          11
+        ]
+      },
+      "right": {
+        "wrist": [
+          -0.1014,
+          0.6567,
+          0.2994
+        ],
+        "direction": [
+          0.3,
+          -0.1,
+          1
+        ],
+        "across": [
+          1,
+          0,
+          0
+        ],
+        "palmInward": [
+          0,
+          -1,
+          0
+        ],
+        "curl": [
+          8,
+          10
+        ]
+      }
+    },
+    "hairShape": [
+      0.97,
+      0.83,
+      0.98
+    ]
+  }
+]
